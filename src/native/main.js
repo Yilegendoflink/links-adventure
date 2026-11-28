@@ -21,24 +21,15 @@ const slots=[null,null,null],held=new Map(),profileKeys=[0,1,2].map(i=>'hyrule.n
 const records=[null,null,null],rawRecords=[null,null,null];
 let game,stage,active=0,running=false,busy=false,last=0,debt=0,animation,libraryOpen=false,modalType='';
 let backpackKey,backpackWasRunning=false,backpackFromMenu=false;
-let paperTitle,storageReady=false;
+let storageReady=false;
 let worldAtlas,atlasWasRunning=false,atlasFromMenu=false;
 const saveLibrary=el('save-library');
 const stagePanels=new Set(['pause','controls','profiles','register','new-profile','saves']);
-const paperMode=new URLSearchParams(location.search).get('paper')==='1';
 const viewToggle=el('view-toggle'),renderStages=new Map();
-let paperView=paperMode;
+let paperView=new URLSearchParams(location.search).get('paper')==='1';
 const scroll=interactionScroll(el('screen'));
-if(paperMode){
-  document.documentElement.classList.add('paper-campaign');
-  el('display').prepend(el('hud'));
-  const guide=document.createElement('p');guide.id='route-guide';guide.className='helper';guide.hidden=true;el('panel-park').append(guide);
-  paperTitle=mountTitle(el('display'),{
-    start:()=>openProfile(records[active]?active:records.findIndex(Boolean)).catch(e=>notice(e.message)),
-    newGame:newProfilePanel,saves:profilePanel
-  });
-  worldAtlas=mountWorldAtlas(el('station'),closeWorldAtlas);
-}
+const guide=document.createElement('p');guide.id='route-guide';guide.className='helper';guide.hidden=true;el('panel-park').append(guide);
+const paperTitle=mountTitle(el('display'),{start:profilePanel,newGame:newProfilePanel,saves:snapshotPanel});
 const period=1000/60,slotKey=i=>nativeFormat+'.'+i;
 const legacyLink=document.querySelector('.legacy');
 if(import.meta.env.MODE==='pages')legacyLink.hidden=true;
@@ -70,7 +61,8 @@ function hud(){
   const s=game?.state,p=s?.profile,node=el('hud');
   node.hidden=!p||s.mode==='title';
   updateSpellHud(el('equipped-magic'),node.hidden?null:p);
-  if(paperMode){if(node.hidden){el("route-guide").hidden=true;return;}campaignHud(node,s,lib);return;}
+  if(paperView&&!node.hidden){campaignHud(node,s,lib);return;}
+  guide.hidden=true;
   if(node.hidden)return;
   const where=s.mode==='world'?regionNames[s.travel.region]:s.mode==='ending'?'海拉鲁':s.context?.castle?'北方神殿':s.context?.palaceId?'宫殿 '+s.context.palaceId:s.context?.group==='towns'?'城镇':regionNames[s.travel.region];
   const location=s.side?.dark?where+' · 黑暗洞穴（需要蜡烛）':where;
@@ -91,7 +83,7 @@ function hud(){
 }
 function sync(){
   const playing=Boolean(activeGame());
-  el('toggle').hidden=paperMode||playing;
+  el('toggle').hidden=paperView||playing;
   el('toggle').disabled=!storageReady||busy||scroll.open;
   const menuDisabled=!storageReady||busy||scroll.open;
   el('menu').disabled=menuDisabled;el('touch-menu').disabled=menuDisabled;
@@ -99,11 +91,8 @@ function sync(){
   viewToggle.textContent=paperView?'画面：纸艺':'画面：像素';
   viewToggle.title=paperView?'切换到像素画面':'切换到纸艺画面';
   viewToggle.setAttribute('aria-label',viewToggle.textContent+'，'+viewToggle.title);
-  if(paperMode){
-    paperTitle.hidden=playing;
-    el('paper-start').hidden=!records.some(Boolean);
-    for(const id of ['paper-start','paper-new','paper-saves'])el(id).disabled=!storageReady||busy||Boolean(game?.loading);
-  }
+  paperTitle.hidden=!paperView||playing;
+  for(const id of ['paper-start','paper-new','paper-saves'])el(id).disabled=!storageReady||busy||Boolean(game?.loading);
   el('status').textContent=game?.loading?'切换场景':running?'运行中':playing?'已暂停':'准备就绪';
   el('sound').textContent=audio.muted?'声音 关':'声音 开';el('sound').setAttribute('aria-pressed',String(!audio.muted));
   hud();
@@ -121,6 +110,15 @@ async function makeStage(paper,canvas){
   canvas.classList.toggle('paper-view',paper);canvas.classList.toggle('pixel-view',!paper);
   return new View(canvas,lib);
 }
+function setView(paper){
+  paperView=paper;
+  document.documentElement.classList.toggle('paper-campaign',paper);
+  delete el('hud').dataset.key;
+  if(paper&&!worldAtlas){
+    worldAtlas=mountWorldAtlas(el('station'),closeWorldAtlas);
+    if(storageReady)worldAtlas.prepare();
+  }
+}
 function activateStage(next){
   stage.canvas.hidden=true;stage.canvas.removeAttribute('id');
   if(stage.endingPage)stage.endingPage.hidden=true;
@@ -132,7 +130,7 @@ function activateStage(next){
 async function switchView(){
   if(viewToggle.disabled||game.loading||libraryOpen||worldAtlas?.open||el('choice').open)return;
   const dialog=el('game-menu'),pausedMenu=dialog.open;
-  const play=running,previous=stage,paper=!paperView;
+  const play=running,previous=stage,previousPaper=paperView,paper=!previousPaper;
   busy=true;pause(false);
   if(pausedMenu)dialog.inert=true;
   el('status').textContent='切换画面中';
@@ -146,8 +144,8 @@ async function switchView(){
     }
     await game.prepareStage(next);
     activateStage(next);
-    try{game.draw();}catch(error){activateStage(previous);game.draw();throw error;}
-    paperView=paper;
+    setView(paper);
+    try{game.draw();}catch(error){activateStage(previous);setView(previousPaper);game.draw();throw error;}
   }finally{
     busy=false;sync();
     if(pausedMenu){dialog.inert=false;pauseMenu();}
@@ -196,20 +194,17 @@ async function openProfile(index,name){
 }
 async function toggle(){
   if(busy||!game||!storageReady)return;
-  if(!activeGame()){
-    if(paperMode)profilePanel();
-    else await openProfile(active);
-  }else resume();
+  if(!activeGame())profilePanel();else resume();
 }
 function parkMenuContent(){
-  const park=el('panel-park'),guide=el('route-guide');
+  const park=el('panel-park');
   saveLibrary.hidden=true;
   if(saveLibrary.parentElement!==park)park.append(saveLibrary);
-  if(guide&&guide.parentElement!==park)park.append(guide);
+  if(guide.parentElement!==park)park.append(guide);
 }
 function setMenuInert(inert){
   for(const id of ['screen','toggle','menu'])el(id).inert=inert;
-  if(paperTitle)paperTitle.inert=inert;
+  paperTitle.inert=inert;
 }
 function showPanel(title,type){
   scroll.hide();
@@ -248,10 +243,10 @@ function pauseMenu(){
   const box=showPanel(playing?'暂停菜单':'游戏菜单','pause');
   const options=document.createElement('div');options.className='pause-options';box.append(options);
   const primary=playing?action('继续游戏',()=>closePanel(),'primary'):
-    action(paperMode?'返回标题':'开始游戏',()=>{closePanel(false);if(!paperMode)return toggle();},'primary');
+    action('开始游戏',profilePanel,'primary');
   options.append(primary,action('存档管理',profilePanel),action('操作提示',operationPanel));
   if(playing)options.append(action('冒险背包',()=>{closePanel(false);inventory(true);}));
-  if(playing&&worldAtlas)options.append(action('世界地图',()=>{closePanel(false);toggleWorldAtlas(true);}));
+  if(playing&&paperView)options.append(action('世界地图',()=>{closePanel(false);toggleWorldAtlas(true);}));
   if(paperView)options.append(action(stage.closeUp?'切到全景':'角色特写',()=>{
     stage.closeUp=!stage.closeUp;game.draw();pauseMenu();
   }));
@@ -261,14 +256,18 @@ function pauseMenu(){
 function operationPanel(){
   const box=showPanel('操作提示','controls');
   box.append(el('operation-guide').content.cloneNode(true));
-  if(paperMode)box.append(el('route-guide'));
+  if(paperView)box.append(guide);
   const back=action('返回菜单',pauseMenu);
   controls(box,back);back.focus({preventScroll:true});
 }
 function menuBack(){
   if(modalType==='pause')closePanel();
   else if(modalType==='register'||modalType==='new-profile')profilePanel();
+  else if(modalType==='profiles'||modalType==='saves')backFromSaves();
   else pauseMenu();
+}
+function backFromSaves(){
+  if(activeGame())pauseMenu();else closePanel(false);
 }
 function registerProfile(index){
   const box=showPanel('新建存档','register'),form=document.createElement('form'),input=document.createElement('input');
@@ -289,16 +288,16 @@ function registerProfile(index){
 }
 function newProfilePanel(){
   if(!game||busy||game.loading)return;
-  const empty=records.findIndex(r=>!r);
-  if(empty>=0){registerProfile(empty);return;}
-  const box=showPanel('选择要替换的角色档案','new-profile'),list=document.createElement('div');list.className='choices';
-  para(box,'三个角色档案均已使用。');box.append(list);
-  records.forEach((r,i)=>list.append(action((i+1)+'　'+r.name,()=>registerProfile(i))));
+  const hasEmpty=records.some(r=>!r);
+  const box=showPanel(hasEmpty?'选择新存档':'选择要替换的角色档案','new-profile'),list=document.createElement('div');list.className='choices';
+  if(!hasEmpty)para(box,'三个角色档案均已使用。');
+  box.append(list);
+  records.forEach((r,i)=>{if(!hasEmpty||!r)list.append(action((i+1)+'　'+(r?.name??'空档案'),()=>registerProfile(i)));});
   controls(box,action('取消',profilePanel));
   list.firstElementChild.focus({preventScroll:true});
 }
 function focusTitle(){
-  (paperTitle?.querySelector('.title-actions button:not([hidden]):not([disabled])')??el('toggle')).focus({preventScroll:true});
+  (paperView?el('paper-start'):el('toggle')).focus({preventScroll:true});
 }
 function saveTabs(box,page){
   const tabs=document.createElement('div');tabs.className='save-tabs';
@@ -312,19 +311,19 @@ function saveTabs(box,page){
 function snapshotPanel(){
   const box=showPanel('即时存档','saves');
   saveTabs(box,'saves');box.append(saveLibrary);saveLibrary.hidden=false;renderSlots();
-  controls(box,action('返回菜单',pauseMenu));
+  controls(box,action(activeGame()?'返回菜单':'返回标题',backFromSaves));
   box.querySelector('#slots button:enabled, #import')?.focus({preventScroll:true});
 }
 function profilePanel(){
   if(!game||busy||game.loading)return;
-  const box=showPanel('存档管理','profiles'),list=document.createElement('div');list.className='choices';
+  const box=showPanel(activeGame()?'存档管理':'选择存档','profiles'),list=document.createElement('div');list.className='choices';
   saveTabs(box,'profiles');
   box.append(list);
   records.forEach((r,i)=>list.append(action((i+1)+'　'+(r?r.name+'　·　继续冒险':'空档案　·　登记姓名'),()=>{
     if(r)return openProfile(i);
     registerProfile(i);
   })));
-  controls(box,action('返回菜单',pauseMenu),action('开场故事',()=>{
+  controls(box,action(activeGame()?'返回菜单':'返回标题',backFromSaves),action('开场故事',()=>{
     const lines=lib.scenes.intro.lines.map(s=>s.replace('{f6}','–')).filter(s=>s.trim());
     storyPages('林克的冒险',Array.from({length:Math.ceil(lines.length/4)},(_,i)=>lines.slice(i*4,i*4+4).join('\n')),profilePanel);
     audio.play('title');audio.resume();audio.unlock().catch(()=>{});game.track=null;
@@ -468,7 +467,7 @@ function key(name,source,down){
   if(!down){const set=held.get(name);set?.delete(source);if(!set?.size)held.delete(name);return;}
   if(!game||busy||libraryOpen||game.loading)return;
   if(!running){if(name==='start')toggle().catch(e=>notice(e.message));return;}
-  if(paperMode&&name==='up'&&game.state.context?.castle&&game.state.mode==='side'&&Math.abs(game.state.side.hero.x-368)<36&&game.state.side.hero.grounded){
+  if(paperView&&name==='up'&&game.state.context?.castle&&game.state.mode==='side'&&Math.abs(game.state.side.hero.x-368)<36&&game.state.side.hero.grounded){
     storyPages('沉睡的公主',['火盆映亮了床边的金线。公主仍在沉睡。']);return;
   }
   if(name==='start'){if(game.state.mode==='ending'){if(game.state.finished)onEvent({type:'ending'});else game.state.endingFrame+=180;}else inventory();return;}
@@ -493,12 +492,12 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(el('game-menu').open||scroll.handleKey(e))return;
-  if(paperMode&&e.code==='KeyM'&&(worldAtlas.open||activeGame())&&
+  if(paperView&&e.code==='KeyM'&&(worldAtlas.open||activeGame())&&
     !e.target.closest('input,select,textarea,[contenteditable=true]')){
     e.preventDefault();if(!e.repeat)toggleWorldAtlas();return;
   }
   if(worldAtlas?.open)return;
-  if(paperMode&&!paperTitle.hidden&&!libraryOpen&&e.target.closest('#paper-title')&&['ArrowLeft','ArrowRight'].includes(e.code)){
+  if(!paperTitle.hidden&&!libraryOpen&&e.target.closest('#paper-title')&&['ArrowLeft','ArrowRight'].includes(e.code)){
     const buttons=[...paperTitle.querySelectorAll('button:not([hidden]):enabled')];
     const from=buttons.indexOf(e.target),delta=e.code==='ArrowRight'?1:-1;
     buttons[(from+delta+buttons.length)%buttons.length]?.focus({preventScroll:true});e.preventDefault();return;
@@ -546,6 +545,7 @@ function route(){
 window.addEventListener('hashchange',route);route();
 async function boot(){
   await Promise.all([lib.load(),audio.prepareEffects().catch(e=>console.warn('音效预载失败',e))]);
+  setView(paperView);
   stage=await makeStage(paperView,el('screen'));renderStages.set(paperView,stage);
   game=new Adventure(lib,stage,audio,onEvent);await game.init();buildLibrary(el('library'),lib);
   try{
@@ -558,7 +558,7 @@ async function boot(){
   storageReady=true;
   worldAtlas?.prepare();
   renderSlots();el('screen-message').hidden=true;sync();
-  if(paperMode&&!libraryOpen)focusTitle();
+  if(!libraryOpen)focusTitle();
   const url=new URL(location.href);
   if(url.searchParams.get('new')==='1'){
     url.searchParams.delete('new');history.replaceState(null,'',url);
