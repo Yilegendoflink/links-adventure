@@ -9,6 +9,7 @@ import {createTravel,terrainAt,travelPosition} from '../native/world.js';
 import {PrintedCast} from './printed-cast.js';
 import {SwordLight} from './sword-light.js';
 import {ImpactBursts} from '../native/impact-burst.js';
+import {AttackFlashes} from '../native/attack-flashes.js';
 import {CombatPreload} from '../native/combat-preload.js';
 import {cameraKick} from '../native/hit-feedback.js';
 import {drawSideCast,travelerSprite} from '../native/cast.js';
@@ -63,6 +64,7 @@ async function mount(){
   const cast=new PrintedCast(scene,file=>images.get(file),effectLayer);
   const light=new SwordLight(scene,effectLayer);
   const impacts=new ImpactBursts(cast.group,effectLayer);
+  const attackFlashes=new AttackFlashes(cast.group,effectLayer);
   const combat=new CombatPreload(scene,library,impacts,light,cast.combatFrame.bind(cast),effectLayer);
   const sleeper=new PrintedCast(stages.hall,file=>images.get(file));
   sleeper.sprite('sleeping-princess',{image:scenes.ending.sleepingLayer.image},{x:0,y:16,width:32,height:9},-21,15.8,{z:-13,scale:1.05});
@@ -160,6 +162,7 @@ async function mount(){
     if(ticks>=hintUntil)by('message').hidden=true;
     const isMap=place==='map';
     const hasImpacts=impacts.draw(isMap?null:side);
+    const hasAttackFlashes=attackFlashes.draw(isMap?null:side);
     cast.begin();cast.group.scale.setScalar(isMap?.73:1);shadow.scale.setScalar(isMap?.34:1);
     let targetX,targetY,targetZ,viewHeight;
     if(isMap){
@@ -199,7 +202,7 @@ async function mount(){
     if(isMap)sun.position.copy(sun.target.position).addScaledVector(sunDirection,157);
     else sun.position.set(targetX-78,135,targetZ+108);
     const subject=cast.group.position;
-    const hasEffects=!isMap&&(hasImpacts||cast.hasEffects||light.trails.size>0);
+    const hasEffects=!isMap&&(hasAttackFlashes||hasImpacts||cast.hasEffects||light.trails.size>0);
     const draw=(warm=false)=>tiltShift.render(scene,cam,isMap?subject.x:subject.x+side.hero.x,
       isMap?subject.y+7:subject.y-side.hero.y+15,isMap?subject.z:4,warm||hasEffects);
     if(isMap)draw();

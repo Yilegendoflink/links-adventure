@@ -8,6 +8,7 @@ import {drawSideCast} from '../src/native/cast.js';
 import {enemyBounds,intersects,bladeBounds,meleeStrike} from '../src/native/combat-boxes.js';
 import {getNesY,setNesY} from '../src/native/enemies/shared.js';
 import {bossHit} from '../src/native/side-bosses.js';
+import {attackWarnings,attackWarningTicks,rebonackCanFire} from '../src/native/attack-cues.js';
 import {roomHits} from '../src/native/hit-feedback.js';
 import {castSpell} from '../src/native/progression.js';
 import {stepWorld,travelPosition} from '../src/native/world.js';
@@ -302,13 +303,12 @@ for(const [slot,strong] of [[29,true],[30,false]]){
   const pRed=createProfile('校验'),sRed=createSide(rm,{group:'west-hyrule',palaceId:0,townId:0,visuals:sh.frames},pRed);
   const red=makeActor({id:21,x:140,y:128},0,sRed,rm,pRed,sh.frames);
   sRed.actors=[red];sRed.hero.x=136;sRed.hero.y=160;sRed.hero.invincible=999;
-  let sawThrust=false,windupX=null,thrustX=null,thrustFlip=null,thrustFacing=null;
+  let sawThrust=false,thrustX=null,thrustFlip=null,thrustFacing=null;
   for(let t=0;t<140;t++){
     sRed.hero.invincible=999;
     stepSide(sRed,rm,pRed,{},sh.frames);
     drawSideCast(library,sRed,'west-hyrule',(key,_s,_f,sx,_sy,opts)=>{
       if(key==='strike0'){
-        if(red.state81===1||red.state81===3)windupX=sx-red.x;
         if(red.state81===2||red.state81===4){thrustX=sx-red.x;thrustFlip=opts.flip;thrustFacing=red.facing;}
       }
     });
@@ -317,7 +317,7 @@ for(const [slot,strong] of [[29,true],[30,false]]){
     assert.equal(sRed.shots.length,0,'red moblin must never fire projectiles');
   }
   assert.ok(sawThrust,'red moblin performs forward spear thrust');
-  assert.ok(windupX!==null&&thrustX!==null&&Math.abs(thrustX)>Math.abs(windupX),'spear tip extends forward from windup to thrust');
+  assert.equal(thrustX,thrustFacing*16,'active spear thrust reaches forward');
   assert.equal(thrustFlip,thrustFacing>0,'left-authored spear sprite flips only when facing right');
 
   const pOra=createProfile('校验'),sOra=createSide(rm,{group:'west-hyrule',palaceId:0,townId:0,visuals:sh.frames},pOra);
@@ -429,12 +429,84 @@ for(const [palaceId,id] of [[1,26],[7,26],[7,35],[3,32]]){
     if(low&&darkLink)side.random[2]=2;
     const label=enemy.kind+(low?' low':' high')+(crouch?' vs crouching':' vs standing');
     const input={down:crouch},events=stepSide(side,room,profile,input,visuals);
-    assert.equal(side.shots[0]?.kind,darkLink?'slash':'swordbolt',label+' spawns a sword attack');
+    if(darkLink){
+      for(let t=0;t<attackWarningTicks;t++){
+        const warning=attackWarnings(side,enemy)[0];
+        assert.equal(warning?.remaining,attackWarningTicks-t,label+' warning lead time');
+        assert.equal(warning.low,low,label+' warning height matches release');
+        assert.equal(side.shots.length,0,label+' does not attack during warning');
+        assert.equal(profile.hp,profile.maxHp,label+' does not hurt during warning');
+        events.push(...stepSide(side,room,profile,input,visuals));
+      }
+    }
+    if(!darkLink||side.shots.length){
+      assert.equal(side.shots[0]?.kind,darkLink?'slash':'swordbolt',label+' spawns a sword attack');
+    }else{
+      assert.equal(enemy.stance,'stab',label+' releases the slash');
+      assert(events.some(e=>e.type==='sound'&&['blocked','hurt'].includes(e.name)),label+' slash makes immediate contact');
+    }
     side.actors=[];
     for(let i=0;i<16&&side.shots.length;i++)events.push(...stepSide(side,room,profile,input,visuals));
     assert.equal(events.some(e=>e.type==='sound'&&e.name==='blocked'),low===crouch,label+' block result');
     assert.equal(profile.hp<profile.maxHp,low!==crouch,label+' damage result');
   }
+}
+
+// Dual-height attacks retain the warned height until the first active frame.
+for(const [style,group,palaceId,id,lowState,projectile] of [
+  ['west-hyrule','west-hyrule',0,21,3],
+  ...[25,26,27].map(id=>['west-hyrule','west-hyrule',0,id,1,'boomerang']),
+  ['east-hyrule','east-hyrule',0,27,4],
+  ...[24,25,26].map(id=>['palace-1','palaces-1-2-5',1,id,3]),
+  ...[25,26].map(id=>['palace-7','great-palace',7,id,3]),
+])for(const low of [false,true]){
+  const room={...testRoom,group,style},visuals=catalog.actors[style].frames;
+  const profile=createProfile('校验'),side=createSide(room,{group,palaceId,visuals},profile);
+  const enemy=makeActor({id,x:124,y:128},0,side,room,profile,visuals);
+  Object.assign(enemy,{state81:low?lowState:projectile?3:1,waitTimer:24,vx16:0,vy16:0});
+  setNesY(enemy,160);side.actors=[enemy];side.hero.x=100;side.hero.y=160;
+  let warned;
+  for(let tick=1;tick<=24;tick++){
+    side.tick=tick;updateActor(enemy,side,room,profile,visuals);
+    const warning=attackWarnings(side,enemy)[0];
+    if(warning){warned??=tick;assert.equal(warning.low,low,enemy.kind+' warning height');}
+    if(tick<24){
+      drawSideCast(library,side,style,(key)=>{
+        assert(!/^(strike|warning-weapon)/.test(key),enemy.kind+' windup adds no weapon sprite');
+      });
+    }
+    if(tick<24)assert.equal(Boolean(meleeStrike(enemy)||side.shots.length),false,enemy.kind+' windup is safe');
+  }
+  assert.equal(24-warned,attackWarningTicks,enemy.kind+' warning is 0.3 seconds');
+  if(projectile)assert.equal(side.shots[0]?.kind,projectile);
+  else assert(meleeStrike(enemy),enemy.kind+' performs warned thrust');
+}
+
+for(const release of [55,72]){
+  const actor={kind:'rebonack',stage:'onFoot',onFootTick:0,facing:1,x:100,y:160};
+  const warning=attackWarnings({tick:release-attackWarningTicks},actor).find(c=>c.remaining===attackWarningTicks);
+  assert.equal(warning?.low,Boolean(release&0x40));
+  assert.equal(rebonackCanFire(actor,release),true);
+  actor.onFootTick=release-4;
+  assert.equal(rebonackCanFire(actor,release),false,'Dismount waits for a full warning');
+}
+
+// The second strike in Orange Lizalfos's high-to-low combo gets a full warning too.
+{
+  const group='east-hyrule',room={...testRoom,group,style:group},visuals=catalog.actors[group].frames;
+  const profile=createProfile('校验'),side=createSide(room,{group,visuals},profile);
+  const enemy=makeActor({id:27,x:124,y:128},0,side,room,profile,visuals);
+  Object.assign(enemy,{state81:3,waitTimer:1,vx16:0,vy16:0});
+  setNesY(enemy,160);side.actors=[enemy];side.hero.x=100;side.hero.y=160;
+  for(let tick=1;tick<=attackWarningTicks;tick++){
+    side.tick=tick;updateActor(enemy,side,room,profile,visuals);
+    const warning=attackWarnings(side,enemy)[0];
+    assert.equal(warning?.low,true);
+    assert.equal(warning.remaining,attackWarningTicks+1-tick);
+    assert.equal(meleeStrike(enemy),null);
+  }
+  side.tick++;updateActor(enemy,side,room,profile,visuals);
+  assert.equal(meleeStrike(enemy)?.y,enemy.y-10);
 }
 
 // Dark Link's feet and hurtbox share the room floor after landing and reloading.

@@ -53,7 +53,7 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,liftCages
           const leftArt=['spear','sword','arrow','bolt'].includes(strike.kind);
           const wy=strike.kind==='spear'?strike.y+3:strike.y+4;
           if(wsheet&&wf)sprite('strike'+i,wsheet,wf,strike.x,wy,{flip:leftArt?a.facing>0:a.facing<0,z:4});
-        }else if(!a.hit&&(a.kind==='moblin'||a.kind==='moblin_red'||a.kind==='moblin_blue')&&(a.state81===1||a.state81===3)){
+        }else if(!a.hit&&(a.kind==='moblin'||a.kind==='moblin_blue')&&(a.state81===1||a.state81===3)){
           const spear=lib.projectiles?.frames.spear;
           if(spear)sprite('strike'+i,lib.projectiles,animationFrame(spear,side.tick),x+d*6,a.y-(a.state81===3?7:17),{flip:a.facing>0,z:4});
         }

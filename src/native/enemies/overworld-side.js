@@ -18,6 +18,7 @@ import {
   u8,
 } from './shared.js';
 import { blocked } from '../side-physics.js';
+import { attackWarningTicks } from '../attack-cues.js';
 
 // PRG7 $D19B / $DECE: integer pixel vertical motion with fractional acceleration.
 function nesApplyPixelGravityMotion(e, accel, maxVy) {
@@ -148,7 +149,8 @@ export function updateWestFighter(e, side, room) {
   if (distU8 < reach * 2) {
     // In attack range.
     e.af = ((e.af ?? 0) + 1) & 0xff;
-    if ((e.af & WEST_MASK[i]) === 0) {
+    const lockedWindup = e.state81 && (e.id === 21 || e.id >= 25);
+    if ((e.af & WEST_MASK[i]) === 0 && !lockedWindup) {
       if ((rand & WEST_DELAY_MASK[i]) === 0) e.af = 0xe0;
       let nextState = 1;
       if (e.id === 20) nextState = 3;
@@ -535,7 +537,7 @@ export function updateLizalfos(e, side, room) {
         const { dirIdx } = nesFaceLink(e, side);
         nesSpawnShot(side, e, 'mace', dirIdx === 0 ? 0x20 : -0x20, 0);
       }
-      e.waitTimer = 0x0c;
+      e.waitTimer = isOrange && e.state81 === 4 ? attackWarningTicks : 0x0c;
     }
   }
 

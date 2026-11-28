@@ -1,4 +1,5 @@
 import { clamp } from './side-physics.js';
+import {attackWarningTicks,rebonackCanFire} from './attack-cues.js';
 import {
   getNesY,
   nesFaceLink,
@@ -82,6 +83,7 @@ export function bossHit(e, side) {
   if (e.kind === 'rebonack' && e.stage === 'mounted' && e.hp <= 0x24) {
     // PRG4 $B009: knocked off horse when HP drops below $24 (36).
     e.stage = 'onFoot';
+    e.onFootTick = side.tick;
     e.id = 10;
     e.hp = e.maxHp = 24;
     e.height = 30;
@@ -126,6 +128,7 @@ export function bossHit(e, side) {
     });
   }
   if (e.kind === 'dark_link') {
+    delete e.attackWindup;
     e.hit = 56;
     e.stance = 'recoil';
     e.vy16 = -0x30;
@@ -292,12 +295,13 @@ export function stepBoss(e, side, room, launch) {
         e.stance = 'charge';
       } else {
         // On foot: Iron Knuckle AI with oscillating shield ($B256).
+        e.onFootTick ??= side.tick;
         e.armorLow = (side.tick & 0x40) !== 0;
         const { dirIdx, dxByte } = nesFaceLink(e, side);
         const absDx = Math.abs(toInt8(dxByte));
         e.stance = absDx < 0x38 ? 'lunge' : 'guard';
         e.vx16 = absDx > 0x3c ? [16, -16][dirIdx] : e.stance === 'lunge' ? [24, -24][dirIdx] : [-6, 6][dirIdx];
-        if (side.tick % 88 === 55 || side.tick % 88 === 72) {
+        if (rebonackCanFire(e,side.tick)) {
           nesSpawnSwordStrike(side, e, 'swordbolt', [0x24, -0x24][dirIdx], dirIdx === 0 ? 10 : -10, e.armorLow);
         }
         nesProbeTiles(e, room, side);
@@ -440,6 +444,7 @@ export function stepBoss(e, side, room, launch) {
         break;
       }
       if (e.hit > 20) {
+        delete e.attackWindup;
         e.stance = 'recoil';
         e.vx *= 0.91;
         e.vx16 = Math.round(e.vx * 16);
@@ -451,7 +456,14 @@ export function stepBoss(e, side, room, launch) {
       }
       const { dirIdx, dxByte } = nesFaceLink(e, side);
       const absDx = Math.abs(toInt8(dxByte));
-      if (!e.decision || t >= e.decision) {
+      if(e.attackWindup){
+        if(t>=e.attackWindup.releaseAge){
+          e.armorLow=e.attackWindup.low;
+          delete e.attackWindup;
+          e.stance='stab';e.decision=t+10+(rand&15);
+          nesSpawnSwordStrike(side,e,'slash',[0x1a,-0x1a][dirIdx],[10,-10][dirIdx],e.armorLow);
+        }
+      }else if (!e.decision || t >= e.decision) {
         e.decision = t + 10 + (rand & 15);
         e.armorLow = Boolean(nesRand(side, e, 1) & 1);
         e.stance = absDx < 0x27 ? (nesRand(side, e, 2) & 1 ? 'guard' : 'stab') : 'advance';
@@ -461,7 +473,7 @@ export function stepBoss(e, side, room, launch) {
         }
         if (h.attack && absDx < 0x2a && !(rand & 3)) e.stance = 'stab';
         if (e.stance === 'stab') {
-          nesSpawnSwordStrike(side, e, 'slash', [0x1a, -0x1a][dirIdx], [10, -10][dirIdx], e.armorLow);
+          e.stance='windup';e.attackWindup={releaseAge:t+attackWarningTicks,low:e.armorLow};
         }
       }
       e.vx16 = absDx > 0x19 ? [20, -20][dirIdx] : e.stance === 'stab' ? [10, -10][dirIdx] : [-6, 6][dirIdx];

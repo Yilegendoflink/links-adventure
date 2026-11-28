@@ -1,6 +1,7 @@
 import {headLamp,aimHeadLamp} from '../paper/head-lamp.js';
 import {drawSideCast,travelerSprite} from './cast.js';
 import {ImpactBursts} from './impact-burst.js';
+import {AttackFlashes} from './attack-flashes.js';
 import {DarkLinkMist} from './dark-link-mist.js';
 import {CaveContours} from './cave-contours.js';
 import {CombatPreload} from './combat-preload.js';
@@ -39,6 +40,7 @@ export class Stage {
     this.people=new THREE.Group();this.people.name='Actors and pickups';
     this.scene.add(this.tiles,this.people);this.frames=new Map();this.materials=new Map();this.tints=new Map();this.objects=new Map();
     this.impacts=new ImpactBursts(this.scene);
+    this.attackFlashes=new AttackFlashes(this.scene);
     this.darkLinkMist=new DarkLinkMist(this.scene);
     this.caveContours=new CaveContours(this.scene);
     this.canvas=canvas;
@@ -166,6 +168,7 @@ export class Stage {
     this.caveContours.draw(dark?map:null,side);
     this.cutouts?.begin();
     this.impacts.draw(effectSide);
+    this.attackFlashes.draw(effectSide);
     this.darkLinkMist.draw(effectSide);
     if(this.light && this.lastSide!==side){this.light.reset();this.lastSide=side;}
     if(this.light)this.light.root.visible=Boolean(effectSide);
