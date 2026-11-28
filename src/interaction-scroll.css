@@ -1,0 +1,43 @@
+.interaction-region {
+  position:absolute;z-index:6;box-sizing:border-box;pointer-events:none;
+  display:flex;align-items:flex-start;padding:clamp(5px,1vw,13px);
+}
+.interaction-region[hidden]{display:none}
+.paper-campaign #hud:not([hidden])~.interaction-region{padding-top:clamp(48px,7vh,64px)}
+.interaction-scroll{
+  position:relative;box-sizing:border-box;display:flex;flex-direction:column;
+  width:min(100%,31rem);max-height:100%;min-height:0;pointer-events:auto;
+  padding:8px clamp(12px,1.55vw,22px) 11px;color:#34271d;
+  background:linear-gradient(90deg,#976d364f,transparent 10%,transparent 90%,#976d364f),
+    linear-gradient(175deg,rgba(255,242,203,.93),rgba(229,205,157,.86));
+  border-block:1px solid #967747;border-radius:3px;box-shadow:0 3px 9px #211a214a;
+  transform-origin:left center;animation:unroll-dialog .19s ease-out;
+}
+.interaction-scroll::before,.interaction-scroll::after{
+  content:"";position:absolute;top:-2px;bottom:-2px;width:7px;border-radius:3px;
+  background:linear-gradient(90deg,#836342,#c9a773 23%,#f4ddb1 54%,#a58352);
+  box-shadow:1px 1px 2px #45331e52;pointer-events:none;
+}
+.interaction-scroll::before{left:0}.interaction-scroll::after{right:0}
+.interaction-scroll>header{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 0 4px;
+  border-bottom:1px solid #9a773d66;font:600 clamp(12px,1.25vw,16px)/1.2 Georgia,"Microsoft YaHei",serif;
+}
+.interaction-scroll>header button{
+  flex:none;min-height:24px;margin:0;border:0;border-radius:3px;padding:2px 5px;
+  font:600 12px/1.3 system-ui,sans-serif;color:#694723;background:transparent;cursor:pointer;
+}
+.interaction-scroll>header button:hover,.interaction-scroll>header button:focus-visible{background:#986c3026;color:#432b16}
+.interaction-copy{
+  min-height:0;overflow:auto;overscroll-behavior:contain;white-space:pre-line;
+  overflow-wrap:anywhere;padding-top:5px;font:500 clamp(13px,1.35vw,18px)/1.5 Georgia,"Microsoft YaHei",serif;
+  scrollbar-width:thin;scrollbar-color:#a98957 transparent;
+}
+.reading-scroll #paper-launch{visibility:hidden}
+@keyframes unroll-dialog{from{transform:scaleX(.5);opacity:.35}to{transform:scaleX(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.interaction-scroll{animation:none}}
+.paper-campaign #hud:not([hidden])~.interaction-region.short-scroll{padding-top:5px}
+.reading-scroll:has(.short-scroll:not([hidden])) #hud{visibility:hidden}
+.short-scroll .interaction-scroll{padding-block:3px}
+.short-scroll .interaction-scroll>header{padding:0}
+.short-scroll .interaction-copy{padding-top:2px}

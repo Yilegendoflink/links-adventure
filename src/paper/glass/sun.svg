@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="192" viewBox="0 0 128 192">
+  <title>Sun wheel</title>
+  <defs><clipPath id="arch"><path d="M4 188V63a60 60 0 1 1 120 0v125z"/></clipPath></defs>
+  <g clip-path="url(#arch)" stroke="#493c50" stroke-width="2.4" stroke-linejoin="round">
+    <path fill="#ee9558" d="M0 0h128v192H0z"/>
+    <path fill="#843e54" d="M0 0h128L64 40zM0 0l44 36-22 33L0 86zm128 0L84 36l22 33 22 17z"/>
+    <path fill="#bf5148" d="m22 69 22-33 20 10-30 50zm84 0L84 36 64 46l30 50z"/>
+    <path fill="#f8d381" d="M44 36 64 6l20 30-20 10z"/>
+    <path fill="#9e465f" d="m0 86 22-17 12 27-13 35L0 117zm128 0-22-17-12 27 13 35 21-14z"/>
+    <path fill="#bf5148" d="m0 117 21 14 23 31-24 28L0 161zm128 0-21 14-23 31 24 28 20-29zM44 162l20-20 20 20-20 27z"/>
+    <path fill="#f8d381" d="m21 131 13-35 10 66zm86 0L94 96l-10 66z"/>
+    <circle cx="64" cy="79" r="25" fill="#eda55d"/><path d="m64 45 5 20 17-10-9 19 19 5-19 5 9 18-17-10-5 21-5-21-18 10 10-18-20-5 20-5-10-19 18 10z" fill="#ffe096"/><circle cx="64" cy="79" r="12" fill="#f3b250"/>
+    <path d="M10 189V64a54 54 0 1 1 108 0v125" fill="none" stroke="#f8d381" stroke-width="3"/>
+  </g>
+</svg>

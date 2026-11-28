@@ -1,0 +1,467 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {inflateSync} from 'node:zlib';
+import {normalizeRoom} from '../public/game-art/tiled.js';
+import {createProfile,createSide,stepSide} from '../src/native/side.js';
+import {family,makeActor,restoreActorState,updateActor} from '../src/native/side-actors.js';
+import {drawSideCast} from '../src/native/cast.js';
+import {enemyBounds,intersects,bladeBounds,meleeStrike} from '../src/native/combat-boxes.js';
+import {getNesY,setNesY} from '../src/native/enemies/shared.js';
+import {bossHit} from '../src/native/side-bosses.js';
+import {roomHits} from '../src/native/hit-feedback.js';
+import {castSpell} from '../src/native/progression.js';
+import {stepWorld,travelPosition} from '../src/native/world.js';
+import {RoomCompiler} from './native-assets/room-compiler.mjs';
+
+const root=new URL('../',import.meta.url),art=new URL('public/game-art/',root);
+const read=file=>JSON.parse(fs.readFileSync(new URL(file.replace(/^\/game-art\//,''),art)));
+const catalog=read('catalog.json'),library={catalog,scenes:read('scenes/index.json'),manifest:read('world/world.json')};
+function indexedImage(file){
+  const bytes=fs.readFileSync(new URL(file.replace('/game-art/',''),art)),parts=[];
+  const stride=1+bytes.readUInt32BE(16);
+  for(let i=8;i<bytes.length;){
+    const n=bytes.readUInt32BE(i);
+    if(bytes.toString('ascii',i+4,i+8)==='IDAT')parts.push(bytes.subarray(i+8,i+8+n));
+    i+=n+12;
+  }
+  const pixels=inflateSync(Buffer.concat(parts));
+  return rect=>{
+    for(let y=rect.y;y<rect.y+rect.height;y++){
+      assert.equal(pixels[y*stride],0);
+      if(pixels.subarray(y*stride+1+rect.x,y*stride+1+rect.x+rect.width).some(Boolean))return true;
+    }
+    return false;
+  };
+}
+const testRoom={width:32,widthPx:512,height:13,heightPx:208,slot:1,exits:[0,0,0,0],
+  data:Array(32*13).fill(65),solid:Array(32*10).fill(0).concat(Array(32*3).fill(1)),actors:[],items:[],doors:[]};
+const idsSeen=new Set(),kindsSeen=new Set(),sourcesSeen=new Set();let poses=0,hits=0;
+function checkDamage(room,entry,profile,id,sheet){
+  const s=createSide(room,entry,profile);
+  const e=makeActor({id,x:122,y:128},0,s,room,profile,sheet.frames);
+  s.actors=[e];s.hero.x=36;s.hero.y=160;
+  if(e.kind==='thunderbird'){
+    profile.spells.thunder=true;profile.mp=256;
+    assert.equal(e.vulnerable,false);castSpell(s,profile,'thunder');assert.ok(e.vulnerable);
+  }
+  const startHP=e.hp;
+  for(let t=0;t<220;t++){
+    // Resolve projectile contact in the actual game loop, including movement,
+    // invulnerability, damage and boss transitions. Aim at the hittable region.
+    const next=structuredClone(e);
+    updateActor(next,{...s,tick:s.tick+1},room,profile,sheet.frames);
+    const b=enemyBounds(next,family(room.group),s.palaceId);
+    const aimY=Math.max(b.y-b.height+2,Math.min(b.y-1,next.y-next.height+8));
+    const kind=['carock','carock_mage'].includes(e.kind)?'reflection':
+      ['tektite','zora'].includes(e.kind)?'fire':'sword';
+    // Most armoured enemies require a blade rather than a flying sword.
+    if(kind==='sword'&&(e.vulnerability&32)){
+      const low=(t&1)===1;
+      s.hero.x=b.x-15;s.hero.y=low?aimY+12:aimY+22;s.hero.facing=1;s.hero.crouch=low;
+      Object.assign(s.hero,{attack:43,attackLow:low,swing:t+1,recoil:0,strike:'forward',vy:0,vx:0,invincible:99});
+    }else{
+      s.shots.push({owner:'hero',kind,x:b.x,y:aimY,vx:0,vy:0,age:0,facing:1,damage:2,halfWidth:3,height:4});
+    }
+    stepSide(s,room,profile,{},sheet.frames);
+    if(e.hp<startHP)return true;
+  }
+  return false;
+}
+for(const [style,files] of Object.entries(catalog.rooms)){
+  const sheet=catalog.actors[style],hasInk=indexedImage(sheet.image);
+  const group=normalizeRoom(read(files.find(Boolean))).group;
+  const palaceId=Number(style.match(/^palace-(\d)$/)?.[1])||(group==='great-palace'?7:0);
+  const room={...testRoom,group,style},profile=createProfile('校验');
+  profile.inventory.cross=true;
+  const entry={group,palaceId,townId:0,visuals:sheet.frames};
+  const ids=new Set();
+  for(const file of files.filter(Boolean)){
+    const original=normalizeRoom(read(file));
+    for(const a of [...original.actors,...original.strongActors])ids.add(a.id);
+  }
+  for(const id of ids){
+    const s=createSide(room,entry,profile);
+    const e=makeActor({id,x:116,y:128},0,s,room,profile,sheet.frames);
+    if(!e.hostile&&e.behavior!=='source'&&e.behavior!=='trap')continue;
+    s.actors=[e];s.hero.x=180;s.hero.y=160;
+    let visible=false;
+    for(let t=1;t<=256;t++){
+      s.tick=t;s.hero.x=t<129?180:85;
+      updateActor(e,s,room,profile,sheet.frames);
+      assert.ok(Number.isFinite(e.x)&&Number.isFinite(e.y),style+'/'+id+' position');
+      visible||=!e.hidden&&!e.invisible&&!e.dead;
+      for(const a of s.actors.slice(1))ids.add(a.id);
+      for(const shot of s.shots)assert.ok(Number.isFinite(shot.vx)&&Number.isFinite(shot.vy),e.kind+' shot');
+    }
+    if(e.behavior==='source'){sourcesSeen.add(e.kind);continue;}
+    if(!e.hostile)continue;
+    assert.ok(visible,style+'/'+id+' never appeared');
+    kindsSeen.add(e.kind);idsSeen.add(style+'/'+id);
+    assert.ok(checkDamage(room,entry,createProfile('校验'),id,sheet),style+'/'+id+' '+e.kind+' damage');
+    hits++;
+    if(e.drawHero)continue;
+    for(const f of sheet.frames[id]?.poses??[]){assert.ok(hasInk(f),style+'/'+id+' empty pose');poses++;}
+    assert.ok(sheet.frames[id]?.poses.length,style+'/'+id+' missing');
+    const rect=enemyBounds(e,family(group),palaceId);
+    assert.ok(Number.isFinite(rect.x)&&rect.height>0&&rect.halfWidth>0,e.kind+' bounds');
+  }
+}
+
+// Original $994F runner AI on level ground. Let the NES CPU run the real
+// movement, collision and display routines, then compare each tick to JS.
+const machine=new RoomCompiler(fs.readFileSync(new URL(fs.readdirSync(root).find(f=>f.endsWith('.nes')),root)));
+machine.init({bank:1,region:0,world:0});
+const m=machine.ram,room={...testRoom,group:'west-hyrule',style:'west-hyrule'};
+const p=createProfile('校验'),sheet=catalog.actors[room.style];
+for(const dir of [-1,1]){
+  const s=createSide(room,{visuals:sheet.frames},p),x=dir>0?40:200;
+  const a=makeActor({id:34,x:x-8,y:128},0,s,room,p,sheet.frames);
+  Object.assign(a,{stride:dir,generated:true});s.actors=[a];
+  m.set(machine.base);m.fill(64,0x6000,0x6340);
+  for(let page=0;page<4;page++)m.fill(83,0x6000+page*208+160,0x6000+(page+1)*208);
+  m[0x4e]=x-8;m[0x71]=dir*16;m[0x60]=dir>0?1:2;m[0xa1]=34;m[0xc2]=2;m[0x2a]=160;
+  m[0xb6]=m[0xb5]=m[0x1a]=m[0x19]=1;m[0x91]=0x30;m[0x480]=248;m[0x29]=64;
+  for(let tick=1;tick<=64;tick++){
+    m[0x12]=s.tick=tick;m[0xcd]=m[0x4e];m[0x10]=machine.cpu.REG_X=0;machine.call(0x994f);
+    updateActor(a,s,room,p,sheet.frames);
+    assert.deepEqual([a.x,a.y],[m[0x4e]+8,m[0x2a]]);
+    assert.equal(a.frame,((m[0x81]-3)*2)+((tick>>3)&1));
+    let displayed=false;
+    drawSideCast(library,s,room.style,(key)=>{if(key==='actor0')displayed=true;});
+    assert.ok(displayed);
+  }
+}
+// Ordinary input, no full-health beam and no direct call to the damage routine.
+const s=createSide(room,{visuals:sheet.frames},p);s.hero.x=148;s.hero.y=160;s.hero.facing=1;
+const runner=makeActor({id:34,x:169,y:128},0,s,room,p,sheet.frames);
+runner.stride=-1;s.actors=[runner];s.tick=60;p.hp=p.maxHp-1;
+for(let i=0;i<12&&!runner.dead;i++)stepSide(s,room,p,{b:i===0},sheet.frames);
+assert.ok(runner.dead&&p.kills===1,'standing sword must defeat the spear runner');
+assert.equal(intersects(bladeBounds({...s.hero,x:10,y:80}),enemyBounds(runner,'west')),false);
+
+// Exact .tmj -> makeActor spawn coordinate check across all rooms (no spawnFeet distortion).
+let spawnVerified=0;
+for(const [style,files] of Object.entries(catalog.rooms)){
+  const actSheet=catalog.actors[style],grp=normalizeRoom(read(files.find(Boolean))).group;
+  const palId=Number(style.match(/^palace-(\d)$/)?.[1])||(grp==='great-palace'?7:0);
+  const prof=createProfile('校验');
+  for(const file of files.filter(Boolean)){
+    const orig=normalizeRoom(read(file)),rm={...orig,group:grp,style};
+    const side=createSide(rm,{group:grp,palaceId:palId,townId:0,visuals:actSheet.frames},prof);
+    for(const raw of [...orig.actors,...orig.strongActors]){
+      const act=makeActor(raw,0,side,rm,prof,actSheet.frames);
+      const initShifted=act.kind==='leever'||act.kind==='ra'||act.kind==='barba'||
+        (act.kind==='red_jar'&&(raw.id===16||grp==='east-hyrule'||grp==='maze-island'))||
+        (act.behavior==='npc'&&raw.id>=19&&raw.id<=22);
+      if(!initShifted){
+        assert.deepEqual([act.originX,act.originY],[raw.x+8,raw.y+act.feetOffset],style+'/'+raw.id+' origin');
+        assert.deepEqual([act.x,act.y],[raw.x+8,raw.y+act.feetOffset],style+'/'+raw.id+' exact spawn');
+      }
+      spawnVerified++;
+    }
+  }
+}
+
+// NES CPU vs JS traces across PRG7, PRG1, and PRG4 enemies.
+const nesFile=new URL(fs.readdirSync(new URL('../',import.meta.url)).find(f=>f.endsWith('.nes')),new URL('../',import.meta.url));
+const cpu=new RoomCompiler(fs.readFileSync(nesFile));
+const cpuCases=[
+  {name:'bot',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:4,x:140,nesY:160,vx16:16,ticks:24},
+  {name:'myu',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:3,x:140,nesY:160,vx16:8,ticks:24},
+  {name:'octorok',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:18,x:140,nesY:160,vx16:0,ticks:24},
+  {name:'moa',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:6,x:140,nesY:80,vx16:8,ticks:24},
+  {name:'moblin',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:20,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'moblin_red',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:21,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'moblin_blue',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:22,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'daira',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:23,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'goriya',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:25,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'moby',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:30,x:140,nesY:40,vx16:0,vy16:0x20,ticks:24},
+  {name:'megmat',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:31,x:140,nesY:160,vx16:8,ticks:24},
+  {name:'tektite',bank:2,region:2,world:0,palaceCode:0,group:'east-hyrule',style:'east-hyrule',palaceId:0,id:20,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'girubokku',bank:2,region:2,world:0,palaceCode:0,group:'east-hyrule',style:'east-hyrule',palaceId:0,id:21,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'zora',bank:2,region:2,world:0,palaceCode:0,group:'east-hyrule',style:'east-hyrule',palaceId:0,id:24,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'aru_lowder',bank:2,region:2,world:0,palaceCode:0,group:'east-hyrule',style:'east-hyrule',palaceId:0,id:25,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'lizalfos_red',bank:2,region:2,world:0,palaceCode:0,group:'east-hyrule',style:'east-hyrule',palaceId:0,id:26,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'lizalfos',bank:2,region:2,world:0,palaceCode:0,group:'east-hyrule',style:'east-hyrule',palaceId:0,id:27,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'lizalfos_blue',bank:2,region:2,world:0,palaceCode:0,group:'east-hyrule',style:'east-hyrule',palaceId:0,id:28,x:132,nesY:160,vx16:-8,ticks:24},
+  {name:'bubble',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:6,x:140,nesY:80,vx16:12,vy16:12,ticks:24},
+  {name:'tinsuit',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:12,x:140,nesY:160,vx16:12,ticks:24},
+  {name:'iron_knuckle',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:24,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'iron_knuckle_red',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:25,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'iron_knuckle_blue',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:26,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'guma',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:30,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'stalfos',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:31,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'fokka',bank:5,region:0,world:5,palaceCode:7,group:'great-palace',style:'palace-7',palaceId:7,id:24,x:140,nesY:160,vx16:-8,ticks:24},
+];
+for(const c of cpuCases){
+  cpu.init({bank:c.bank,region:c.region,world:c.world,palaceCode:c.palaceCode});
+  const mem=cpu.ram,upd=mem[0x6d8d+c.id*2]|(mem[0x6d8e+c.id*2]<<8);
+  const prof=createProfile('校验'),actSheet=catalog.actors[c.style];
+  const rm={...testRoom,group:c.group,style:c.style};
+  const side=createSide(rm,{group:c.group,palaceId:c.palaceId,townId:0,visuals:actSheet.frames},prof);
+  side.hero.x=64;side.hero.y=160;
+  const act=makeActor({id:c.id,x:c.x-8,y:c.nesY-32},0,side,rm,prof,actSheet.frames);
+  act.vx16=c.vx16;act.vx=c.vx16/16;
+  if(c.vy16!==undefined){act.vy16=c.vy16;act.vy=c.vy16/16;}
+  side.actors=[act];
+  mem.set(cpu.base);mem.fill(64,0x6000,0x6340);
+  for(let page=0;page<4;page++)mem.fill(83,0x6000+page*208+160,0x6000+(page+1)*208);
+  mem[0x4e]=c.x-8;mem[0x2a]=c.nesY;mem[0x71]=act.vx16&0xff;mem[0x057e]=(act.vy16??0)&0xff;
+  mem[0x60]=act.facing>0?1:2;mem[0xa1]=c.id;mem[0xc2]=act.hp&0xff;
+  mem[0xb6]=mem[0xb5]=mem[0x1a]=mem[0x19]=1;mem[0x91]=0x30;mem[0x480]=248;mem[0x4d]=side.hero.x-8;mem[0x29]=160;
+  mem[0xaf]=act.af??0;mem[0x81]=act.state81??0;mem[0x0504]=act.waitTimer??0;
+  for(let tick=1;tick<=c.ticks;tick++){
+    mem[0x12]=side.tick=tick;mem[0xcd]=mem[0x4e];mem[0x10]=cpu.cpu.REG_X=0;
+    mem[0x051b]=side.random[1];
+    cpu.call(upd);
+    updateActor(act,side,rm,prof,actSheet.frames);
+    assert.deepEqual([act.x,act.y],[mem[0x4e]+8,mem[0x2a]+(act.feetOffset??act.height)-32],c.name+' tick '+tick);
+  }
+}
+
+// Overworld PRG0 $8229-$84AD demon verification.
+const flatMap={width:32,height:32,terrain:Array(32*32).fill(6),locations:[],terrainRules:{5:{walkable:true}}};
+const maps={'west-hyrule':flatMap};
+{
+  const w={region:'west-hyrule',x:10,y:10,facing:'right',walk:null,clock:63,spawnIn:999,
+    demons:[{x:168+40,y:168,ttl:100,kind:'fairy',spawnTerrain:5},{x:168-40,y:168,ttl:100,kind:'weak',spawnTerrain:5}],
+    random:[8,0,0,0,0,0,0,0,0],modified:{},visit:null,button:false};
+  stepWorld(w,maps,library.manifest,p,{});
+  assert.equal(w.demons[0].vx,1,'fairy uses random horizontal drift instead of chasing Link left');
+  assert.equal(w.demons[1].vx,1,'weak demon chases Link right when aligned on Y at clock>=64');
+}
+for(const [dx,dy,expectedTtl] of [[-128,0,99],[-129,0,0],[119,0,99],[120,0,0],[0,-112,99],[0,-113,0],[0,135,99],[0,136,0]]){
+  const w={region:'west-hyrule',x:10,y:10,facing:'right',walk:null,clock:1,spawnIn:999,
+    demons:[{x:168+dx,y:168+dy,ttl:100,kind:'weak',spawnTerrain:5}],
+    random:[0,0,0,0,0,0,0,0,0],modified:{},visit:null,button:false};
+  stepWorld(w,maps,library.manifest,p,{});
+  assert.equal(w.demons.length,expectedTtl>0?1:0,'overworld demon screen bounds ('+dx+','+dy+')');
+}
+for(const [dx,dy,hit] of [[-6,0,true],[-7,0,false],[5,0,true],[6,0,false],[0,-12,true],[0,-13,false],[0,5,true],[0,6,false]]){
+  const w={region:'west-hyrule',x:10,y:10,facing:'right',walk:null,clock:1,spawnIn:999,
+    demons:[{x:168+dx,y:168+dy,ttl:100,kind:'strong',spawnTerrain:5}],
+    random:[0,0,0,0,0,0,0,0,0],modified:{},visit:null,button:false};
+  const ev=stepWorld(w,maps,library.manifest,p,{});
+  assert.equal(ev?.type==='enter',hit,'overworld demon contact box ('+dx+','+dy+')');
+}
+
+// Regression 1: Palace non-stacking & generator deduplication.
+{
+  const palSheet=catalog.actors['palace-1'],palProf=createProfile('校验');
+  const palRoom={...testRoom,width:64,widthPx:1024,group:'palaces-1-2-5',style:'palace-1',
+    actors:[{id:4,x:144,y:128},{id:11,x:160,y:128},{id:11,x:480,y:128}]};
+  const palSide=createSide(palRoom,{group:'palaces-1-2-5',palaceId:1,townId:0,visuals:palSheet.frames},palProf);
+  const bot=palSide.actors.find(a=>a.id===4);
+  assert.ok(bot,'initial palace bot spawned');
+  bot.dead=true;bot.hp=0;
+  for(let t=0;t<60;t++)stepSide(palSide,palRoom,palProf,{},palSheet.frames);
+  assert.equal(palSide.actors.filter(a=>a.id===4&&!a.dead).length,0,'dead palace enemy must not respawn/stack while standing still');
+  for(let t=0;t<260;t++)stepSide(palSide,palRoom,palProf,{right:true},palSheet.frames);
+  assert.equal(palSide.actors.filter(a=>a.id===11&&!a.dead&&!a.despawned).length,1,'same-ID generators deduplicate to 1 active generator');
+}
+
+// Regression 2: Desert Rocks fly straight horizontally (vy === 0, constant y).
+{
+  const drProf=createProfile('校验'),drSheet=catalog.actors['west-hyrule'];
+  const drRoom={...testRoom,group:'west-hyrule',style:'west-hyrule',actors:[{id:12,x:240,y:144}]};
+  const drSide=createSide(drRoom,{group:'west-hyrule',palaceId:0,townId:0,visuals:drSheet.frames},drProf);
+  drSide.tick=31;
+  stepSide(drSide,drRoom,drProf,{},drSheet.frames);
+  const rock=drSide.shots.find(s=>s.kind==='rock');
+  assert.ok(rock,'desert rock spawned');
+  const startY=rock.y;
+  for(let t=0;t<30&&!rock.dead;t++){
+    stepSide(drSide,drRoom,drProf,{},drSheet.frames);
+    assert.equal(rock.vy,0,'desert rock must not fall with gravity');
+    assert.equal(rock.y,startY,'desert rock y must remain horizontal');
+  }
+}
+
+// Regression 3: Desert Geldarm presence and extension rendering in west-hyrule/29 & west-hyrule/30.
+for(const [slot,strong] of [[29,true],[30,false]]){
+  const orig=normalizeRoom(read(catalog.rooms['west-hyrule'][slot]));
+  const rm={...orig,group:'west-hyrule',style:'west-hyrule'};
+  const prof=createProfile('校验'),sh=catalog.actors['west-hyrule'];
+  const sd=createSide(rm,{group:'west-hyrule',slot,page:0,strong,palaceId:0,townId:0,visuals:sh.frames},prof);
+  const seenGeldarm=new Set();
+  for(let t=0;t<500;t++){
+    sd.hero.invincible=99;
+    for(const a of sd.actors)if(a.kind==='geldarm'&&!a.dead&&!a.despawned){
+      assert.equal(a.extension,64,'geldarm spawns extended');
+      seenGeldarm.add(a.spawnIndex);
+    }
+    stepSide(sd,rm,prof,{right:true,a:(t%36)<16},sh.frames);
+  }
+  const expectedCount=orig[strong&&orig.strongActors?.length?'strongActors':'actors'].filter(a=>a.id===32).length;
+  assert.equal(seenGeldarm.size,expectedCount,'all desert geldarms spawned across west-hyrule/'+slot);
+}
+
+// Regression 4: Red Moblin (21) thrusts spear without throwing; Orange Moblin (20) throws spear with gravity.
+{
+  const sh=catalog.actors['west-hyrule'],rm={...testRoom,group:'west-hyrule',style:'west-hyrule'};
+  const pRed=createProfile('校验'),sRed=createSide(rm,{group:'west-hyrule',palaceId:0,townId:0,visuals:sh.frames},pRed);
+  const red=makeActor({id:21,x:140,y:128},0,sRed,rm,pRed,sh.frames);
+  sRed.actors=[red];sRed.hero.x=136;sRed.hero.y=160;sRed.hero.invincible=999;
+  let sawThrust=false,windupX=null,thrustX=null,thrustFlip=null,thrustFacing=null;
+  for(let t=0;t<140;t++){
+    sRed.hero.invincible=999;
+    stepSide(sRed,rm,pRed,{},sh.frames);
+    drawSideCast(library,sRed,'west-hyrule',(key,_s,_f,sx,_sy,opts)=>{
+      if(key==='strike0'){
+        if(red.state81===1||red.state81===3)windupX=sx-red.x;
+        if(red.state81===2||red.state81===4){thrustX=sx-red.x;thrustFlip=opts.flip;thrustFacing=red.facing;}
+      }
+    });
+    const ms=meleeStrike(red);
+    if(ms){sawThrust=true;assert.equal(ms.kind,'spear');}
+    assert.equal(sRed.shots.length,0,'red moblin must never fire projectiles');
+  }
+  assert.ok(sawThrust,'red moblin performs forward spear thrust');
+  assert.ok(windupX!==null&&thrustX!==null&&Math.abs(thrustX)>Math.abs(windupX),'spear tip extends forward from windup to thrust');
+  assert.equal(thrustFlip,thrustFacing>0,'left-authored spear sprite flips only when facing right');
+
+  const pOra=createProfile('校验'),sOra=createSide(rm,{group:'west-hyrule',palaceId:0,townId:0,visuals:sh.frames},pOra);
+  const ora=makeActor({id:20,x:180,y:128},0,sOra,rm,pOra,sh.frames);
+  sOra.actors=[ora];sOra.hero.x=136;sOra.hero.y=160;sOra.hero.invincible=999;
+  let thrown=null;
+  for(let t=0;t<140&&!thrown;t++){
+    sOra.hero.invincible=999;
+    stepSide(sOra,rm,pOra,{},sh.frames);
+    thrown=sOra.shots.find(x=>x.kind==='spear');
+  }
+  assert.ok(thrown,'orange moblin throws spear');
+  const vy0=thrown.vy;
+  stepSide(sOra,rm,pOra,{},sh.frames);
+  assert.ok(thrown.vy>vy0,'thrown spear falls under gravity');
+}
+
+// Regression 5: Lizalfos Blue straight mace, Doomknocker reversing mace, Dripping Column -> Bot.
+{
+  const eSh=catalog.actors['east-hyrule'],eRm={...testRoom,group:'east-hyrule',style:'east-hyrule'};
+  const pLiz=createProfile('校验'),sLiz=createSide(eRm,{group:'east-hyrule',palaceId:0,townId:0,visuals:eSh.frames},pLiz);
+  const liz=makeActor({id:28,x:164,y:128},0,sLiz,eRm,pLiz,eSh.frames);
+  sLiz.actors=[liz];sLiz.hero.x=120;sLiz.hero.y=160;
+  let mace=null;
+  for(let t=0;t<140&&!mace;t++){sLiz.hero.invincible=99;stepSide(sLiz,eRm,pLiz,{},eSh.frames);mace=sLiz.shots.find(x=>x.kind==='mace');}
+  assert.ok(mace,'blue lizalfos throws mace');
+  const my=mace.y;
+  for(let t=0;t<10&&!mace.dead;t++){stepSide(sLiz,eRm,pLiz,{},eSh.frames);assert.equal(mace.vy,0);assert.equal(mace.y,my);}
+
+  const p3Sh=catalog.actors['palace-3'],p3Rm={...testRoom,group:'palaces-3-4-6',style:'palace-3'};
+  const pDk=createProfile('校验'),sDk=createSide(p3Rm,{group:'palaces-3-4-6',palaceId:3,townId:0,visuals:p3Sh.frames},pDk);
+  const dk=makeActor({id:30,x:180,y:128},0,sDk,p3Rm,pDk,p3Sh.frames);
+  dk.af=1;dk.waitTimer=2;sDk.actors=[dk];sDk.hero.x=80;sDk.hero.y=160;
+  stepSide(sDk,p3Rm,pDk,{},p3Sh.frames);
+  const dm=sDk.shots.find(x=>x.kind==='mace');
+  assert.ok(dm,'doomknocker throws mace');
+  const vxStart=dm.vx;
+  for(let t=0;t<35&&!dm.dead;t++)stepSide(sDk,p3Rm,pDk,{},p3Sh.frames);
+  assert.equal(dm.vx,-vxStart,'doomknocker mace reverses direction');
+
+  const p1Sh=catalog.actors['palace-1'],p1Rm={...testRoom,group:'palaces-1-2-5',style:'palace-1'};
+  const pDr=createProfile('校验'),sDr=createSide(p1Rm,{group:'palaces-1-2-5',palaceId:1,townId:0,visuals:p1Sh.frames},pDr);
+  const col=makeActor({id:13,x:160,y:80},0,sDr,p1Rm,pDr,p1Sh.frames);
+  col.af=0x3f;sDr.actors=[col];sDr.hero.x=60;sDr.hero.y=160;
+  for(let t=0;t<60;t++)stepSide(sDr,p1Rm,pDr,{},p1Sh.frames);
+  assert.ok(sDr.actors.some(a=>a.kind==='bot'&&a.generated),'dripping column drop spawns Bot on floor impact');
+}
+
+// Regression 6: Link upper/lower shield blocking (B7_E9D8 / B7_E3CC / B7_E563).
+{
+  const sh=catalog.actors['west-hyrule'],rm={...testRoom,group:'west-hyrule',style:'west-hyrule'};
+  const runShot=(crouch,shotY,kind='rock',vx=-2,extra={})=>{
+    const prof=createProfile('校验'),sd=createSide(rm,{group:'west-hyrule',palaceId:0,townId:0,visuals:sh.frames},prof);
+    sd.tick=30;sd.hero.x=100;sd.hero.y=160;sd.hero.facing=1;sd.hero.crouch=crouch;sd.hero.grounded=true;
+    Object.assign(sd.hero,extra.hero??{});
+    if(extra.reflect)sd.effects.reflect=true;
+    sd.shots.push({owner:'enemy',kind,x:110,y:shotY,vx,vy:0,damage:0,facing:-1,halfWidth:4,height:4,age:0,dead:false});
+    const ev=stepSide(sd,rm,prof,{down:crouch},sh.frames);
+    return {hp:prof.hp,maxHp:prof.maxHp,blocked:ev.some(e=>e.type==='sound'&&e.name==='blocked'),shots:sd.shots,
+      sparks:roomHits(sd).filter(hit=>hit.shield)};
+  };
+  // Standing blocks high (y=138 -> [134,138] inside [130,142]), gets hit by low (y=152 -> [148,152] below shield).
+  const standHigh=runShot(false,138);
+  assert.equal(standHigh.hp,standHigh.maxHp,'standing Link blocks high projectile');
+  assert.ok(standHigh.blocked,'standing high block plays sound');
+  assert.deepEqual(standHigh.sparks.map(({x,y})=>[x,y]),[[108,136]],'high block sparks at the shield contact');
+  const standLow=runShot(false,152);
+  assert.ok(standLow.hp<standLow.maxHp,'standing Link is hit by low projectile below shield');
+
+  // Crouching blocks low (y=152 -> [148,152] inside [145,157]), gets hit by high (y=138 -> [134,138] above crouch shield).
+  const crouchLow=runShot(true,152);
+  assert.equal(crouchLow.hp,crouchLow.maxHp,'crouching Link blocks low projectile');
+  assert.ok(crouchLow.blocked,'crouching low block plays sound');
+  assert.deepEqual(crouchLow.sparks.map(({x,y})=>[x,y]),[[108,150]],'low block sparks at the shield contact');
+  const crouchHigh=runShot(true,138);
+  assert.ok(crouchHigh.hp<crouchHigh.maxHp,'crouching Link is hit by high projectile above shield');
+
+  // Active blade lowers shield; Reflect spell reflects magic on shield; Daira axe bypasses shield.
+  const whileStab=runShot(false,138,'rock',-2,{hero:{attack:42,strike:'forward',attackLow:false}});
+  assert.ok(whileStab.hp<whileStab.maxHp,'extended sword lowers shield');
+  const refl=runShot(false,138,'magic',-2,{reflect:true});
+  assert.equal(refl.hp,refl.maxHp,'Reflect spell blocks magic on high shield');
+  assert.ok(refl.shots.some(s=>s.owner==='hero'&&s.kind==='reflection'&&s.vx>0),'Reflect spell reflects magic back');
+  assert.equal(refl.sparks.length,1,'reflection produces shield sparks');
+  const axe=runShot(false,138,'axe',-2);
+  assert.ok(axe.hp<axe.maxHp,'Daira axe cannot be blocked by shield');
+  assert.equal(axe.sparks.length,0,'unblockable attack does not produce shield sparks');
+}
+
+// Regression 7: Palace sword attacks reach both guard heights on level ground.
+for(const [palaceId,id] of [[1,26],[7,26],[7,35],[3,32]]){
+  const group='palace-'+palaceId,room={...testRoom,group,style:group};
+  const visuals=catalog.actors[group].frames;
+  for(const low of [false,true])for(const crouch of [false,true]){
+    const profile=createProfile('校验'),side=createSide(room,{group,palaceId,visuals},profile);
+    const enemy=makeActor({id,x:128,y:128},0,side,room,profile,visuals);
+    if(enemy.kind==='rebonack'){
+      enemy.hp=36;
+      bossHit(enemy,side);
+    }
+    const darkLink=enemy.kind==='dark_link';
+    if(darkLink)Object.assign(enemy,{stage:'duel',hidden:false});
+    setNesY(enemy,darkLink?176:160);
+    Object.assign(enemy,{state81:low?4:2,waitTimer:8,vx16:0,vy16:0,hit:0,grounded:true});
+    Object.assign(side.hero,{x:100,y:160});
+    side.actors=[enemy];
+    side.tick=low?71:54;
+    side.random.fill(0);
+    if(low&&darkLink)side.random[2]=2;
+    const label=enemy.kind+(low?' low':' high')+(crouch?' vs crouching':' vs standing');
+    const input={down:crouch},events=stepSide(side,room,profile,input,visuals);
+    assert.equal(side.shots[0]?.kind,darkLink?'slash':'swordbolt',label+' spawns a sword attack');
+    side.actors=[];
+    for(let i=0;i<16&&side.shots.length;i++)events.push(...stepSide(side,room,profile,input,visuals));
+    assert.equal(events.some(e=>e.type==='sound'&&e.name==='blocked'),low===crouch,label+' block result');
+    assert.equal(profile.hp<profile.maxHp,low!==crouch,label+' damage result');
+  }
+}
+
+// Dark Link's feet and hurtbox share the room floor after landing and reloading.
+{
+  const group='great-palace',palaceId=7,style='palace-7',slot=54;
+  const room={...normalizeRoom(read(catalog.rooms[style][slot])),group,style};
+  const visuals=catalog.actors[style].frames,profile=createProfile('校验');
+  const side=createSide(room,{group,palaceId,slot,visuals,x:400},profile);
+  const boss=side.actors.find(a=>a.kind==='dark_link');
+  for(let i=0;i<240&&!(boss.stage==='duel'&&boss.grounded);i++){
+    side.hero.invincible=99;
+    stepSide(side,room,profile,{},visuals);
+  }
+  assert.equal(boss.stage,'duel');
+  assert.ok(boss.grounded);
+  assert.equal(boss.y,side.hero.y,'Dark Link stands on the same floor as Link');
+  assert.equal(enemyBounds(boss,'great',palaceId).y,side.hero.y);
+
+  const legacy=structuredClone(side),oldBoss=legacy.actors.find(a=>a.kind==='dark_link');
+  oldBoss.feetOffset=28;oldBoss.y+=12;
+  const savedNesY=getNesY(oldBoss);
+  for(let i=0;i<2;i++){
+    restoreActorState(legacy,visuals,profile);
+    assert.equal(oldBoss.y,boss.y,'Legacy Dark Link restores at the correct floor height');
+    assert.equal(getNesY(oldBoss),savedNesY,'Legacy restore preserves the simulated vertical position');
+  }
+}
+
+console.log(idsSeen.size+' actors, '+hits+' hit checks, '+poses+' poses, '+sourcesSeen.size+' sources, '+spawnVerified+' spawns, '+cpuCases.length+' CPU traces passed.');
+console.log(idsSeen.size+' enemy entries, '+kindsSeen.size+' kinds, '+hits+' damage checks, '+sourcesSeen.size+' generator kinds and '+poses+' visible poses; both NES runner traces and standing sword passed.');

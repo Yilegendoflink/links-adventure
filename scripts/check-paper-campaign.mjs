@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {Adventure} from '../src/native/adventure.js';
+import {createTravel,readLocations,stepWorld,travelPosition} from '../src/native/world.js';
+import {normalizeRoom} from '../public/game-art/tiled.js';
+import {configureTownStory} from '../src/native/towns.js';
+import {battlefieldTheme} from '../src/paper/battlefield.js';
+
+const root=new URL('../public/game-art/',import.meta.url);
+const read=p=>JSON.parse(fs.readFileSync(new URL(p.replace(/^\/game-art\//,''),root)));
+const catalog=read('catalog.json'),manifest=read('world/world.json'),maps={};
+const terrainRules=Object.fromEntries(read(manifest.tileset).tiles.map(t=>[t.id,Object.fromEntries(t.properties.map(p=>[p.name,p.value]))]));
+for(const [region,file] of Object.entries(manifest.regions)){
+  const map=read(file);
+  maps[region]={...map,terrain:map.layers[0].data,locations:readLocations(map),terrainRules};
+}
+configureTownStory(read('story/towns.json'),read('world/dialogue.json'));
+const style=c=>c.palaceId?'palace-'+c.palaceId:c.group;
+const library={catalog,maps,manifest,scenes:read('scenes/index.json'),
+  hasRoom:c=>Boolean(catalog.rooms[style(c)]?.[c.slot]),
+  room:c=>({...normalizeRoom(read(catalog.rooms[style(c)][c.slot])),group:c.group,style:style(c)})};
+const game=new Adventure(library,{prepare:async()=>{},draw(){}},{play(){},sfx(){}},e=>{
+  if(e.type==='error'||e.type==='death')throw Error(e.text??e.type);
+});
+await game.start();
+assert.equal(battlefieldTheme(game.room,game.state.context,manifest),'north-castle');
+const biomes=['desert','grassland','forest','swamp','graveyard','road','lava'];
+for(const [i,code] of manifest.encounters['west-hyrule'].rooms.entries()){
+  const ctx={group:'west-hyrule',slot:code&63,areaSlot:-1,palaceId:0};
+  const room=library.room(ctx);
+  for(const context of [ctx,{...ctx,castle:true}]){
+    assert.equal(battlefieldTheme(room,context,manifest),biomes[Math.floor(i/2)]);
+  }
+}
+// Walk halfway onto grass or a road before a silhouette touches Link. Exercise
+// the overworld dispatcher, including a road pursuit restored from an older save.
+for(const [from,to,kind,spawnTerrain,expected] of [
+  [5,9,'strong',6,6], [9,5,'weak',6,5], [5,9,'weak',undefined,5],
+  [5,9,'fairy',5,9]
+]){
+  const region='west-hyrule',w=createTravel(region,0,0);
+  w.walk={dx:1,dy:0,t:10,duration:16};
+  w.demons=[{...travelPosition(w),kind,ttl:60,spawnTerrain}];
+  const map={width:2,height:1,terrain:[from+1,to+1],locations:[]};
+  const event=stepWorld(w,{[region]:map},manifest,game.state.profile,{});
+  const code=manifest.encounters[region].rooms[(expected-4)*2];
+  assert.equal(event.type,'enter');
+  assert.deepEqual([event.to.slot,event.to.page,event.to.strong,event.to.fairyEncounter,w.x,w.y],
+    [code&63,code>>6,kind==='strong',kind==='fairy',1,0]);
+}
+const transitions=[],keys=JSON.parse(fs.readFileSync(new URL('./fixtures/first-palace-input.json',import.meta.url)));
+let restored=false,frames=0;
+for(const [held,count] of keys){
+  const input=Object.fromEntries(held.split('+').filter(Boolean).map(k=>[k,true]));
+  for(let i=0;i<count;i++){
+    const previous=game.state.side;
+    game.tick(input);frames++;
+    while(game.loading)await Promise.resolve();
+    if(previous===game.state.side)continue;
+    const {context:c,travel:t,mode}=game.state;
+    transitions.push(mode==='world'?'map '+t.x+','+t.y:style(c)+'/'+c.slot);
+    if(c?.group==='west-hyrule'&&c.slot===7&&!restored){
+      const snapshot=JSON.parse(JSON.stringify(game.snapshot()));await game.restore(snapshot);
+      assert.deepEqual(game.snapshot(),snapshot);restored=true;
+    }
+  }
+}
+assert(restored);
+for(const stop of ['map 23,22','west-hyrule/7','map 48,11','palace-1/0','palace-1/4'])assert(transitions.includes(stop),stop);
+assert.equal(game.state.context.palaceId,1);assert.equal(game.state.context.slot,4);
+const lowerSide=game.state.side;
+const lift=lowerSide.actors.find(a=>a.kind==='elevator');
+assert.equal(lowerSide.ride?.liftKey,lift.key,'Link enters the lower room on its elevator');
+assert(lowerSide.hero.y<32,'The elevator enters through the top of the room');
+assert.equal(lowerSide.hero.x,lift.x);
+for(let i=0;i<160&&lowerSide.ride;i++){
+  const previousY=lowerSide.hero.y;
+  game.tick({});
+  assert.equal(lowerSide.hero.y,lift.y-8);
+  assert(lowerSide.hero.y>previousY&&lowerSide.hero.y<=previousY+1.5);
+}
+assert.equal(game.state.side,lowerSide);
+assert.equal(lowerSide.ride,null);
+assert.equal(lowerSide.hero.y,176);
+game.tick({});
+assert(lowerSide.hero.grounded);
+assert.equal(lowerSide.hero.y,176);
+
+for(let i=0;i<160&&!game.loading;i++)game.tick({up:true});
+while(game.loading)await Promise.resolve();
+assert.equal(game.state.context.slot,0);
+const upperSide=game.state.side;
+const upperLift=upperSide.actors.find(a=>a.kind==='elevator');
+assert.equal(upperSide.ride?.liftKey,upperLift.key,'Link enters the upper room on its elevator');
+assert(upperSide.hero.y>game.room.heightPx,'The elevator enters through the bottom of the room');
+assert.equal(upperSide.hero.x,upperLift.x);
+for(let i=0;i<160&&upperSide.ride;i++){
+  const previousY=upperSide.hero.y;
+  game.tick({});
+  assert.equal(upperSide.hero.y,upperLift.y-8);
+  assert(upperSide.hero.y<previousY&&upperSide.hero.y>=previousY-1.5);
+}
+assert.equal(game.state.side,upperSide);
+assert.equal(upperSide.ride,null);
+assert.equal(upperSide.hero.y,160);
+game.tick({});
+assert(upperSide.hero.grounded);
+assert.equal(upperSide.hero.y,160);
+console.log(frames+' frames from a fresh profile, cave save round-trip, first palace elevator round-trip passed.');

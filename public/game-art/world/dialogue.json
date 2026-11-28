@@ -1,0 +1,884 @@
+[
+  {
+    "region": "west",
+    "index": 0,
+    "cpu": 41856,
+    "fileOffset": 58256,
+    "pointerOffset": 61390,
+    "text": "PLEASE LET\nME HELP\nYOU. COME\nINSIDE.",
+    "hex": "e9e5dedaecdef4e5deedfde6def4e1dee5e9fdf2e8eecff4dce8e6defde2e7ece2dddecfff"
+  },
+  {
+    "region": "west",
+    "index": 1,
+    "cpu": 41893,
+    "fileOffset": 58293,
+    "pointerOffset": 61392,
+    "text": "I CAN\nRESTORE\nYOUR LIFE.",
+    "hex": "e2f4dcdae7fdebdeecede8ebdefdf2e8eeebf4e5e2dfdecfff"
+  },
+  {
+    "region": "west",
+    "index": 2,
+    "cpu": 41918,
+    "fileOffset": 58318,
+    "pointerOffset": 61394,
+    "text": "STOP AND\nREST HERE.",
+    "hex": "ecede8e9f4dae7ddfdebdeecedf4e1deebdecfff"
+  },
+  {
+    "region": "west",
+    "index": 3,
+    "cpu": 41938,
+    "fileOffset": 58338,
+    "pointerOffset": 61396,
+    "text": "I CAN GIVE\nYOU MAGIC.\fCOME BACK\nANYTIME.",
+    "hex": "e2f4dcdae7f4e0e2efdefdf2e8eef4e6dae0e2dccffedce8e6def4dbdadce4fddae7f2ede2e6decfff"
+  },
+  {
+    "region": "west",
+    "index": 4,
+    "cpu": 41979,
+    "fileOffset": 58379,
+    "pointerOffset": 61398,
+    "text": "I AM MUCH\nTOO BUSY\nTO TALK TO\nA STRANGER.",
+    "hex": "e2f4dae6f4e6eedce1fdede8e8f4dbeeecf2fdede8f4eddae5e4f4ede8fddaf4ecedebdae7e0deebcfff"
+  },
+  {
+    "region": "west",
+    "index": 5,
+    "cpu": 42021,
+    "fileOffset": 58421,
+    "pointerOffset": 61400,
+    "text": "HELLO!",
+    "hex": "e1dee5e5e836ff"
+  },
+  {
+    "region": "west",
+    "index": 6,
+    "cpu": 42028,
+    "fileOffset": 58428,
+    "pointerOffset": 61402,
+    "text": "HELLO\nYOUNG\nFELLOW.",
+    "hex": "e1dee5e5e8fdf2e8eee7e0fddfdee5e5e8f0cfff"
+  },
+  {
+    "region": "west",
+    "index": 7,
+    "cpu": 42048,
+    "fileOffset": 58448,
+    "pointerOffset": 61404,
+    "text": "SORRY.\nI KNOW\nNOTHING.",
+    "hex": "ece8ebebf2cffde2f4e4e7e8f0fde7e8ede1e2e7e0cfff"
+  },
+  {
+    "region": "west",
+    "index": 8,
+    "cpu": 42071,
+    "fileOffset": 58471,
+    "pointerOffset": 61406,
+    "text": "EACH TOWN\nHAS A WISE\nMAN. LEARN\nFROM HIM.",
+    "hex": "dedadce1f4ede8f0e7fde1daecf4daf4f0e2ecdefde6dae7cff4e5dedaebe7fddfebe8e6f4e1e2e6cfff"
+  },
+  {
+    "region": "west",
+    "index": 9,
+    "cpu": 42113,
+    "fileOffset": 58513,
+    "pointerOffset": 61408,
+    "text": "FIND THE\nHEART IN\nSOUTHERN\nPARAPA.",
+    "hex": "dfe2e7ddf4ede1defde1dedaebedf4e2e7fdece8eeede1deebe7fde9daebdae9dacfff"
+  },
+  {
+    "region": "west",
+    "index": 10,
+    "cpu": 42148,
+    "fileOffset": 58548,
+    "pointerOffset": 61410,
+    "text": "ONLY THE\nHAMMER CAN\nDESTROY A\nROADBLOCK.",
+    "hex": "e8e7e5f2f4ede1defde1dae6e6deebf4dcdae7fddddeecedebe8f2f4dafdebe8dadddbe5e8dce4cfff"
+  },
+  {
+    "region": "west",
+    "index": 11,
+    "cpu": 42189,
+    "fileOffset": 58589,
+    "pointerOffset": 61412,
+    "text": "WELCOME\n  TO\n RAURU",
+    "hex": "f0dee5dce8e6defdf4f4ede8fdf4ebdaeeebeeff"
+  },
+  {
+    "region": "west",
+    "index": 12,
+    "cpu": 42209,
+    "fileOffset": 58609,
+    "pointerOffset": 61414,
+    "text": "GET CANDLE\nIN PARAPA\nPALACE.\nGO WEST.",
+    "hex": "e0deedf4dcdae7dde5defde2e7f4e9daebdae9dafde9dae5dadcdecffde0e8f4f0deecedcfff"
+  },
+  {
+    "region": "west",
+    "index": 13,
+    "cpu": 42247,
+    "fileOffset": 58647,
+    "pointerOffset": 61416,
+    "text": "GORIYA OF\nTANTARI\nSTOLE OUR\nTROPHY.",
+    "hex": "e0e8ebe2f2daf4e8dffdeddae7eddaebe2fdecede8e5def4e8eeebfdedebe8e9e1f2cfff"
+  },
+  {
+    "region": "west",
+    "index": 14,
+    "cpu": 42283,
+    "fileOffset": 58683,
+    "pointerOffset": 61418,
+    "text": "YOU SAVED\nTHE TROPHY\fCOME SEE\nMY UNCLE.",
+    "hex": "f2e8eef4ecdaefdeddfdede1def4edebe8e9e1f2fedce8e6def4ecdedefde6f2f4eee7dce5decfff"
+  },
+  {
+    "region": "west",
+    "index": 15,
+    "cpu": 42323,
+    "fileOffset": 58723,
+    "pointerOffset": 61420,
+    "text": "IN PARAPA\nDESERT USE\nTHIS MAGIC\nTO SURVIVE",
+    "hex": "e2e7f4e9daebdae9dafddddeecdeebedf4eeecdefdede1e2ecf4e6dae0e2dcfdede8f4eceeebefe2efdeff"
+  },
+  {
+    "region": "west",
+    "index": 16,
+    "cpu": 42366,
+    "fileOffset": 58766,
+    "pointerOffset": 61422,
+    "text": "I CANNOT\nHELP YOU\nANYMORE.\nGO NOW.",
+    "hex": "e2f4dcdae7e7e8edfde1dee5e9f4f2e8eefddae7f2e6e8ebdecffde0e8f4e7e8f0cfff"
+  },
+  {
+    "region": "west",
+    "index": 17,
+    "cpu": 42401,
+    "fileOffset": 58801,
+    "pointerOffset": 61424,
+    "text": "HAMMER...\fSPECTACLE\nROCK...\nDEATH MTN.",
+    "hex": "e1dae6e6deebcfcfcffeece9dedceddadce5defdebe8dce4cfcfcffddddedaede1f4e6ede7cfff"
+  },
+  {
+    "region": "west",
+    "index": 18,
+    "cpu": 42440,
+    "fileOffset": 58840,
+    "pointerOffset": 61426,
+    "text": "DO NOT GO\nSOUTH\nWITHOUT A\nCANDLE.",
+    "hex": "dde8f4e7e8edf4e0e8fdece8eeede1fdf0e2ede1e8eeedf4dafddcdae7dde5decfff"
+  },
+  {
+    "region": "west",
+    "index": 19,
+    "cpu": 42474,
+    "fileOffset": 58874,
+    "pointerOffset": 61428,
+    "text": "FIND MAGIC\nIN A CAVE\nSOUTH OF\nTHE CASTLE.",
+    "hex": "dfe2e7ddf4e6dae0e2dcfde2e7f4daf4dcdaefdefdece8eeede1f4e8dffdede1def4dcdaecede5decfff"
+  },
+  {
+    "region": "west",
+    "index": 20,
+    "cpu": 42516,
+    "fileOffset": 58916,
+    "pointerOffset": 61430,
+    "text": "TOWN\n OF\nRUTO",
+    "hex": "ede8f0e7fdf4e8dffdebeeede8ff"
+  },
+  {
+    "region": "west",
+    "index": 21,
+    "cpu": 42530,
+    "fileOffset": 58930,
+    "pointerOffset": 61432,
+    "text": "I FOUND A\nMIRROR\nUNDER THE\nTABLE.",
+    "hex": "e2f4dfe8eee7ddf4dafde6e2ebebe8ebfdeee7dddeebf4ede1defdeddadbe5decfff"
+  },
+  {
+    "region": "west",
+    "index": 22,
+    "cpu": 42564,
+    "fileOffset": 58964,
+    "pointerOffset": 61434,
+    "text": "I LOST\nMY MIRROR.",
+    "hex": "e2f4e5e8ecedfde6f2f4e6e2ebebe8ebcfff"
+  },
+  {
+    "region": "west",
+    "index": 23,
+    "cpu": 42582,
+    "fileOffset": 58982,
+    "pointerOffset": 61436,
+    "text": "OH! YOU\nFOUND MY\nMIRROR!\nFOLLOW ME.",
+    "hex": "e8e136f4f2e8eefddfe8eee7ddf4e6f2fde6e2ebebe8eb36fddfe8e5e5e8f0f4e6decfff"
+  },
+  {
+    "region": "west",
+    "index": 24,
+    "cpu": 42618,
+    "fileOffset": 59018,
+    "pointerOffset": 61438,
+    "text": "WITH THIS\nYOU CAN\nJUMP VERY\nHIGH.",
+    "hex": "f0e2ede1f4ede1e2ecfdf2e8eef4dcdae7fde3eee6e9f4efdeebf2fde1e2e0e1cfff"
+  },
+  {
+    "region": "west",
+    "index": 25,
+    "cpu": 42652,
+    "fileOffset": 59052,
+    "pointerOffset": 61440,
+    "text": "I AM\nERROR.",
+    "hex": "e2f4dae6fddeebebe8ebcfff"
+  },
+  {
+    "region": "west",
+    "index": 26,
+    "cpu": 42664,
+    "fileOffset": 59064,
+    "pointerOffset": 61442,
+    "text": "SOUTH OF\nKINGS TOMB\nIN MIDO IS\nA TUNNEL.",
+    "hex": "ece8eeede1f4e8dffde4e2e7e0ecf4ede8e6dbfde2e7f4e6e2dde8f4e2ecfddaf4edeee7e7dee5cfff"
+  },
+  {
+    "region": "west",
+    "index": 27,
+    "cpu": 42705,
+    "fileOffset": 59105,
+    "pointerOffset": 61444,
+    "text": "IN MIDORO\nSWAMP FIND\nA HANDY\nGLOVE.",
+    "hex": "e2e7f4e6e2dde8ebe8fdecf0dae6e9f4dfe2e7ddfddaf4e1dae7ddf2fde0e5e8efdecfff"
+  },
+  {
+    "region": "west",
+    "index": 28,
+    "cpu": 42741,
+    "fileOffset": 59141,
+    "pointerOffset": 61446,
+    "text": "EYES OF\nGANON ARE\nEVERYWHERE\nBE CAREFUL",
+    "hex": "def2deecf4e8dffde0dae7e8e7f4daebdefddeefdeebf2f0e1deebdefddbdef4dcdaebdedfeee5ff"
+  },
+  {
+    "region": "west",
+    "index": 29,
+    "cpu": 42781,
+    "fileOffset": 59181,
+    "pointerOffset": 61448,
+    "text": "WATER TOWN\n    OF\n  SARIA",
+    "hex": "f0daeddeebf4ede8f0e7fdf4f4f4f4e8dffdf4f4ecdaebe2daff"
+  },
+  {
+    "region": "west",
+    "index": 30,
+    "cpu": 42807,
+    "fileOffset": 59207,
+    "pointerOffset": 61450,
+    "text": "IF ALL\nELSE FAILS\nUSE FIRE.",
+    "hex": "e2dff4dae5e5fddee5ecdef4dfdae2e5ecfdeeecdef4dfe2ebdecfff"
+  },
+  {
+    "region": "west",
+    "index": 31,
+    "cpu": 42835,
+    "fileOffset": 59235,
+    "pointerOffset": 61452,
+    "text": "NOTHING.",
+    "hex": "e7e8ede1e2e7e0cfff"
+  },
+  {
+    "region": "west",
+    "index": 32,
+    "cpu": 42844,
+    "fileOffset": 59244,
+    "pointerOffset": 61454,
+    "text": "RETURN THE\nCRYSTAL TO\nTHE PALACE\nIN PARAPA.",
+    "hex": "ebdeedeeebe7f4ede1defddcebf2eceddae5f4ede8fdede1def4e9dae5dadcdefde2e7f4e9daebdae9dacfff"
+  },
+  {
+    "region": "west",
+    "index": 33,
+    "cpu": 42888,
+    "fileOffset": 59288,
+    "pointerOffset": 61456,
+    "text": "USE KEYS\nIN PALACES\nTHEY ARE\nFOUND IN.",
+    "hex": "eeecdef4e4def2ecfde2e7f4e9dae5dadcdeecfdede1def2f4daebdefddfe8eee7ddf4e2e7cfff"
+  },
+  {
+    "region": "west",
+    "index": 34,
+    "cpu": 42927,
+    "fileOffset": 59327,
+    "pointerOffset": 61458,
+    "text": "TALK WITH\nMY FATHER\nBEFORE YOU\nLEAVE TOWN",
+    "hex": "eddae5e4f4f0e2ede1fde6f2f4dfdaede1deebfddbdedfe8ebdef4f2e8eefde5dedaefdef4ede8f0e7ff"
+  },
+  {
+    "region": "west",
+    "index": 35,
+    "cpu": 42969,
+    "fileOffset": 59369,
+    "pointerOffset": 61460,
+    "text": "USE THIS\nMAGIC TO\nRESTORE\nYOUR LIFE.",
+    "hex": "eeecdef4ede1e2ecfde6dae0e2dcf4ede8fdebdeecede8ebdefdf2e8eeebf4e5e2dfdecfff"
+  },
+  {
+    "region": "west",
+    "index": 36,
+    "cpu": 43006,
+    "fileOffset": 59406,
+    "pointerOffset": 61462,
+    "text": "ONLY TOWN\nFOLK MAY\nCROSS THIS\nRIVER!",
+    "hex": "e8e7e5f2f4ede8f0e7fddfe8e5e4f4e6daf2fddcebe8ececf4ede1e2ecfdebe2efdeeb36ff"
+  },
+  {
+    "region": "west",
+    "index": 37,
+    "cpu": 43043,
+    "fileOffset": 59443,
+    "pointerOffset": 61464,
+    "text": "YOU KNOW\nBAGU? THEN\nI CAN HELP\nYOU CROSS.",
+    "hex": "f2e8eef4e4e7e8f0fddbdae0ee34f4ede1dee7fde2f4dcdae7f4e1dee5e9fdf2e8eef4dcebe8ececcfff"
+  },
+  {
+    "region": "west",
+    "index": 38,
+    "cpu": 43085,
+    "fileOffset": 59485,
+    "pointerOffset": 61466,
+    "text": "NO ONE IS\nHERE BUT A\nCHURCHBELL\nWILL RING.",
+    "hex": "e7e8f4e8e7def4e2ecfde1deebdef4dbeeedf4dafddce1eeebdce1dbdee5e5fdf0e2e5e5f4ebe2e7e0cfff"
+  },
+  {
+    "region": "west",
+    "index": 39,
+    "cpu": 43128,
+    "fileOffset": 59528,
+    "pointerOffset": 61468,
+    "text": "THE ISLAND\nPALACE IN\nTHE SOUTH\nHAS A RAFT",
+    "hex": "ede1def4e2ece5dae7ddfde9dae5dadcdef4e2e7fdede1def4ece8eeede1fde1daecf4daf4ebdadfedff"
+  },
+  {
+    "region": "west",
+    "index": 40,
+    "cpu": 43170,
+    "fileOffset": 59570,
+    "pointerOffset": 61470,
+    "text": "FIND MAGIC\nIN A CAVE\nIN MORUGE\nSWAMP.",
+    "hex": "dfe2e7ddf4e6dae0e2dcfde2e7f4daf4dcdaefdefde2e7f4e6e8ebeee0defdecf0dae6e9cfff"
+  },
+  {
+    "region": "west",
+    "index": 41,
+    "cpu": 43208,
+    "fileOffset": 59608,
+    "pointerOffset": 61472,
+    "text": "HARBOR\n TOWN\n  OF\n MIDO",
+    "hex": "e1daebdbe8ebfdf4ede8f0e7fdf4f4e8dffdf4e6e2dde8ff"
+  },
+  {
+    "region": "west",
+    "index": 42,
+    "cpu": 43232,
+    "fileOffset": 59632,
+    "pointerOffset": 61474,
+    "text": "THE DOOR\nWILL NOT\nOPEN. ITS\nVERY QUIET",
+    "hex": "ede1def4dde8e8ebfdf0e2e5e5f4e7e8edfde8e9dee7cff4e2edecfdefdeebf2f4eaeee2deedff"
+  },
+  {
+    "region": "west",
+    "index": 43,
+    "cpu": 43271,
+    "fileOffset": 59671,
+    "pointerOffset": 61476,
+    "text": "PLEASE. MY\nDAUGHTER\nIS SICK.\nHELP HER!",
+    "hex": "e9e5dedaecdecff4e6f2fddddaeee0e1eddeebfde2ecf4ece2dce4cffde1dee5e9f4e1deeb36ff"
+  },
+  {
+    "region": "west",
+    "index": 44,
+    "cpu": 43310,
+    "fileOffset": 59710,
+    "pointerOffset": 61478,
+    "text": "THE WATER\nOF LIFE!\nQUICK COME\nWITH ME.",
+    "hex": "ede1def4f0daeddeebfde8dff4e5e2dfde36fdeaeee2dce4f4dce8e6defdf0e2ede1f4e6decfff"
+  },
+  {
+    "region": "west",
+    "index": 45,
+    "cpu": 43349,
+    "fileOffset": 59749,
+    "pointerOffset": 61480,
+    "text": "ASK ERROR\nOF RUTO\nABOUT THE\nPALACE.",
+    "hex": "daece4f4deebebe8ebfde8dff4ebeeede8fddadbe8eeedf4ede1defde9dae5dadcdecfff"
+  },
+  {
+    "region": "west",
+    "index": 46,
+    "cpu": 43385,
+    "fileOffset": 59785,
+    "pointerOffset": 61482,
+    "text": "THIS MAGIC\nWORD WILL\nGIVE YOU\nPOWER.",
+    "hex": "ede1e2ecf4e6dae0e2dcfdf0e8ebddf4f0e2e5e5fde0e2efdef4f2e8eefde9e8f0deebcfff"
+  },
+  {
+    "region": "west",
+    "index": 47,
+    "cpu": 43422,
+    "fileOffset": 59822,
+    "pointerOffset": 61484,
+    "text": "WHEN YOU\nJUMP PRESS\nDOWNWARD\nTO STAB.",
+    "hex": "f0e1dee7f4f2e8eefde3eee6e9f4e9ebdeececfddde8f0e7f0daebddfdede8f4eceddadbcfff"
+  },
+  {
+    "region": "west",
+    "index": 48,
+    "cpu": 43460,
+    "fileOffset": 59860,
+    "pointerOffset": 61486,
+    "text": "BAGU IS MY\nNAME. SHOW\nMY NOTE TO\nRIVER MAN.",
+    "hex": "dbdae0eef4e2ecf4e6f2fde7dae6decff4ece1e8f0fde6f2f4e7e8eddef4ede8fdebe2efdeebf4e6dae7cfff"
+  },
+  {
+    "region": "west",
+    "index": 49,
+    "cpu": 43504,
+    "fileOffset": 59904,
+    "pointerOffset": 61488,
+    "text": "ZZZ...",
+    "hex": "f3f3f3cfcfcfff"
+  },
+  {
+    "region": "west",
+    "index": 50,
+    "cpu": 43511,
+    "fileOffset": 59911,
+    "pointerOffset": 61490,
+    "text": "LET ME BE!\nMASTER IS\nIN WOODS\nN OF RIVER",
+    "hex": "e5deedf4e6def4dbde36fde6daeceddeebf4e2ecfde2e7f4f0e8e8ddecfde7f4e8dff4ebe2efdeebff"
+  },
+  {
+    "region": "west",
+    "index": 51,
+    "cpu": 43552,
+    "fileOffset": 59952,
+    "pointerOffset": 61492,
+    "text": "THIS IS\nKINGS TOMB",
+    "hex": "ede1e2ecf4e2ecfde4e2e7e0ecf4ede8e6dbff"
+  },
+  {
+    "region": "east",
+    "index": 0,
+    "cpu": 43571,
+    "fileOffset": 59971,
+    "pointerOffset": 61494,
+    "text": "STOP BY\nFOR AWHILE",
+    "hex": "ecede8e9f4dbf2fddfe8ebf4daf0e1e2e5deff"
+  },
+  {
+    "region": "east",
+    "index": 1,
+    "cpu": 43590,
+    "fileOffset": 59990,
+    "pointerOffset": 61496,
+    "text": "REVIVED!",
+    "hex": "ebdeefe2efdedd36ff"
+  },
+  {
+    "region": "east",
+    "index": 2,
+    "cpu": 43599,
+    "fileOffset": 59999,
+    "pointerOffset": 61498,
+    "text": "REST HERE.",
+    "hex": "ebdeecedf4e1deebdecfff"
+  },
+  {
+    "region": "east",
+    "index": 3,
+    "cpu": 43610,
+    "fileOffset": 60010,
+    "pointerOffset": 61500,
+    "text": "HOW ABOUT\nTHAT? ITS\nMY SPECIAL\nMEDICINE.",
+    "hex": "e1e8f0f4dadbe8eeedfdede1daed34f4e2edecfde6f2f4ece9dedce2dae5fde6dedde2dce2e7decfff"
+  },
+  {
+    "region": "east",
+    "index": 4,
+    "cpu": 43651,
+    "fileOffset": 60051,
+    "pointerOffset": 61502,
+    "text": "I KNOW\nNOTHING.",
+    "hex": "e2f4e4e7e8f0fde7e8ede1e2e7e0cfff"
+  },
+  {
+    "region": "east",
+    "index": 5,
+    "cpu": 43667,
+    "fileOffset": 60067,
+    "pointerOffset": 61504,
+    "text": "PLEASE\nSAVE OUR\nTOWN!",
+    "hex": "e9e5dedaecdefdecdaefdef4e8eeebfdede8f0e736ff"
+  },
+  {
+    "region": "east",
+    "index": 6,
+    "cpu": 43689,
+    "fileOffset": 60089,
+    "pointerOffset": 61506,
+    "text": "YOU MUST\nSAVE\nHYRULE!",
+    "hex": "f2e8eef4e6eeecedfdecdaefdefde1f2ebeee5de36ff"
+  },
+  {
+    "region": "east",
+    "index": 7,
+    "cpu": 43711,
+    "fileOffset": 60111,
+    "pointerOffset": 61508,
+    "text": "I CAN NOT\nHELP YOU.",
+    "hex": "e2f4dcdae7f4e7e8edfde1dee5e9f4f2e8eecfff"
+  },
+  {
+    "region": "east",
+    "index": 8,
+    "cpu": 43731,
+    "fileOffset": 60131,
+    "pointerOffset": 61510,
+    "text": "THE RIVER\nDEVIL EATS\nTHOSE WHO\nARE WEAK.",
+    "hex": "ede1def4ebe2efdeebfddddeefe2e5f4dedaedecfdede1e8ecdef4f0e1e8fddaebdef4f0dedae4cfff"
+  },
+  {
+    "region": "east",
+    "index": 9,
+    "cpu": 43772,
+    "fileOffset": 60172,
+    "pointerOffset": 61512,
+    "text": "JUMP IN A\nHOLE IN\nTHE PALACE\nIF YOU GO.",
+    "hex": "e3eee6e9f4e2e7f4dafde1e8e5def4e2e7fdede1def4e9dae5dadcdefde2dff4f2e8eef4e0e8cfff"
+  },
+  {
+    "region": "east",
+    "index": 10,
+    "cpu": 43812,
+    "fileOffset": 60212,
+    "pointerOffset": 61514,
+    "text": "WELCOME\n  TO\nNABOORU",
+    "hex": "f0dee5dce8e6defdf4f4ede8fde7dadbe8e8ebeeff"
+  },
+  {
+    "region": "east",
+    "index": 11,
+    "cpu": 43833,
+    "fileOffset": 60233,
+    "pointerOffset": 61516,
+    "text": "WANT TO\nGET SOME\nWATER?",
+    "hex": "f0dae7edf4ede8fde0deedf4ece8e6defdf0daeddeeb34ff"
+  },
+  {
+    "region": "east",
+    "index": 12,
+    "cpu": 43857,
+    "fileOffset": 60257,
+    "pointerOffset": 61518,
+    "text": "SEE A MAN\nIN DARUNIA\nBEFORE THE\nISLANDS.",
+    "hex": "ecdedef4daf4e6dae7fde2e7f4dddaebeee7e2dafddbdedfe8ebdef4ede1defde2ece5dae7ddeccfff"
+  },
+  {
+    "region": "east",
+    "index": 13,
+    "cpu": 43898,
+    "fileOffset": 60298,
+    "pointerOffset": 61520,
+    "text": "I AM\nTHIRSTY.",
+    "hex": "e2f4dae6fdede1e2ebecedf2cfff"
+  },
+  {
+    "region": "east",
+    "index": 14,
+    "cpu": 43912,
+    "fileOffset": 60312,
+    "pointerOffset": 61522,
+    "text": "YOU HAVE\nWATER.\nCOME TO\nMY HOUSE.",
+    "hex": "f2e8eef4e1daefdefdf0daeddeebcffddce8e6def4ede8fde6f2f4e1e8eeecdecfff"
+  },
+  {
+    "region": "east",
+    "index": 15,
+    "cpu": 43946,
+    "fileOffset": 60346,
+    "pointerOffset": 61524,
+    "text": "WITH BOOTS\nI COULD\nWALK ON\nTHE WATER.",
+    "hex": "f0e2ede1f4dbe8e8edecfde2f4dce8eee5ddfdf0dae5e4f4e8e7fdede1def4f0daeddeebcfff"
+  },
+  {
+    "region": "east",
+    "index": 16,
+    "cpu": 43984,
+    "fileOffset": 60384,
+    "pointerOffset": 61526,
+    "text": "EAST OF\nTRIPLE EYE\nROCK AT\nSEASHORE.",
+    "hex": "dedaecedf4e8dffdedebe2e9e5def4def2defdebe8dce4f4daedfdecdedaece1e8ebdecfff"
+  },
+  {
+    "region": "east",
+    "index": 17,
+    "cpu": 44021,
+    "fileOffset": 60421,
+    "pointerOffset": 61528,
+    "text": "COME BACK\nWHEN YOU\nARE READY.",
+    "hex": "dce8e6def4dbdadce4fdf0e1dee7f4f2e8eefddaebdef4ebdedaddf2cfff"
+  },
+  {
+    "region": "east",
+    "index": 18,
+    "cpu": 44051,
+    "fileOffset": 60451,
+    "pointerOffset": 61530,
+    "text": "THIS MAGIC\nWILL MAKE\nYOUR SWORD\nSHOOT FIRE",
+    "hex": "ede1e2ecf4e6dae0e2dcfdf0e2e5e5f4e6dae4defdf2e8eeebf4ecf0e8ebddfdece1e8e8edf4dfe2ebdeff"
+  },
+  {
+    "region": "east",
+    "index": 19,
+    "cpu": 44094,
+    "fileOffset": 60494,
+    "pointerOffset": 61532,
+    "text": "YOU KNOW\nALL I CAN\nTEACH YOU.\nGO.",
+    "hex": "f2e8eef4e4e7e8f0fddae5e5f4e2f4dcdae7fdeddedadce1f4f2e8eecffde0e8cfff"
+  },
+  {
+    "region": "east",
+    "index": 20,
+    "cpu": 44128,
+    "fileOffset": 60528,
+    "pointerOffset": 61534,
+    "text": "THE DEVIL\nDOES NOT\nLIKE NOISE",
+    "hex": "ede1def4dddeefe2e5fddde8deecf4e7e8edfde5e2e4def4e7e8e2ecdeff"
+  },
+  {
+    "region": "east",
+    "index": 21,
+    "cpu": 44158,
+    "fileOffset": 60558,
+    "pointerOffset": 61536,
+    "text": "A POWERFUL\nKNIGHT\nLIVES IN\nTHIS TOWN.",
+    "hex": "daf4e9e8f0deebdfeee5fde4e7e2e0e1edfde5e2efdeecf4e2e7fdede1e2ecf4ede8f0e7cfff"
+  },
+  {
+    "region": "east",
+    "index": 22,
+    "cpu": 44196,
+    "fileOffset": 60596,
+    "pointerOffset": 61538,
+    "text": "MAGIC KEY\nREADS...\fTREASURE\nOF KASUTO",
+    "hex": "e6dae0e2dcf4e4def2fdebdedaddeccfcfcffeedebdedaeceeebdefde8dff4e4daeceeede8ff"
+  },
+  {
+    "region": "east",
+    "index": 23,
+    "cpu": 44234,
+    "fileOffset": 60634,
+    "pointerOffset": 61540,
+    "text": "THE PALACE\nHAS A\nFALSE WALL",
+    "hex": "ede1def4e9dae5dadcdefde1daecf4dafddfdae5ecdef4f0dae5e5ff"
+  },
+  {
+    "region": "east",
+    "index": 24,
+    "cpu": 44262,
+    "fileOffset": 60662,
+    "pointerOffset": 61542,
+    "text": "MOUNTAIN\n TOWN OF\n DARUNIA",
+    "hex": "e6e8eee7eddae2e7fdf4ede8f0e7f4e8dffdf4dddaebeee7e2daff"
+  },
+  {
+    "region": "east",
+    "index": 25,
+    "cpu": 44289,
+    "fileOffset": 60689,
+    "pointerOffset": 61544,
+    "text": "IT IS SAID\nTHE EAST\nOF NABOORU\nHAS...",
+    "hex": "e2edf4e2ecf4ecdae2ddfdede1def4dedaecedfde8dff4e7dadbe8e8ebeefde1daeccfcfcfff"
+  },
+  {
+    "region": "east",
+    "index": 26,
+    "cpu": 44327,
+    "fileOffset": 60727,
+    "pointerOffset": 61546,
+    "text": "THERE IS\nSOMEONE\nBEHIND THE\nDOOR!",
+    "hex": "ede1deebdef4e2ecfdece8e6dee8e7defddbdee1e2e7ddf4ede1defddde8e8eb36ff"
+  },
+  {
+    "region": "east",
+    "index": 27,
+    "cpu": 44361,
+    "fileOffset": 60761,
+    "pointerOffset": 61548,
+    "text": "RESCUE THE\nKIDNAPPED\nCHILD ON\nTHE ISLAND",
+    "hex": "ebdeecdceedef4ede1defde4e2dde7dae9e9deddfddce1e2e5ddf4e8e7fdede1def4e2ece5dae7ddff"
+  },
+  {
+    "region": "east",
+    "index": 28,
+    "cpu": 44402,
+    "fileOffset": 60802,
+    "pointerOffset": 61550,
+    "text": "YOU ARE A\nHERO FOR\nSAVING MY\nCHILD.COME",
+    "hex": "f2e8eef4daebdef4dafde1deebe8f4dfe8ebfdecdaefe2e7e0f4e6f2fddce1e2e5ddcfdce8e6deff"
+  },
+  {
+    "region": "east",
+    "index": 29,
+    "cpu": 44442,
+    "fileOffset": 60842,
+    "pointerOffset": 61552,
+    "text": "THIS MAGIC\nWILL\nSTRENGTHEN\nA SHIELD.",
+    "hex": "ede1e2ecf4e6dae0e2dcfdf0e2e5e5fdecedebdee7e0ede1dee7fddaf4ece1e2dee5ddcfff"
+  },
+  {
+    "region": "east",
+    "index": 30,
+    "cpu": 44479,
+    "fileOffset": 60879,
+    "pointerOffset": 61554,
+    "text": "WHEN YOU\nJUMP PRESS\nUP TO STAB.",
+    "hex": "f0e1dee7f4f2e8eefde3eee6e9f4e9ebdeececfdeee9f4ede8f4eceddadbcfff"
+  },
+  {
+    "region": "east",
+    "index": 31,
+    "cpu": 44511,
+    "fileOffset": 60911,
+    "pointerOffset": 61556,
+    "text": "WE HAD\nTO FLEE\nKASUTO.",
+    "hex": "f0def4e1daddfdede8f4dfe5dedefde4daeceeede8cfff"
+  },
+  {
+    "region": "east",
+    "index": 32,
+    "cpu": 44534,
+    "fileOffset": 60934,
+    "pointerOffset": 61558,
+    "text": "THE OLD\nMAN WHO\nREMAINS\nHAS MAGIC.",
+    "hex": "ede1def4e8e5ddfde6dae7f4f0e1e8fdebdee6dae2e7ecfde1daecf4e6dae0e2dccfff"
+  },
+  {
+    "region": "east",
+    "index": 33,
+    "cpu": 44569,
+    "fileOffset": 60969,
+    "pointerOffset": 61560,
+    "text": "*****",
+    "hex": "3232323232ff"
+  },
+  {
+    "region": "east",
+    "index": 34,
+    "cpu": 44575,
+    "fileOffset": 60975,
+    "pointerOffset": 61562,
+    "text": "HIDDEN\n TOWN\n  OF\nKASUTO",
+    "hex": "e1e2dddddee7fdf4ede8f0e7fdf4f4e8dffde4daeceeede8ff"
+  },
+  {
+    "region": "east",
+    "index": 35,
+    "cpu": 44600,
+    "fileOffset": 61000,
+    "pointerOffset": 61564,
+    "text": "LOOKS LIKE\nI CAN GET\nIN THE\nFIREPLACE.",
+    "hex": "e5e8e8e4ecf4e5e2e4defde2f4dcdae7f4e0deedfde2e7f4ede1defddfe2ebdee9e5dadcdecfff"
+  },
+  {
+    "region": "east",
+    "index": 36,
+    "cpu": 44639,
+    "fileOffset": 61039,
+    "pointerOffset": 61566,
+    "text": "CALL FOR\nHELP AT\nTHE THREE\nEYE ROCKS.",
+    "hex": "dcdae5e5f4dfe8ebfde1dee5e9f4daedfdede1def4ede1ebdedefddef2def4ebe8dce4eccfff"
+  },
+  {
+    "region": "east",
+    "index": 37,
+    "cpu": 44677,
+    "fileOffset": 61077,
+    "pointerOffset": 61568,
+    "text": "THE HOLE\nIN PALACE\nIS ENDLESS\nTRAP.",
+    "hex": "ede1def4e1e8e5defde2e7f4e9dae5dadcdefde2ecf4dee7dde5deececfdedebdae9cfff"
+  },
+  {
+    "region": "east",
+    "index": 38,
+    "cpu": 44713,
+    "fileOffset": 61113,
+    "pointerOffset": 61570,
+    "text": "DO YOU\nHAVE THE\n7 MAGIC\nCONTAINERS",
+    "hex": "dde8f4f2e8eefde1daefdef4ede1defdd7f4e6dae0e2dcfddce8e7eddae2e7deebecff"
+  },
+  {
+    "region": "east",
+    "index": 39,
+    "cpu": 44748,
+    "fileOffset": 61148,
+    "pointerOffset": 61572,
+    "text": "YOU\nDESERVE\nMY HELP.\nFOLLOW ME.",
+    "hex": "f2e8eefddddeecdeebefdefde6f2f4e1dee5e9cffddfe8e5e5e8f0f4e6decfff"
+  },
+  {
+    "region": "east",
+    "index": 40,
+    "cpu": 44780,
+    "fileOffset": 61180,
+    "pointerOffset": 61574,
+    "text": "THERE IS\nA SECRET\nAT EDGE\nOF TOWN.",
+    "hex": "ede1deebdef4e2ecfddaf4ecdedcebdeedfddaedf4dedde0defde8dff4ede8f0e7cfff"
+  },
+  {
+    "region": "east",
+    "index": 41,
+    "cpu": 44815,
+    "fileOffset": 61215,
+    "pointerOffset": 61576,
+    "text": "REMEMBER\nTHE MAGIC\nWORD.",
+    "hex": "ebdee6dee6dbdeebfdede1def4e6dae0e2dcfdf0e8ebddcfff"
+  },
+  {
+    "region": "east",
+    "index": 42,
+    "cpu": 44840,
+    "fileOffset": 61240,
+    "pointerOffset": 61578,
+    "text": "KASUTO.\nSTRANGE...\fIT IS\nDESERTED.",
+    "hex": "e4daeceeede8cffdecedebdae7e0decfcfcffee2edf4e2ecfddddeecdeebeddeddcfff"
+  },
+  {
+    "region": "east",
+    "index": 43,
+    "cpu": 44875,
+    "fileOffset": 61275,
+    "pointerOffset": 61580,
+    "text": "THE TOWN\nIS DEAD.\fLOOK EAST\nIN WOODS.",
+    "hex": "ede1def4ede8f0e7fde2ecf4dddedaddcffee5e8e8e4f4dedaecedfde2e7f4f0e8e8ddeccfff"
+  },
+  {
+    "region": "east",
+    "index": 44,
+    "cpu": 44913,
+    "fileOffset": 61313,
+    "pointerOffset": 61582,
+    "text": "I CAN GIVE\nYOU MOST\nPOWERFUL\nMAGIC.",
+    "hex": "e2f4dcdae7f4e0e2efdefdf2e8eef4e6e8ecedfde9e8f0deebdfeee5fde6dae0e2dccfff"
+  },
+  {
+    "region": "east",
+    "index": 45,
+    "cpu": 44949,
+    "fileOffset": 61349,
+    "pointerOffset": 61584,
+    "text": "YOU ARE\nPERSISTENT\nFIND HEART\nOVER OCEAN",
+    "hex": "f2e8eef4daebdefde9deebece2eceddee7edfddfe2e7ddf4e1dedaebedfde8efdeebf4e8dcdedae7ff"
+  }
+]

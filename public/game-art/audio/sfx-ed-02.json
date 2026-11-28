@@ -1,0 +1,31 @@
+{
+  "id": "sfx-ed-02",
+  "tickHz": 240.3952556,
+  "duration": 26,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "ed",
+    "value": 2,
+    "callSites": [
+      "B0_A7EC",
+      "B4_AC25",
+      "B7_E10A"
+    ]
+  },
+  "voices": {
+    "pulse1": [],
+    "pulse2": [],
+    "triangle": [
+      [1, 44.982, 15, 0],
+      [25, 0, 0, 0]
+    ],
+    "noise": [
+      [0, 2349, 10, 0],
+      [20, 0, 0, 0]
+    ]
+  },
+  "samples": []
+}

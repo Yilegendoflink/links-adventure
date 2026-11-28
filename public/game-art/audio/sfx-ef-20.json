@@ -1,0 +1,27 @@
+{
+  "id": "sfx-ef-20",
+  "tickHz": 240.3952556,
+  "duration": 45,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "ef",
+    "value": 32,
+    "callSites": [
+      "B7_D8ED"
+    ]
+  },
+  "voices": {
+    "pulse1": [
+      [0, 37.86, 10, 0],
+      [28, 41.003, 10, 0],
+      [44, 0, 0, 0]
+    ],
+    "pulse2": [],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": []
+}

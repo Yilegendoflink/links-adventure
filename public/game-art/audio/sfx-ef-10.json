@@ -1,0 +1,32 @@
+{
+  "id": "sfx-ef-10",
+  "tickHz": 240.3952556,
+  "duration": 5,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "ef",
+    "value": 16,
+    "callSites": [
+      "B0_9ECA",
+      "B0_A214",
+      "B7_CAF9",
+      "B7_D42F",
+      "B7_D470",
+      "B7_D49F"
+    ]
+  },
+  "voices": {
+    "pulse1": [
+      [0, 78.721, 12, 2],
+      [2, 74.882, 12, 2],
+      [4, 0, 0, 0]
+    ],
+    "pulse2": [],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": []
+}

@@ -1,0 +1,249 @@
+import {headLamp,aimHeadLamp} from './head-lamp.js';
+import {frameStage} from './camera.js';
+import {TiltShift} from './tilt-shift.js';
+import {TitleDiorama} from './title-diorama.js';
+import {ChainLift} from './chain-lift.js';
+import {roomStock,skyInk} from './room-art.js';
+import {streetEntrances,townSkyColor} from './town-street.js';
+import {skyStrength,sunDirection} from './daylight.js';
+import * as T from 'three';
+import {Stage} from '../native/stage.js';
+import {artUrl} from '../native/art.js';
+import {drawSideCast,travelerSprite} from '../native/cast.js';
+import {terrainAt,travelPosition} from '../native/world.js';
+import {group} from './card.js';
+import {palace} from './palace.js';
+import {foldedMap,cell,bridgeHeight} from './map.js';
+import {aliasesHallArt,battlefieldTheme,encounterArtSlot,fitEncounterArt,outdoorColors} from './battlefield.js';
+import {PrintedCast} from './printed-cast.js';
+import {SwordLight} from './sword-light.js';
+import {SpellEffects} from './spell-effects.js';
+import {ImpactBursts} from '../native/impact-burst.js';
+import {DarkLinkMist} from '../native/dark-link-mist.js';
+import {CombatPreload} from '../native/combat-preload.js';
+import {cameraKick} from '../native/hit-feedback.js';
+import {platforms,roomBackdrop,releaseGeometry,townDoors} from './rooms.js';
+
+export class CampaignStage extends Stage{
+  constructor(canvas,lib){
+    super(canvas,lib,{printed:true});
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+    this.tiltShift=new TiltShift(this.renderer);
+    this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;
+    this.theatre=new T.Scene();this.lens=new T.PerspectiveCamera(31,1,.5,1200);this.theatre.fog=new T.Fog('#a9b6b0',180,350);
+    this.ambient=new T.HemisphereLight('#fff9eb','#a99ca6',1.35);this.theatre.add(this.ambient);
+    this.headLamp=headLamp(this.theatre);
+    this.practical=new T.PointLight('#ffc082',0,135,2);this.theatre.add(this.practical);
+    const key=this.key=new T.DirectionalLight('#fff0da',2.1);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+    Object.assign(key.shadow.camera,{left:-155,right:155,top:130,bottom:-130,far:390});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.0005;key.shadow.normalBias=.18;
+    this.theatre.add(key,key.target);
+    this.hall=group(this.theatre,384,-176,0);this.fire=palace(this.hall);
+    this.land=group(this.theatre);this.regions=new Map();
+    this.endingPage=document.createElement('div');this.endingPage.className='paper-ending-page';
+    this.endingPage.hidden=true;canvas.parentElement.append(this.endingPage);
+    this.roomGroup=group(this.theatre);this.encounterArt=new WeakMap();
+    const {effectLayer}=this.tiltShift;
+    this.figures=new PrintedCast(this.theatre,file=>this.materials.get(artUrl(file))?.map.image,effectLayer);
+    this.beams=new SwordLight(this.theatre,effectLayer);
+    this.paperImpacts=new ImpactBursts(this.theatre,effectLayer);
+    this.paperDarkLinkMist=new DarkLinkMist(this.theatre,effectLayer);
+    this.spellEffects=new SpellEffects(this.theatre,effectLayer);
+    this.paperCombat=new CombatPreload(this.theatre,lib,this.paperImpacts,this.beams,this.figures.combatFrame.bind(this.figures),effectLayer);
+    this.resize=new ResizeObserver(()=>{if(!canvas.hidden&&this.frameState)this.draw(this.frameState,this.frameMap);});
+    this.resize.observe(canvas);
+  }
+  async prepareRoomArt(room,context,travel){
+    if(!aliasesHallArt(room)||(room.slot===0&&context.areaSlot!==-1))return;
+    const theme=battlefieldTheme(room,context,this.lib.manifest,terrainAt(travel,this.lib.maps[travel.region],travel.x,travel.y));
+    const layouts=this.encounterArt.get(room)??new Map();
+    const slot=encounterArtSlot(theme,room.group,this.lib.manifest);
+    if(slot===null||layouts.has(theme))return;
+    const source=await this.lib.room({...context,slot});
+    await this.prepare([source.atlas]);
+    layouts.set(theme,fitEncounterArt(room,source));this.encounterArt.set(room,layouts);
+  }
+  roomSet(room,side,theme){
+    // A shared interior can have different occupants on another entry page.
+    // Invited hosts and revealed entrances also change street facades in place.
+    const doorsChanged=theme==='town'&&side.openDoors.length!==this.doorCount;
+    if(room!==this.roomAsset || theme!==this.theme || side!==this.backdropSide || doorsChanged){
+      this.backdropSide=side;this.doorCount=side.openDoors.length;
+      this.streetDoors=theme==='town'?streetEntrances(room,side,this.lib.townRules.towns[side.townId]):[];
+      releaseGeometry(this.roomGroup);this.roomAsset=room;this.theme=theme;this.floor=null;this.floorRevision=null;
+      this.drawingRoom=this.encounterArt.get(room)?.get(theme)??room;
+      this.stock=roomStock(this.materials.get(this.drawingRoom.atlas).map.image,this.drawingRoom);
+      const backdrop=roomBackdrop(this.roomGroup,this.drawingRoom,theme,side,this.streetDoors,this.stock);
+      this.lifts=side.actors.filter(a=>a.kind==='elevator').map(a=>new ChainLift(this.roomGroup,a,room));
+      this.streetWater=backdrop.userData.water;
+      this.interiorLamp=backdrop.userData.lampPosition;
+    }
+    for(const lift of this.lifts)lift.sync();
+    const revision=JSON.stringify([side.broken,side.added,side.decor,side.openDoors]);
+    if(!this.floor||revision!==this.floorRevision){
+      if(this.floor){this.roomGroup.remove(this.floor);releaseGeometry(this.floor);}
+      this.floor=platforms(this.roomGroup,this.drawingRoom,side,theme,this.stock);
+      if(['town','house','cellar'].includes(theme))townDoors(this.floor,room,side,this.streetDoors);
+      this.floorRevision=revision;
+    }
+  }
+  drawTitle(){
+    this.titleDiorama??=new TitleDiorama();
+    const canvas=this.canvas;
+    const motion=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.titleDiorama.draw(this.renderer,this.w,this.h,motion?performance.now()/1000:0);
+    canvas.parentElement.classList.add('title-ready');
+    if(!motion||this.titleFrame!==undefined)return;
+    let last=0;
+    const update=now=>{
+      if(canvas.hidden||this.frameState.mode!=='title'){this.titleFrame=undefined;return;}
+      if(canvas.clientWidth>0&&now-last>=1000/24){
+        this.titleDiorama.draw(this.renderer,this.w,this.h,now/1000);
+        last=now;
+      }
+      this.titleFrame=requestAnimationFrame(update);
+    };
+    this.titleFrame=requestAnimationFrame(update);
+  }
+  spellCast(side,event){
+    this.spellEffects.cast(side,event);
+  }
+  draw(state,room){
+    this.frameState=state;this.frameMap=room;
+    const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
+    if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
+    const {mode,travel,side,context}=state;
+    const hasMist=this.paperDarkLinkMist.draw(mode==='side'&&!state.interlude?side:null);
+    if(mode==='title'){
+      this.endingPage.hidden=true;
+      this.drawTitle();
+      return;
+    }
+    if(this.titleFrame!==undefined){cancelAnimationFrame(this.titleFrame);this.titleFrame=undefined;}
+    const world=mode==='world',ending=mode==='ending';
+    const theme=mode==='side'?battlefieldTheme(room,context,this.lib.manifest,
+      terrainAt(travel,this.lib.maps[travel.region],travel.x,travel.y)):null;
+    const hall=ending||theme==='north-castle';
+    if(!ending)this.endingPage.hidden=true;
+    if(state.interlude){
+      skyStrength.value=0;
+      const scale=Math.min(w/256,h/208);
+      this.renderer.setViewport(0,0,w,h);this.renderer.clear();
+      this.renderer.setViewport((w-scale*256)/2,(h-scale*208)/2,scale*256,scale*208);
+      super.draw(state,room);this.renderer.setViewport(0,0,w,h);return;
+    }
+    skyStrength.value=world ? .58 : 0;this.renderer.setViewport(0,0,w,h);this.hall.visible=hall;this.land.visible=world;this.roomGroup.visible=!world&&!hall;
+    this.figures.begin();
+    const hasImpacts=this.paperImpacts.draw(mode==='side'?side:null);
+    if(this.lastPaperSide!==side){this.beams.reset();this.lastPaperSide=side;}
+    this.beams.root.visible=!world;
+    const aspect=w/h;
+    let x,y,z,viewH;
+    this.ambient.intensity=1.4;this.key.intensity=2.25;this.practical.intensity=0;
+    const stoneLight=theme==='palace'||theme==='cellar';
+    this.key.color.setHex(stoneLight?0xf6f5ff:0xfff0da);
+    this.ambient.color.setHex(stoneLight?0xf1f4ff:0xfff9eb);
+    aimHeadLamp(this.headLamp,side,Boolean(side?.dark)&&!world);
+    if(world){
+      const p=travelPosition(travel);x=(p.x/16-.5)*cell;z=(p.y/16-.5)*cell;y=0;
+      if(!this.regions.has(travel.region)){
+        const root=group(this.land);
+        this.regions.set(travel.region,{root,update:foldedMap(root,this.lib.maps[travel.region],true,travel.region)});
+      }
+      for(const [region,entry] of this.regions)entry.root.visible=region===travel.region;
+      this.regions.get(travel.region).update(travel.x,travel.y,false,travel.clock/60,travel.modified);
+      this.figures.group.position.set(0,.7,0);this.figures.group.rotation.x=0;
+      this.figures.group.scale.setScalar(1);
+      const draw=(key,sheet,frame,wx,wz,opts={})=>{
+        this.figures.sprite(key,sheet,frame,wx,travel.region==='west-hyrule'?bridgeHeight(wx,wz):0,{...opts,z:wz,scale:.8});
+        const mesh=this.figures.meshes.get(key);if(mesh)mesh.rotation.x=-.42;
+      };
+      travelerSprite(travel,this.lib.manifest.actors,draw,x,z+2);
+      travel.demons.forEach((d,i)=>draw('encounter'+i,this.lib.manifest.actors,this.lib.manifest.actors.frames[d.kind][(travel.clock>>3)&1],(d.x/16-.5)*cell,(d.y/16-.5)*cell));
+      viewH=Math.max(112,Math.min(144,110/aspect));this.theatre.background=new T.Color('#d2c4a2');
+    }else{
+      const dark=side?.dark||false;
+      if(!hall)this.roomSet(room,side,theme);
+      if(!hall&&this.streetWater)this.streetWater.material.uniforms.time.value=side.tick/60;
+      const townSky={town:townSkyColor(side?.townId),house:'#a29278',cellar:'#536469'};
+      this.theatre.background=new T.Color(hall?'#cdbda4':dark?'#09090d':theme==='palace'?(side.slot===0?'#b5c9d4':'#535e5c'):theme==='cave'?'#363646':townSky[theme]??outdoorColors[theme]?.sky??room.backgroundcolor);
+      if(!hall&&!dark){
+        const sky=skyInk(this.drawingRoom.backgroundcolor);
+        this.theatre.background.lerp(sky,theme==='town'?.45:.89);
+      }
+      // The unlit cavern conceals its terrain until the player obtains the candle.
+      if(!hall)this.floor.visible=!dark;
+      if(dark){this.ambient.intensity=0;this.key.intensity=0;}
+      else if(!hall&&this.interiorLamp){
+        this.practical.position.copy(this.interiorLamp);this.practical.intensity=420;
+      }
+      else if(theme==='cave'||theme==='palace'){this.practical.position.set(side.hero.x-12,-side.hero.y+23,11);this.practical.intensity=theme==='cave'?900:340;}
+      this.figures.group.position.set(0,0,0);this.figures.group.rotation.x=0;this.figures.group.scale.setScalar(1);
+      for(const mesh of this.figures.meshes.values())mesh.rotation.x=0;
+      if(hall){
+        this.fire((side?.tick??state.endingFrame??0)/60,(side?.hero.x??384)-this.hall.position.x);
+        this.ambient.intensity=.83;this.key.intensity=1.55;
+        if(ending)this.drawEnding(state.endingFrame);
+        else{
+          const l=this.lib.scenes.ending.sleepingLayer;
+          this.figures.sprite('sleeping',l,{x:0,y:16,width:32,height:9},363,-160,{z:-13});
+        }
+      }
+      if(side){
+        const decor=hall?[]:this.lib.catalog.decorations?.rooms[side.group+':'+side.slot]??[];
+        for(const [i,d] of decor.entries()){
+          const sheet=this.lib.catalog.decorations,f=sheet.frames[d.kind];
+          if(f)this.figures.sprite('furnishing'+i,sheet,f.poses?.[Math.floor(side.tick/(f.frameTicks??6))%f.poses.length]??f,d.x+f.width/2,-d.y-f.height,{z:-1});
+        }
+        drawSideCast(this.lib,side,room.style,
+          (key,s,f,px,bottom,options)=>this.figures.sprite(key,s,f,px,-bottom,options),true,!hall,
+          this.spellEffects.fairyReady(side));
+        this.beams.draw(side.shots,side.tick,0,0,!dark);
+      }else if(!ending)this.figures.sprite('link',this.lib.catalog.hero,3,384,-176,{z:2});
+      viewH=hall?Math.min(204,Math.max(126,256/aspect)):Math.min(208,Math.max(154,room.widthPx/aspect));
+      if(this.closeUp)viewH*=.72;
+      const half=Math.min(room?.widthPx/2||384,viewH*aspect/2);
+      x=T.MathUtils.clamp(side?.hero.x??384,half,(room?.widthPx??768)-half)+cameraKick(side);
+      y=-T.MathUtils.clamp((side?.hero.y??176)-34,viewH/2,208-viewH/2);z=-2;
+    }
+    const lens=this.lens;
+    const distance=frameStage(lens,x,y,z,viewH,aspect,world);
+    this.theatre.fog.color.copy(this.theatre.background);
+    this.theatre.fog.near=distance+(world?-25:6);this.theatre.fog.far=distance+(world?165:theme==='town'?225:125);
+    this.key.target.position.set(x,y,z);
+    if(world)this.key.position.copy(this.key.target.position).addScaledVector(sunDirection,157);
+    else this.key.position.set(x-65,y+125,z+110);
+    const hasSpellEffects=this.spellEffects.draw(mode==='side'?side:null,lens,room,this.figures.meshes);
+    const hasEffects=hasMist||hasImpacts||hasSpellEffects||this.figures.hasEffects||!world&&!ending&&this.beams.trails.size>0;
+    const draw=(warm=false)=>{
+      const render=()=>this.tiltShift.render(this.theatre,lens,world?x:side?.hero.x??384,
+        world?7:-(side?.hero.y??176)+15,world?z:4,warm||hasEffects);
+      if(warm)this.spellEffects.warm(render);
+      else render();
+    };
+    if(world||ending)draw();
+    else this.paperCombat.render(this.renderer,lens,side,room?.style,hall?'hall':side?.dark?'dark':'day',draw);
+  }
+  drawEnding(t){
+    const c=this.lib.scenes.ending;
+    const figure=(key,s,x,y,z)=>this.figures.sprite(key,s,{x:0,y:0,width:s.width,height:s.height},x,y,{z});
+    if(t<360){
+      figure('ending-princess',t<225?c.sleepingLayer:c.awakeLayer,363,-160,-13);
+      figure('ending-hero',c.raised,385,-176,3);
+      if(t>54)figure('ending-relic',c.triforce,385,-145,4);
+    }else{
+      figure('ending-friends-link',c.link,352,-176,3);
+      figure('ending-friends-zelda',c.zelda,372,-176,3);
+    }
+    const duration=c.lines.reduce((n,l)=>n+l.text.length,0)*c.letterIntervalFrames;
+    let message='';
+    if(t>=480+duration){
+      const page=Math.min(c.pages.length-1,Math.floor((t-480-duration)/c.creditPauseFrames));
+      message=c.pages[page].map(l=>l.text).join('\n');
+    }else if(t>=360){
+      let count=Math.floor((t-360)/c.letterIntervalFrames);
+      message=c.lines.map(l=>{const part=l.text.slice(0,Math.max(0,count));count-=l.text.length;return part;}).join('\n').trimEnd();
+    }
+    if(this.endingPage.textContent!==message)this.endingPage.textContent=message;
+    this.endingPage.hidden=!message;
+  }
+}

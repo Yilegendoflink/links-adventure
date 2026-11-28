@@ -1,0 +1,568 @@
+import {campaignHud} from '../paper/hud.js';
+import {mountTitle} from '../paper/title-scene.js';
+import {mountWorldAtlas} from '../paper/world-atlas.js';
+import {interactionScroll} from '../interaction-scroll.js';
+import '../paper/campaign.css';
+import '../style.css';
+import './play-layout.css';
+import {ArtLibrary} from './art.js';
+import {Stage} from './stage.js';
+import {Adventure,nativeFormat,validateState} from './adventure.js';
+import {NativeMusic} from './music.js';
+import {createProfile,levelChoices,applyLevel} from './progression.js';
+import {openBackpack,updateSpellHud} from './backpack.js';
+import {legacyProfiles} from './legacy.js';
+import {regionNames} from './world.js';
+import {buildLibrary} from './library.js';
+import {readSlot,changeSlot,packSave,unpackSave,download} from '../storage.js';
+
+const el=id=>document.getElementById(id),lib=new ArtLibrary(),audio=new NativeMusic();
+const slots=[null,null,null],held=new Map(),profileKeys=[0,1,2].map(i=>'hyrule.native.profile.'+i);
+const records=[null,null,null],rawRecords=[null,null,null];
+let game,stage,active=0,running=false,busy=false,last=0,debt=0,animation,libraryOpen=false,modalType='';
+let backpackKey,backpackWasRunning=false,backpackFromMenu=false;
+let paperTitle,storageReady=false;
+let worldAtlas,atlasWasRunning=false,atlasFromMenu=false;
+const saveLibrary=el('save-library');
+const stagePanels=new Set(['pause','controls','profiles','register','new-profile','saves']);
+const paperMode=new URLSearchParams(location.search).get('paper')==='1';
+const viewToggle=el('view-toggle'),renderStages=new Map();
+let paperView=paperMode;
+const scroll=interactionScroll(el('screen'));
+if(paperMode){
+  document.documentElement.classList.add('paper-campaign');
+  el('display').prepend(el('hud'));
+  const guide=document.createElement('p');guide.id='route-guide';guide.className='helper';guide.hidden=true;el('panel-park').append(guide);
+  paperTitle=mountTitle(el('display'),{
+    start:()=>openProfile(records[active]?active:records.findIndex(Boolean)).catch(e=>notice(e.message)),
+    newGame:newProfilePanel,saves:profilePanel
+  });
+  worldAtlas=mountWorldAtlas(el('station'),closeWorldAtlas);
+}
+const period=1000/60,slotKey=i=>nativeFormat+'.'+i;
+const legacyLink=document.querySelector('.legacy');
+if(import.meta.env.MODE==='pages')legacyLink.hidden=true;
+else if(import.meta.env.PROD)legacyLink.href='./classic/classic.html';
+const notice=text=>{el('notice').textContent=text;};
+const activeGame=()=>game&&game.state.mode!=='title';
+const nameOf=i=>'存档 '+(i+1);
+const statText={attack:'攻击',magic:'魔法',life:'生命'};
+function action(label,fn,cls=''){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;
+  b.onclick=()=>Promise.resolve().then(fn).catch(e=>notice(e.message));return b;
+}
+function clearInput(){
+  held.clear();
+  if(game?.state.side)game.state.side.previous={};
+  document.querySelectorAll('.held').forEach(x=>x.classList.remove('held'));
+}
+function saveProfile(){
+  if(!activeGame() || game.loading || game.state.side?.dead || game.state.side?.transition || busy)return;
+  try{
+    if(localStorage.getItem(profileKeys[active])!==rawRecords[active]){notice('角色档案已在另一页面修改。本页可另存为即时存档。');return;}
+    const entry={name:game.state.profile.name,state:game.snapshot()};
+    const raw=JSON.stringify(entry);if(raw===rawRecords[active])return;
+    localStorage.setItem(profileKeys[active],raw);rawRecords[active]=raw;records[active]=entry;
+    localStorage.setItem('hyrule.native.active',String(active));
+  }catch(e){notice('角色记录写入失败。'+e.message);}
+}
+function hud(){
+  const s=game?.state,p=s?.profile,node=el('hud');
+  node.hidden=!p||s.mode==='title';
+  updateSpellHud(el('equipped-magic'),node.hidden?null:p);
+  if(paperMode){if(node.hidden){el("route-guide").hidden=true;return;}campaignHud(node,s,lib);return;}
+  if(node.hidden)return;
+  const where=s.mode==='world'?regionNames[s.travel.region]:s.mode==='ending'?'海拉鲁':s.context?.castle?'北方神殿':s.context?.palaceId?'宫殿 '+s.context.palaceId:s.context?.group==='towns'?'城镇':regionNames[s.travel.region];
+  const location=s.side?.dark?where+' · 黑暗洞穴（需要蜡烛）':where;
+  const signature=[p.name,location,p.hp,p.maxHp,p.mp,p.maxMp,p.keys,p.xp,p.attackLevel,p.lifeLevel,p.magicLevel].join("|");
+  if(node.dataset.key===signature)return;
+  node.dataset.key=signature;
+  function text(value){const span=document.createElement("span");span.textContent=value;return span;}
+  function meter(label,value,maximum,level,kind){
+    const wrapper=text(label+" "+level+" ");wrapper.className="meter-label";
+    const bar=document.createElement("i");bar.className="stat-meter "+kind;
+    bar.style.setProperty("--units",Math.ceil(maximum/32));
+    bar.style.setProperty("--fill",Math.max(0,Math.min(100,value/maximum*100))+"%");
+    bar.setAttribute("role","meter");bar.setAttribute("aria-label",label);bar.setAttribute("aria-valuenow",value);
+    bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",maximum);bar.title=value+" / "+maximum;
+    wrapper.append(bar);return wrapper;
+  }
+  node.replaceChildren(text(p.name+" · "+location),meter("生命",p.hp,p.maxHp,p.lifeLevel,"life"),meter("魔力",p.mp,p.maxMp,p.magicLevel,"magic"),text("剑 "+p.attackLevel+"　钥匙 "+p.keys),text("经验 "+p.xp));
+}
+function sync(){
+  const playing=Boolean(activeGame());
+  el('toggle').hidden=paperMode||playing;
+  el('toggle').disabled=!storageReady||busy||scroll.open;
+  const menuDisabled=!storageReady||busy||scroll.open;
+  el('menu').disabled=menuDisabled;el('touch-menu').disabled=menuDisabled;
+  viewToggle.disabled=!storageReady||busy||scroll.open||el('game-menu').open&&modalType!=='pause';
+  viewToggle.textContent=paperView?'画面：纸艺':'画面：像素';
+  viewToggle.title=paperView?'切换到像素画面':'切换到纸艺画面';
+  viewToggle.setAttribute('aria-label',viewToggle.textContent+'，'+viewToggle.title);
+  if(paperMode){
+    paperTitle.hidden=playing;
+    el('paper-start').hidden=!records.some(Boolean);
+    for(const id of ['paper-start','paper-new','paper-saves'])el(id).disabled=!storageReady||busy||Boolean(game?.loading);
+  }
+  el('status').textContent=game?.loading?'切换场景':running?'运行中':playing?'已暂停':'准备就绪';
+  el('sound').textContent=audio.muted?'声音 关':'声音 开';el('sound').setAttribute('aria-pressed',String(!audio.muted));
+  hud();
+}
+function pause(persist=true){
+  running=false;cancelAnimationFrame(animation);clearInput();audio.pause();if(persist)saveProfile();sync();
+}
+function resume(){
+  if(!activeGame()||running||busy||libraryOpen||scroll.open||el('game-menu').open||worldAtlas?.open)return;
+  audio.resume();audio.unlock().catch(()=>notice('浏览器尚未开启声音，可点击声音按钮重试。'));
+  game.syncMusic();running=true;last=performance.now();debt=0;sync();el('screen').focus({preventScroll:true});animation=requestAnimationFrame(tick);
+}
+async function makeStage(paper,canvas){
+  const View=paper?(await import('../paper/campaign-stage.js')).CampaignStage:Stage;
+  canvas.classList.toggle('paper-view',paper);canvas.classList.toggle('pixel-view',!paper);
+  return new View(canvas,lib);
+}
+function activateStage(next){
+  stage.canvas.hidden=true;stage.canvas.removeAttribute('id');
+  if(stage.endingPage)stage.endingPage.hidden=true;
+  next.canvas.id='screen';next.canvas.hidden=false;
+  next.canvas.inert=el('game-menu').open;
+  scroll.setCanvas(next.canvas);
+  game.stage=stage=next;
+}
+async function switchView(){
+  if(viewToggle.disabled||game.loading||libraryOpen||worldAtlas?.open||el('choice').open)return;
+  const dialog=el('game-menu'),pausedMenu=dialog.open;
+  const play=running,previous=stage,paper=!paperView;
+  busy=true;pause(false);
+  if(pausedMenu)dialog.inert=true;
+  el('status').textContent='切换画面中';
+  try{
+    let next=renderStages.get(paper);
+    if(!next){
+      const canvas=stage.canvas.cloneNode(false);
+      canvas.removeAttribute('id');canvas.hidden=true;stage.canvas.before(canvas);
+      try{next=await makeStage(paper,canvas);}catch(error){canvas.remove();throw error;}
+      renderStages.set(paper,next);
+    }
+    await game.prepareStage(next);
+    activateStage(next);
+    try{game.draw();}catch(error){activateStage(previous);game.draw();throw error;}
+    paperView=paper;
+  }finally{
+    busy=false;sync();
+    if(pausedMenu){dialog.inert=false;pauseMenu();}
+    else if(play)resume();else if(!libraryOpen)viewToggle.focus({preventScroll:true});
+  }
+}
+function toggleWorldAtlas(fromMenu=false){
+  if(worldAtlas.open){closeWorldAtlas();return;}
+  if(!activeGame()||busy||libraryOpen||game.loading||scroll.open||el('game-menu').open||el('choice').open)return;
+  atlasWasRunning=running;
+  atlasFromMenu=fromMenu;
+  pause();
+  worldAtlas.show(game.state,lib.maps);
+}
+function closeWorldAtlas(){
+  worldAtlas.close();
+  const play=atlasWasRunning,menu=atlasFromMenu;
+  atlasWasRunning=false;atlasFromMenu=false;
+  if(menu&&!libraryOpen)pauseMenu();
+  else if(play)resume();
+  else if(!libraryOpen)el('screen').focus({preventScroll:true});
+}
+function tick(now){
+  if(!running)return;
+  debt+=Math.min(now-last,period*4);last=now;
+  try{
+    while(debt>=period&&running){
+      if(!game.loading)game.tick(Object.fromEntries([...held.keys()].map(k=>[k,true])));
+      debt-=period;
+    }
+    if(!game.loading)game.draw();
+    hud();
+  }catch(e){pause(false);notice('场景运行中断。'+e.message);return;}
+  if(running)animation=requestAnimationFrame(tick);
+}
+async function openProfile(index,name){
+  if(busy)return;
+  pause();closePanel(false);busy=true;sync();const old=active;
+  try{
+    const record=records[index];
+    if(record && name===undefined)await game.restore(record.state);else await game.start(createProfile(name||'林克'));
+    active=index;
+  }catch(e){active=old;throw e;}
+  finally{busy=false;sync();}
+  saveProfile();resume();
+}
+async function toggle(){
+  if(busy||!game||!storageReady)return;
+  if(!activeGame()){
+    if(paperMode)profilePanel();
+    else await openProfile(active);
+  }else resume();
+}
+function parkMenuContent(){
+  const park=el('panel-park'),guide=el('route-guide');
+  saveLibrary.hidden=true;
+  if(saveLibrary.parentElement!==park)park.append(saveLibrary);
+  if(guide&&guide.parentElement!==park)park.append(guide);
+}
+function setMenuInert(inert){
+  for(const id of ['screen','toggle','menu'])el(id).inert=inert;
+  if(paperTitle)paperTitle.inert=inert;
+}
+function showPanel(title,type){
+  scroll.hide();
+  pause();modalType=type;
+  const dialog=el('game-menu'),content=el('menu-content');
+  const inside=stagePanels.has(type);
+  if(dialog.open&&dialog.classList.contains('game-overlay')!==inside)dialog.close();
+  parkMenuContent();
+  content.className='native-menu';content.replaceChildren();
+  dialog.classList.toggle('backpack',type==='inventory');
+  dialog.classList.toggle('game-overlay',inside);
+  setMenuInert(inside);
+  const h=document.createElement('h2');h.textContent=title;content.append(h);
+  h.id=type==='inventory'?'bag-title':'game-menu-title';dialog.setAttribute('aria-labelledby',h.id);
+  if(!dialog.open){if(inside)dialog.show();else dialog.showModal();}
+  sync();
+  return content;
+}
+function closePanel(play=true){
+  scroll.hide();
+  const fromBackpack=modalType==='inventory';
+  const returnToMenu=fromBackpack&&backpackFromMenu&&play;
+  if(fromBackpack){play=play&&backpackWasRunning;backpackKey=null;backpackFromMenu=false;}
+  modalType='';if(el('game-menu').open)el('game-menu').close();
+  parkMenuContent();setMenuInert(false);
+  sync();
+  if(!activeGame()&&!libraryOpen)focusTitle();
+  if(fromBackpack&&!play)el('screen').focus({preventScroll:true});
+  if(returnToMenu)pauseMenu();else if(play)resume();
+}
+function para(parent,text,cls=''){const p=document.createElement('p');p.className=cls;p.textContent=text;parent.append(p);return p;}
+function controls(parent,...buttons){const row=document.createElement('div');row.className='menu-actions';row.append(...buttons);parent.append(row);}
+function pauseMenu(){
+  if(!storageReady||busy||libraryOpen||game.loading||worldAtlas?.open||el('choice').open)return;
+  const playing=activeGame();
+  const box=showPanel(playing?'暂停菜单':'游戏菜单','pause');
+  const options=document.createElement('div');options.className='pause-options';box.append(options);
+  const primary=playing?action('继续游戏',()=>closePanel(),'primary'):
+    action(paperMode?'返回标题':'开始游戏',()=>{closePanel(false);if(!paperMode)return toggle();},'primary');
+  options.append(primary,action('存档管理',profilePanel),action('操作提示',operationPanel));
+  if(playing)options.append(action('冒险背包',()=>{closePanel(false);inventory(true);}));
+  if(playing&&worldAtlas)options.append(action('世界地图',()=>{closePanel(false);toggleWorldAtlas(true);}));
+  if(paperView)options.append(action(stage.closeUp?'切到全景':'角色特写',()=>{
+    stage.closeUp=!stage.closeUp;game.draw();pauseMenu();
+  }));
+  options.append(action('素材库',()=>{location.hash='#archive';}));
+  primary.focus({preventScroll:true});
+}
+function operationPanel(){
+  const box=showPanel('操作提示','controls');
+  box.append(el('operation-guide').content.cloneNode(true));
+  if(paperMode)box.append(el('route-guide'));
+  const back=action('返回菜单',pauseMenu);
+  controls(box,back);back.focus({preventScroll:true});
+}
+function menuBack(){
+  if(modalType==='pause')closePanel();
+  else if(modalType==='register'||modalType==='new-profile')profilePanel();
+  else pauseMenu();
+}
+function registerProfile(index){
+  const box=showPanel('新建存档','register'),form=document.createElement('form'),input=document.createElement('input');
+  para(box,'角色档案 '+(index+1)+' · 从北方神殿开始');
+  input.maxLength=12;input.placeholder='角色名';input.value='林克';input.setAttribute('aria-label','角色名');
+  const go=document.createElement('button');go.className='primary';go.textContent='开始新冒险';
+  form.append(input,go);box.append(form);controls(box,action('取消',profilePanel));
+  form.onsubmit=async e=>{
+    e.preventDefault();if(busy||go.disabled)return;
+    const name=input.value.trim()||'林克';go.disabled=true;
+    try{
+      if(records[index] && !await ask('替换角色「'+records[index].name+'」？','将在档案 '+(index+1)+' 从头开始，原角色的自动进度会被覆盖。'))return;
+      if(localStorage.getItem(profileKeys[index])!==rawRecords[index])throw Error('此位置已在另一页面更新，请刷新后重新选择。');
+      await openProfile(index,name);
+    }catch(err){notice(err.message);}finally{go.disabled=false;}
+  };
+  input.focus({preventScroll:true});input.select();
+}
+function newProfilePanel(){
+  if(!game||busy||game.loading)return;
+  const empty=records.findIndex(r=>!r);
+  if(empty>=0){registerProfile(empty);return;}
+  const box=showPanel('选择要替换的角色档案','new-profile'),list=document.createElement('div');list.className='choices';
+  para(box,'三个角色档案均已使用。');box.append(list);
+  records.forEach((r,i)=>list.append(action((i+1)+'　'+r.name,()=>registerProfile(i))));
+  controls(box,action('取消',profilePanel));
+  list.firstElementChild.focus({preventScroll:true});
+}
+function focusTitle(){
+  (paperTitle?.querySelector('.title-actions button:not([hidden]):not([disabled])')??el('toggle')).focus({preventScroll:true});
+}
+function saveTabs(box,page){
+  const tabs=document.createElement('div');tabs.className='save-tabs';
+  for(const [key,label,open] of [['profiles','角色档案',profilePanel],['saves','即时存档',snapshotPanel]]){
+    const tab=action(label,open);
+    if(page===key)tab.setAttribute('aria-current','page');
+    tabs.append(tab);
+  }
+  box.append(tabs);
+}
+function snapshotPanel(){
+  const box=showPanel('即时存档','saves');
+  saveTabs(box,'saves');box.append(saveLibrary);saveLibrary.hidden=false;renderSlots();
+  controls(box,action('返回菜单',pauseMenu));
+  box.querySelector('#slots button:enabled, #import')?.focus({preventScroll:true});
+}
+function profilePanel(){
+  if(!game||busy||game.loading)return;
+  const box=showPanel('存档管理','profiles'),list=document.createElement('div');list.className='choices';
+  saveTabs(box,'profiles');
+  box.append(list);
+  records.forEach((r,i)=>list.append(action((i+1)+'　'+(r?r.name+'　·　继续冒险':'空档案　·　登记姓名'),()=>{
+    if(r)return openProfile(i);
+    registerProfile(i);
+  })));
+  controls(box,action('返回菜单',pauseMenu),action('开场故事',()=>{
+    const lines=lib.scenes.intro.lines.map(s=>s.replace('{f6}','–')).filter(s=>s.trim());
+    storyPages('林克的冒险',Array.from({length:Math.ceil(lines.length/4)},(_,i)=>lines.slice(i*4,i*4+4).join('\n')),profilePanel);
+    audio.play('title');audio.resume();audio.unlock().catch(()=>{});game.track=null;
+  }),...(records[active]?[action('删除当前角色',async()=>{
+    if(!await ask('删除 '+records[active].name+'？','该角色的自动记录将被删除，三个即时存档仍可单独读取。'))return;
+    if(localStorage.getItem(profileKeys[active])!==rawRecords[active])throw Error('档案已由其他页面更新。');
+    localStorage.removeItem(profileKeys[active]);rawRecords[active]=null;records[active]=null;
+    game.state={mode:'title'};game.track=null;audio.stop();game.draw();profilePanel();sync();
+  })]:[]));
+  list.children[active]?.focus({preventScroll:true});
+}
+function inventory(fromMenu=false){
+  if(!activeGame()||busy||game.loading||libraryOpen||scroll.open||el('game-menu').open||game.state.interlude)return;
+  backpackWasRunning=running;
+  backpackFromMenu=fromMenu;
+  const box=showPanel('冒险背包','inventory');
+  backpackKey=openBackpack(box,game.state.profile,lib,{
+    close:()=>closePanel(),changed:()=>{hud();saveProfile();},
+    cast:game.state.mode==='side'?()=>{game.cast();saveProfile();closePanel();}:null
+  });
+}
+function levelPanel(){
+  const p=game.state.profile,box=showPanel('提升等级','level');
+  para(box,'当前经验 '+p.xp);const choices=document.createElement('div');choices.className='choices';box.append(choices);
+  for(const c of levelChoices(p)){const b=action(statText[c.stat]+' '+c.level+' → '+(c.level<8?c.level+1:'额外生命')+'　·　'+c.cost+' 经验',()=>{if(applyLevel(p,c.stat))closePanel();});b.disabled=!c.available;choices.append(b);}
+  controls(box,action('保留经验',()=>closePanel()));
+}
+function storyPages(title,pages,after){
+  pause();closePanel(false);
+  scroll.show(title,pages,()=>{if(after)after();else resume();sync();});
+  sync();
+}
+function onEvent(e){
+  if(e.type==='scene'){scroll.hide();sync();if(!busy)queueMicrotask(saveProfile);return;}
+  if(e.type==='dialog')storyPages(e.source==='sign'?'路牌':'对白',String(e.text).split('\f'));
+  if(e.type==='error'){pause(false);notice(e.text);}
+  if(e.type==='notice')notice(e.text);
+  if(e.type==='level')levelPanel();
+  if(e.type==='death'){
+    const box=showPanel('林克倒下了','death');
+    para(box,game.state.profile.lives>1?'余命 '+(game.state.profile.lives-1):'继续冒险将从北方神殿重新出发。');
+    controls(box,action('继续冒险',async()=>{closePanel(false);await game.respawn();resume();},'primary'));
+  }
+  if(e.type==='ending'){
+    const box=showPanel('冒险完成','ending');para(box,'海拉鲁恢复了和平。');
+    controls(box,action('新的冒险',async()=>{
+      const old=game.state.profile,next=createProfile(old.name);
+      for(const name of ['attackLevel','magicLevel','lifeLevel','spells','techniques'])next[name]=structuredClone(old[name]);
+      closePanel(false);await game.start(next);resume();
+    },'primary'),action('返回角色档案',profilePanel));saveProfile();
+  }
+  if(e.type==='pickup')notice('取得道具。');
+  if(e.type==='crystal')notice('已放置第 '+e.palace+' 座宫殿的水晶。');
+}
+function ask(title,text,selectSlot=false){
+  const d=el('choice');el('choice-title').textContent=title;el('choice-text').textContent=text;
+  el('dest-label').hidden=!selectSlot;
+  el('dest').replaceChildren(...slots.map((r,i)=>new Option(nameOf(i)+(r?' · 已使用':' · 空'),i)));
+  el('dest').selectedIndex=Math.max(0,slots.findIndex(r=>!r));d.returnValue='';d.showModal();
+  return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='yes'),{once:true}));
+}
+async function exclusive(fn){
+  if(!game||busy||game.loading)return;
+  const play=running;pause();busy=true;sync();
+  let result;
+  try{result=await fn();}
+  catch(e){notice('操作失败。'+e.message);}
+  finally{
+    busy=false;sync();
+    if((result==='pause'||result==='resume')&&!el('game-menu').open)saveProfile();
+    if(result==='resume'||play&&result!=='pause')resume();
+  }
+}
+async function change(i,r){
+  try{await changeSlot(slotKey(i),slots[i],r);slots[i]=r;}
+  catch(e){slots[i]=await readSlot(slotKey(i));throw e;}
+  finally{renderSlots();}
+}
+function renderSlots(){
+  el('count').textContent=slots.filter(Boolean).length+' / 3';
+  const slotButton=(label,fn)=>action(label,()=>exclusive(fn));
+  el('slots').replaceChildren(...slots.map((r,i)=>{
+    const row=document.createElement('div');row.className='slot';
+    const thumb=document.createElement('div');thumb.className='slot-thumb';
+    if(r){const img=new Image();img.src=r.thumbnail;img.alt='';thumb.append(img);}else thumb.textContent='0'+(i+1);
+    const name=document.createElement('div'),label=document.createElement('b'),time=document.createElement('small');
+    label.className='slot-name';label.textContent=nameOf(i);time.className='slot-time';time.textContent=r?new Date(r.time).toLocaleString('zh-CN',{hour12:false}):'空存档位';name.append(label,time);
+    const save=async()=>{
+      if(!activeGame())throw Error('请先开始冒险。');
+      if(r&&!await ask('覆盖'+nameOf(i)+'？','将保存当前角色和所在场景。'))return;
+      const state=game.snapshot();state.profileSlot=active;
+      const thumbnail=stage.thumbnail(),blob=await packSave(state,thumbnail,nativeFormat);
+      await change(i,{blob,thumbnail,time:Date.now(),revision:crypto.randomUUID()});notice('已写入'+nameOf(i)+'。');
+    };
+    const load=async()=>{
+      const record=await readSlot(slotKey(i));const data=await unpackSave(record.blob,nativeFormat);
+      const index=data.snapshot.profileSlot??active;
+      if(!Number.isInteger(index)||index<0||index>2)throw Error('角色位置无效。');
+      if(records[index] && records[index].name!==data.snapshot.profile?.name &&
+        !await ask('替换角色进度？','此即时存档将恢复到角色档案 '+(index+1)+'。'))return;
+      await game.restore(data.snapshot);active=index;notice('已读取'+nameOf(i)+'。');
+      closePanel(false);return 'resume';
+    };
+    const open=r?slotButton('读取',load):slotButton('写入',save);
+    if(!r&&!activeGame())open.disabled=true;
+    row.append(thumb,name,open);
+    if(r){const acts=document.createElement('div');acts.className='slot-actions';acts.append(slotButton('覆盖',save),slotButton('导出',()=>download(r.blob,'林克-重制版-'+(i+1)+'.hys')),slotButton('删除',async()=>{
+      if(await ask('删除'+nameOf(i)+'？','此处的即时存档将被移除。'))await change(i,null);
+    }));row.append(acts);}
+    return row;
+  }));
+}
+el('file').onchange=()=>exclusive(async()=>{
+  const file=el('file').files[0];el('file').value='';if(!file)return;
+  if(/\.sav$/i.test(file.name)){
+    const profiles=legacyProfiles(new Uint8Array(await file.arrayBuffer()));
+    if(!profiles.length)throw Error('没有识别出已登记的角色。');
+    const box=showPanel('导入原版角色','legacy');
+    para(box,'选择一个角色迁入当前档案。从北方神殿开始，保留等级、容器、装备、法术、钥匙和已放置的水晶。');
+    profiles.forEach(({profile:p})=>box.append(action(p.name,async()=>{
+      if(!await ask('导入 '+p.name+'？','将替换角色档案 '+(active+1)+'。'))return;
+      closePanel(false);await game.start(p);saveProfile();resume();
+    })));controls(box,action('取消',()=>closePanel()));return 'pause';
+  }
+  const data=await unpackSave(file,nativeFormat);validateState(data.snapshot,lib);
+  if(!await ask('导入即时存档','选择写入位置。',true))return;
+  const i=Number(el('dest').value);if(slots[i]&&!await ask('覆盖'+nameOf(i)+'？','原位置将改为导入的存档。'))return;
+  await change(i,{blob:file,thumbnail:data.thumbnail,time:data.time,revision:crypto.randomUUID()});notice('已导入'+nameOf(i)+'。');
+});
+el('import').onclick=()=>{if(!busy&&game){pause();el('file').click();}};
+el('toggle').onclick=()=>toggle().catch(e=>notice(e.message));
+viewToggle.onclick=()=>switchView().catch(e=>notice('画面切换失败。'+e.message));
+el('menu').onclick=pauseMenu;
+el('touch-menu').onclick=()=>{
+  if(el('game-menu').open){if(stagePanels.has(modalType))menuBack();}
+  else pauseMenu();
+};
+el('sound').onclick=()=>{audio.setMuted(!audio.muted);if(!audio.muted)audio.unlock().catch(e=>notice(e.message));sync();if(running)el('screen').focus();};
+el('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await el('station').requestFullscreen();}catch{notice('浏览器未提供全屏。');}};
+function key(name,source,down){
+  if(!down){const set=held.get(name);set?.delete(source);if(!set?.size)held.delete(name);return;}
+  if(!game||busy||libraryOpen||game.loading)return;
+  if(!running){if(name==='start')toggle().catch(e=>notice(e.message));return;}
+  if(paperMode&&name==='up'&&game.state.context?.castle&&game.state.mode==='side'&&Math.abs(game.state.side.hero.x-368)<36&&game.state.side.hero.grounded){
+    storyPages('沉睡的公主',['火盆映亮了床边的金线。公主仍在沉睡。']);return;
+  }
+  if(name==='start'){if(game.state.mode==='ending'){if(game.state.finished)onEvent({type:'ending'});else game.state.endingFrame+=180;}else inventory();return;}
+  if(name==='select'){if(game.state.mode==='world'){held.set('b',new Set([source]));return;}game.cast();return;}
+  const sources=held.get(name)??new Set();sources.add(source);held.set(name,sources);
+}
+const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyX:'a',KeyZ:'b',Enter:'start',ShiftLeft:'select',ShiftRight:'select'};
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||el('choice').open)return;
+  if(modalType==='inventory'&&el('game-menu').open){
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closePanel();}else backpackKey?.(e);
+    return;
+  }
+  if(el('game-menu').open&&stagePanels.has(modalType)){
+    if(e.code==='Escape'){e.preventDefault();if(!busy&&!e.repeat)menuBack();return;}
+    if(e.target.closest('input,select'))return;
+    if(modalType!=='controls'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){
+      const buttons=[...el('menu-content').querySelectorAll('button:enabled')].filter(button=>button.getClientRects().length);
+      const from=buttons.indexOf(document.activeElement),delta=e.code==='ArrowDown'?1:-1;
+      buttons[(from+delta+buttons.length)%buttons.length]?.focus();e.preventDefault();
+    }
+    return;
+  }
+  if(el('game-menu').open||scroll.handleKey(e))return;
+  if(paperMode&&e.code==='KeyM'&&(worldAtlas.open||activeGame())&&
+    !e.target.closest('input,select,textarea,[contenteditable=true]')){
+    e.preventDefault();if(!e.repeat)toggleWorldAtlas();return;
+  }
+  if(worldAtlas?.open)return;
+  if(paperMode&&!paperTitle.hidden&&!libraryOpen&&e.target.closest('#paper-title')&&['ArrowLeft','ArrowRight'].includes(e.code)){
+    const buttons=[...paperTitle.querySelectorAll('button:not([hidden]):enabled')];
+    const from=buttons.indexOf(e.target),delta=e.code==='ArrowRight'?1:-1;
+    buttons[(from+delta+buttons.length)%buttons.length]?.focus({preventScroll:true});e.preventDefault();return;
+  }
+  if(e.code==='KeyB'&&!scroll.open&&!e.target.closest('input,select,textarea,[contenteditable=true]')&&activeGame()&&!libraryOpen){
+    e.preventDefault();if(!e.repeat)inventory();return;
+  }
+  if(e.code==='Escape'&&!libraryOpen){e.preventDefault();if(!e.repeat)pauseMenu();return;}
+  if(e.target.closest('input,select,button,a') || !keys[e.code])return;
+  if(!running&&e.code!=='Enter')return;
+  e.preventDefault();
+  if(!e.repeat)key(keys[e.code],e.code,true);
+});
+function release(name,source){key(name,source,false);if(name==='select')key('b',source,false);}
+window.addEventListener('keyup',e=>{if(keys[e.code])release(keys[e.code],e.code);});
+for(const b of document.querySelectorAll('[data-pad]')){
+  const name=b.dataset.pad;
+  b.onpointerdown=e=>{
+    e.preventDefault();
+    if(scroll.open){if(name==='a'||name==='b')scroll.advance();return;}
+    if(busy||el('game-menu').open||el('choice').open||worldAtlas?.open)return;
+    if(!running&&activeGame())resume();
+    b.setPointerCapture(e.pointerId);b.classList.add('held');key(name,e.pointerId,true);
+  };
+  const releasePad=e=>{release(name,e.pointerId);if(!held.get(name)?.size)b.classList.remove('held');};
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=releasePad;
+  b.oncontextmenu=e=>e.preventDefault();
+}
+el('game-menu').addEventListener('cancel',e=>{e.preventDefault();if(modalType!=='death')closePanel();});
+window.addEventListener('blur',()=>{if(running)pause();});
+window.addEventListener('pagehide',()=>pause());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause();});
+function route(){
+  const wasLibrary=libraryOpen;
+  libraryOpen=location.hash==='#archive';if(libraryOpen){
+    if(worldAtlas?.open)closeWorldAtlas();
+    if(el('game-menu').open)closePanel(false);
+    scroll.hide();if(running)pause();else sync();
+  }
+  el('archive').hidden=!libraryOpen;el('play').hidden=libraryOpen;
+  if(wasLibrary&&!libraryOpen){
+    if(activeGame())pauseMenu();else if(storageReady)focusTitle();
+  }
+}
+window.addEventListener('hashchange',route);route();
+async function boot(){
+  await Promise.all([lib.load(),audio.prepareEffects().catch(e=>console.warn('音效预载失败',e))]);
+  stage=await makeStage(paperView,el('screen'));renderStages.set(paperView,stage);
+  game=new Adventure(lib,stage,audio,onEvent);await game.init();buildLibrary(el('library'),lib);
+  try{
+    const pref=Number(localStorage.getItem('hyrule.native.active'));if([0,1,2].includes(pref))active=pref;
+    for(let i=0;i<3;i++){
+      rawRecords[i]=localStorage.getItem(profileKeys[i]);if(rawRecords[i])records[i]=JSON.parse(rawRecords[i]);
+      slots[i]=await readSlot(slotKey(i));
+    }
+  }catch(e){notice('浏览器档案读取失败。'+e.message);}
+  storageReady=true;
+  worldAtlas?.prepare();
+  renderSlots();el('screen-message').hidden=true;sync();
+  if(paperMode&&!libraryOpen)focusTitle();
+  const url=new URL(location.href);
+  if(url.searchParams.get('new')==='1'){
+    url.searchParams.delete('new');history.replaceState(null,'',url);
+    newProfilePanel();
+  }
+}
+boot().catch(e=>{el('screen-message').textContent='无法启动原生场景。'+e.message;el('status').textContent='加载失败';console.error(e);});

@@ -1,0 +1,29 @@
+{
+  "id": "sfx-ee-20",
+  "tickHz": 240.3952556,
+  "duration": 9,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "ee",
+    "value": 32,
+    "callSites": [
+      "B0_9622"
+    ]
+  },
+  "voices": {
+    "pulse1": [],
+    "pulse2": [
+      [0, 59.982, 12, 0],
+      [2, 57.961, 12, 0],
+      [4, 55.926, 12, 0],
+      [6, 53.905, 12, 0],
+      [8, 0, 0, 0]
+    ],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": []
+}

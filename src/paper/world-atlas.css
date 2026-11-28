@@ -1,0 +1,77 @@
+#world-atlas {
+  --map-ink:#3b2916;
+  --map-border:#815b398c;
+  box-sizing:border-box;
+  width:min(1080px,97vw);
+  max-width:none;
+  max-height:calc(100dvh - 20px);
+  padding:clamp(20px,3vw,43px) clamp(14px,3.2vw,46px);
+  color:var(--map-ink);
+  border:1px solid #7e5838;
+  border-radius:7px;
+  background:#ead2a0 var(--atlas-parchment) center / 100% 100% no-repeat;
+  box-shadow:0 18px 56px #17100bb2;
+}
+#world-atlas::backdrop { background:#151b18bc }
+.atlas-header {
+  display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between;
+  gap:8px 18px; margin-bottom:12px; padding:0 5px 9px; border-bottom:1px solid var(--map-border);
+}
+.atlas-heading {
+  margin-left:clamp(14px,2.6vw,38px);
+  padding:7px 12px;
+  border:1px solid #a78054;
+  border-radius:4px;
+  background:#f6e3bb;
+}
+.atlas-heading h2 {
+  margin:0; font:700 clamp(20px,3vw,38px)/1.14 "STZhongsong",SimSun,serif;
+  letter-spacing:.09em; color:#3e2b19;
+}
+#world-atlas .atlas-location { margin:5px 0 0; color:#735131; font-size:clamp(10px,1.45vw,14px); font-weight:600 }
+.atlas-actions { display:flex; gap:5px; align-items:center }
+#world-atlas button {
+  padding:6px 9px; min-height:34px; color:#493220;
+  border-color:#98744e; border-radius:4px; background:#f6e2b9af; font-weight:600;
+}
+#world-atlas button:hover { background:#fbecd0 }
+#world-atlas button:focus-visible,.atlas-viewport:focus-visible { outline:2px solid #9b452b; outline-offset:2px }
+#world-atlas kbd { color:#55351c; background:#f1dbaf; border:1px solid #ab8358; padding:1px 4px; font-size:.87em }
+#world-atlas [data-atlas="minus"],#world-atlas [data-atlas="plus"] { min-width:34px; font:700 17px/1 Georgia,serif }
+.atlas-regions { display:flex; flex-wrap:wrap; gap:6px; height:auto; margin:0 0 9px }
+#world-atlas .atlas-regions button { flex:0 1 auto; min-height:32px }
+#world-atlas .atlas-regions button[aria-pressed="true"] { background:#6c4830; color:#fff0cc; border-color:#65402b }
+.atlas-viewport {
+  height:clamp(160px,calc(100dvh - 212px),700px);
+  overflow:auto;
+  border:1px solid var(--map-border);
+  background:#d2ab7754;
+  overscroll-behavior:contain;
+  scrollbar-color:#856546 #dfbf88;
+}
+.atlas-chart { margin:0 auto; position:relative; isolation:isolate; background:#f9e4b5 }
+.atlas-chart img { display:block; width:100%; height:auto }
+.atlas-pin {
+  position:absolute; width:16px; height:16px;
+  transform:translate(-50%,-50%) rotate(45deg);
+  border:2px solid #ffedb7;
+  background:#a63d28;
+  box-shadow:0 0 0 1.5px #552315,0 1px 4px #351a12;
+}
+.atlas-pin::before {
+  content:""; position:absolute; left:50%; top:50%;
+  width:27px; height:27px; border-radius:50%;
+  border:1px solid #8e321e;
+  box-shadow:0 0 0 1px #fbe1a9, inset 0 0 10px #fbe1a96b;
+  transform:translate(-50%,-50%);
+}
+#in-game-atlas { font-size:12px }
+@media(max-width:560px) {
+  #world-atlas { padding:17px 10px }
+  #world-atlas button { padding:5px 7px; font-size:12px }
+  .atlas-header { align-items:start }
+  .atlas-heading { margin-left:8px; padding:5px 8px }
+  .atlas-pin { width:13px; height:13px }
+  .atlas-pin::before { width:22px; height:22px }
+  .atlas-viewport { height:clamp(135px,calc(100dvh - 192px),700px) }
+}

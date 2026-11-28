@@ -1,0 +1,357 @@
+{
+  "intro": [
+    {
+      "line": 0,
+      "cpu": 43314,
+      "fileOffset": 92482,
+      "text": "AFTER GANON WAS DESTROYED,  ",
+      "hex": "dadfeddeebf4e0dae7e8e7f4f0daecf4dddeecedebe8f2dedd9cf4f4fd"
+    },
+    {
+      "line": 1,
+      "cpu": 43343,
+      "fileOffset": 92511,
+      "text": "IMPA TOLD LINK A SLEEPING   ",
+      "hex": "e2e6e9daf4ede8e5ddf4e5e2e7e4f4daf4ece5dedee9e2e7e0f4f4f4fd"
+    },
+    {
+      "line": 2,
+      "cpu": 43372,
+      "fileOffset": 92540,
+      "text": "SPELL WAS CAST ON PRINCESS  ",
+      "hex": "ece9dee5e5f4f0daecf4dcdaecedf4e8e7f4e9ebe2e7dcdeececf4f4fd"
+    },
+    {
+      "line": 3,
+      "cpu": 43401,
+      "fileOffset": 92569,
+      "text": "ZELDA. SHE WILL WAKE ONLY   ",
+      "hex": "f3dee5dddacff4ece1def4f0e2e5e5f4f0dae4def4e8e7e5f2f4f4f4fd"
+    },
+    {
+      "line": 4,
+      "cpu": 43430,
+      "fileOffset": 92598,
+      "text": "WITH THE POWER OF THE THIRD ",
+      "hex": "f0e2ede1f4ede1def4e9e8f0deebf4e8dff4ede1def4ede1e2ebddf4fd"
+    },
+    {
+      "line": 5,
+      "cpu": 43459,
+      "fileOffset": 92627,
+      "text": "TRIFORCE SEALED IN A PALACE ",
+      "hex": "edebe2dfe8ebdcdef4ecdedae5deddf4e2e7f4daf4e9dae5dadcdef4fd"
+    },
+    {
+      "line": 6,
+      "cpu": 43488,
+      "fileOffset": 92656,
+      "text": "IN HYRULE. TO BREAK THE     ",
+      "hex": "e2e7f4e1f2ebeee5decff4ede8f4dbebdedae4f4ede1def4f4f4f4f4fd"
+    },
+    {
+      "line": 7,
+      "cpu": 43517,
+      "fileOffset": 92685,
+      "text": "SEAL,CRYSTALS MUST BE       ",
+      "hex": "ecdedae59cdcebf2eceddae5ecf4e6eeecedf4dbdef4f4f4f4f4f4f4fd"
+    },
+    {
+      "line": 8,
+      "cpu": 43546,
+      "fileOffset": 92714,
+      "text": "PLACED IN STATUES IN 6      ",
+      "hex": "e9e5dadcdeddf4e2e7f4eceddaedeedeecf4e2e7f4d6f4f4f4f4f4f4fd"
+    },
+    {
+      "line": 9,
+      "cpu": 43575,
+      "fileOffset": 92743,
+      "text": "WELL GUARDED PALACES.       ",
+      "hex": "f0dee5e5f4e0eedaebdddeddf4e9dae5dadcdeeccff4f4f4f4f4f4f4fd"
+    },
+    {
+      "line": 10,
+      "cpu": 43604,
+      "fileOffset": 92772,
+      "text": "LINK SET OUT ON HIS MOST    ",
+      "hex": "e5e2e7e4f4ecdeedf4e8eeedf4e8e7f4e1e2ecf4e6e8ecedf4f4f4f4fd"
+    },
+    {
+      "line": 11,
+      "cpu": 43633,
+      "fileOffset": 92801,
+      "text": "ADVENTURESOME QUEST YET...  ",
+      "hex": "daddefdee7edeeebdeece8e6def4eaeedeecedf4f2deedcfcfcff4f4fd"
+    },
+    {
+      "line": 12,
+      "cpu": 43662,
+      "fileOffset": 92830,
+      "text": "    ©1987{f6}2003 NINTENDO     ",
+      "hex": "f4f4f4f40ed1d9d8d7f6d2d0d0d3f4e7e2e7eddee7dde8f4f4f4f4f4fd"
+    },
+    {
+      "line": 13,
+      "cpu": 43691,
+      "fileOffset": 92859,
+      "text": "                            ",
+      "hex": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4fd"
+    },
+    {
+      "line": 14,
+      "cpu": 43720,
+      "fileOffset": 92888,
+      "text": "                            ",
+      "hex": "f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4fd"
+    }
+  ],
+  "ending": {
+    "cpu": 36321,
+    "fileOffset": 85489,
+    "text": "YOU SAVED HYRULE ANDYOU ARE A REAL HERO{07}",
+    "hex": "f2e8ee00ecdaefdedd00e1f2ebeee5de00dae7ddf2e8ee00daebde00da00ebdedae500e1deebe807ff"
+  },
+  "credits": [
+    {
+      "id": 0,
+      "cpu": 37501,
+      "fileOffset": 86669,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "EXECUTIVE PRODUCER"
+        }
+      ],
+      "hex": "224712def1dedceeede2efdef4e9ebe8ddeedcdeebff"
+    },
+    {
+      "id": 1,
+      "cpu": 37523,
+      "fileOffset": 86691,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "H.YAMAUCHI"
+        }
+      ],
+      "hex": "228b0ae1cff2dae6daeedce1e2ff"
+    },
+    {
+      "id": 2,
+      "cpu": 37537,
+      "fileOffset": 86705,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "PRODUCER          "
+        }
+      ],
+      "hex": "224712e9ebe8ddeedcdeebf4f4f4f4f4f4f4f4f4f4ff"
+    },
+    {
+      "id": 3,
+      "cpu": 37559,
+      "fileOffset": 86727,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "MIYAHON   "
+        }
+      ],
+      "hex": "228b0ae6e2f2dae1e8e7f4f4f4ff"
+    },
+    {
+      "id": 4,
+      "cpu": 37573,
+      "fileOffset": 86741,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "DIRECTOR"
+        }
+      ],
+      "hex": "224708dde2ebdedcede8ebff"
+    },
+    {
+      "id": 5,
+      "cpu": 37585,
+      "fileOffset": 86753,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "SUGIYAN"
+        },
+        {
+          "ppu": 8907,
+          "text": "YAMAHEN"
+        }
+      ],
+      "hex": "228b07eceee0e2f2dae722cb07f2dae6dae1dee7ff"
+    },
+    {
+      "id": 6,
+      "cpu": 37606,
+      "fileOffset": 86774,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "DESIGNER"
+        }
+      ],
+      "hex": "224708dddeece2e0e7deebff"
+    },
+    {
+      "id": 7,
+      "cpu": 37618,
+      "fileOffset": 86786,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "ISSHIN "
+        },
+        {
+          "ppu": 8907,
+          "text": "       "
+        }
+      ],
+      "hex": "228b07e2ecece1e2e7f422cb07f4f4f4f4f4f4f4ff"
+    },
+    {
+      "id": 8,
+      "cpu": 37639,
+      "fileOffset": 86807,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "SOUND COMPOSER"
+        }
+      ],
+      "hex": "22470eece8eee7ddf4dce8e6e9e8ecdeebff"
+    },
+    {
+      "id": 9,
+      "cpu": 37657,
+      "fileOffset": 86825,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "TSUKASAN"
+        }
+      ],
+      "hex": "228b08edeceee4daecdae7ff"
+    },
+    {
+      "id": 10,
+      "cpu": 37669,
+      "fileOffset": 86837,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "PROGRAMER     "
+        }
+      ],
+      "hex": "22470ee9ebe8e0ebdae6deebf4f4f4f4f4ff"
+    },
+    {
+      "id": 11,
+      "cpu": 37687,
+      "fileOffset": 86855,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "MORIKAZU "
+        },
+        {
+          "ppu": 8907,
+          "text": "MARUMARU"
+        }
+      ],
+      "hex": "228b09e6e8ebe2e4daf3eef422cb08e6daebeee6daebeeff"
+    },
+    {
+      "id": 12,
+      "cpu": 37669,
+      "fileOffset": 86837,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "PROGRAMER     "
+        }
+      ],
+      "hex": "22470ee9ebe8e0ebdae6deebf4f4f4f4f4ff"
+    },
+    {
+      "id": 13,
+      "cpu": 37758,
+      "fileOffset": 86926,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "SHIGECHAN"
+        },
+        {
+          "ppu": 8907,
+          "text": "NISHIYAN"
+        }
+      ],
+      "hex": "228b09ece1e2e0dedce1dae722cb08e7e2ece1e2f2dae7ff"
+    },
+    {
+      "id": 14,
+      "cpu": 37669,
+      "fileOffset": 86837,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "PROGRAMER     "
+        }
+      ],
+      "hex": "22470ee9ebe8e0ebdae6deebf4f4f4f4f4ff"
+    },
+    {
+      "id": 15,
+      "cpu": 37782,
+      "fileOffset": 86950,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "NAKAZOO  "
+        },
+        {
+          "ppu": 8907,
+          "text": "        "
+        }
+      ],
+      "hex": "228b09e7dae4daf3e8e8f4f422cb08f4f4f4f4f4f4f4f4ff"
+    },
+    {
+      "id": 16,
+      "cpu": 37711,
+      "fileOffset": 86879,
+      "lines": [
+        {
+          "ppu": 8775,
+          "text": "THANKS A MILLION."
+        }
+      ],
+      "hex": "224711ede1dae7e4ecf4daf4e6e2e5e5e2e8e7cfff"
+    },
+    {
+      "id": 17,
+      "cpu": 37732,
+      "fileOffset": 86900,
+      "lines": [
+        {
+          "ppu": 8843,
+          "text": "PUSH START"
+        },
+        {
+          "ppu": 8907,
+          "text": "TO REPLAY"
+        }
+      ],
+      "hex": "228b0ae9eeece1f4eceddaebed22cb09ede8f4ebdee9e5daf2ff"
+    }
+  ]
+}

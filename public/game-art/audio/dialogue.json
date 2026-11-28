@@ -1,0 +1,30 @@
+{
+  "id": "dialogue",
+  "tickHz": 240.3952556,
+  "duration": 45,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "ee",
+    "value": 8,
+    "callSites": [
+      "B0_A321",
+      "B3_B0CB",
+      "B3_B7F0"
+    ]
+  },
+  "voices": {
+    "pulse1": [],
+    "pulse2": [
+      [0, 69.016, 15, 2],
+      [16, 72.063, 15, 2],
+      [32, 77.017, 15, 2],
+      [44, 0, 0, 0]
+    ],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": []
+}

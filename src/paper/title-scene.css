@@ -1,0 +1,54 @@
+#paper-title {
+  position:absolute; inset:0; z-index:5; isolation:isolate; overflow:hidden;
+  container-type:inline-size; background:#192b35; color:#fff0cf;
+  display:grid; grid-template-rows:1fr auto; justify-items:center; align-items:start;
+  padding:clamp(24px,5.2vh,62px) 14px clamp(23px,4.8vh,62px);
+}
+.paper-campaign .title-ready #paper-title { background:transparent }
+.title-border {
+  position:absolute; inset:12px; z-index:-1; pointer-events:none;
+  border:1px solid #e2c59863; outline:1px solid #e2c59825; outline-offset:4px;
+  background:linear-gradient(#10192398,transparent 38%,transparent 74%,#13252299),
+    radial-gradient(ellipse at 50% 48%,transparent 40%,#101b2266 100%);
+}
+.paper-campaign #paper-wordmark {
+  text-align:center; margin:0; line-height:1; letter-spacing:0;
+  font-family:Georgia,"Times New Roman",serif;
+}
+.title-main {
+  display:block; white-space:nowrap;
+  font-size:min(7.7cqw,10.4svh,103px); font-weight:700; letter-spacing:-.047em;
+  filter:drop-shadow(0 2px #b09264) drop-shadow(0 2px #755a42) drop-shadow(0 8px 7px #0b1319b3);
+  background:var(--title-fibre) repeat,linear-gradient(#fff1ce,#dbc298);
+  background-clip:text; color:transparent; -webkit-text-stroke:.7px #fbefce;
+}
+.title-initial { font-size:1.12em }
+.title-series {
+  display:flex; align-items:center; justify-content:center; gap:.8em;
+  color:#efa284; margin-bottom:clamp(7px,1.5vh,15px); font-size:clamp(15px,2.5cqw,29px);
+  font-weight:700; font-variant:small-caps; letter-spacing:.15em; text-shadow:0 2px #714a3b,0 3px 8px #111c24;
+}
+.title-series::before,.title-series::after {
+  content:""; width:clamp(17px,5cqw,64px); height:1px; background:#dbc293; box-shadow:0 2px #473d36;
+}
+.title-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px }
+#paper-title button {
+  min-width:clamp(78px,16cqw,154px); padding:.64em .9em;
+  color:#ffeac4; background:#253c3b; border:1px solid #a89066; border-radius:3px;
+  font:600 clamp(12px,2cqw,15px)/1.25 "Microsoft YaHei",sans-serif;
+  box-shadow:0 3px 0 #152528,0 7px 14px #10202b82,inset 0 1px #7b8570;
+}
+#paper-title button:first-of-type:not([hidden]),#paper-title button#paper-start[hidden]+button {
+  background:#e2c58f;color:#362e26;border-color:#f7e3b5;box-shadow:0 3px #886e4f,0 7px 14px #10202b82;
+}
+#paper-title button:hover { filter:brightness(1.13) }
+@media (max-width:540px) {
+  .title-border { inset:9px }
+  #paper-title { padding-inline:12px }
+  .title-main { font-size:10.7cqw; -webkit-text-stroke:.36px #fbefce }
+}
+@media (max-height:460px) {
+  #paper-title { padding-block:12px 20px }
+  .title-main { font-size:min(10cqw,15dvh) }
+  .title-series { font-size:clamp(14px,4.5dvh,25px); margin-bottom:7px }
+}

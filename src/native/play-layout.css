@@ -1,0 +1,281 @@
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R5 V4 */
+:root {
+  --console-bg: #101715;
+  --console-surface: #1b2722;
+  --console-line: #46574a;
+  --console-border: #657267;
+  --console-ink: #f2e9d3;
+  --console-gold: #e2bc76;
+  --console-screen: #070b09;
+  --console-menu: #182620f5;
+  --console-overlay: #070e0bdd;
+  --console-shadow: #06100b;
+  --pad-cap: #33473d;
+  --pad-cap-dark: #26372f;
+  --pad-rim: #647366;
+  --pad-active: #d6b078;
+  --pad-active-ink: #252015;
+  --pad-a: #42796a;
+  --pad-b: #884e48;
+  --console-title: "STZhongsong", "Songti SC", SimSun, serif;
+  --console-mono: Consolas, monospace;
+}
+
+html, body { overflow-x: clip; }
+:root body, .paper-campaign body { background: var(--console-bg); color: var(--console-ink); }
+.game-page, .paper-campaign .game-page {
+  width: min(1160px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 16px 0 24px;
+}
+
+.console-header, .archive-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 0 2px 12px;
+}
+.console-header h1, .archive-heading h1 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 700 clamp(19px, 2.3vw, 27px)/1.2 var(--console-title);
+  letter-spacing: .07em;
+}
+.console-switches { display: flex; flex-wrap: wrap; gap: 6px; }
+.console-switches button {
+  min-height: 36px;
+  padding: 5px 12px;
+  border-color: var(--console-line);
+  background: var(--console-surface);
+  white-space: nowrap;
+  font-size: 13px;
+}
+.console-switches button:hover { border-color: var(--console-gold); }
+.archive-heading a { color: var(--console-gold); white-space: nowrap; }
+.game-page .archive-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+#display {
+  position: relative;
+  display: block;
+  container-type: size;
+  height: clamp(340px, calc(100svh - 91px), 780px);
+  overflow: hidden;
+  border: 1px solid var(--console-line);
+  border-radius: 9px;
+  background: var(--console-screen);
+  box-shadow: 0 12px 30px var(--console-shadow);
+}
+#display > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+#display > canvas.paper-view { image-rendering: auto; object-fit: fill; }
+#display > canvas.pixel-view {
+  position: absolute;
+  inset: 0;
+  width: min(100%,calc(100cqh * 16 / 13));
+  height: min(100%,calc(100cqw * 13 / 16));
+  margin: auto;
+  image-rendering: pixelated;
+}
+:root:not(.paper-campaign) #display > .native-hud {
+  position: absolute;
+  z-index: 3;
+  inset: 10px auto auto 10px;
+  max-width: calc(100% - 110px);
+  border: 1px solid var(--console-line);
+  border-radius: 5px;
+  background: var(--console-menu);
+  pointer-events: none;
+}
+#display .screen-message { z-index: 6; }
+
+.screen-menu, .launch-game { position: absolute; z-index: 6; min-height: 38px; }
+.screen-menu {
+  bottom: 10px;
+  right: 10px;
+  padding: 4px 9px;
+  border-color: var(--console-border);
+  background: var(--console-menu);
+  color: var(--console-ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.screen-menu kbd { background: var(--console-screen); }
+.launch-game { bottom: clamp(20px, 7vh, 52px); left: 50%; translate: -50% 0; white-space: nowrap; }
+#display #notice {
+  position: absolute;
+  z-index: 10;
+  right: 12px;
+  bottom: 56px;
+  max-width: min(84%, 400px);
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--console-border);
+  border-radius: 5px;
+  background: var(--console-menu);
+  color: var(--console-gold);
+  pointer-events: none;
+}
+#display #notice:empty { display: none; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#game-menu.game-overlay {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--console-overlay);
+  overscroll-behavior: contain;
+}
+#game-menu.game-overlay[open] { display: grid; align-items: safe center; }
+.game-overlay #menu-content {
+  width: min(470px, 100%);
+  margin: 0 auto;
+  padding: clamp(14px, 2.8vw, 24px);
+  border: 1px solid var(--console-border);
+  border-radius: 7px;
+  background: var(--console-menu);
+  color: var(--console-ink);
+  box-shadow: 0 12px 25px var(--console-shadow);
+}
+.game-overlay #menu-content h2 { color: var(--console-ink); }
+.game-overlay .choices button { min-height: 38px; }
+.pause-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.pause-options button { min-height: 42px; white-space: nowrap; }
+.pause-options .primary { grid-column: 1 / -1; }
+.save-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.save-tabs [aria-current] { border-color: var(--console-gold); color: var(--console-gold); }
+.key-guide { margin: 0; }
+.key-guide dd { white-space: nowrap; }
+
+#station:fullscreen {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr);
+  justify-content: stretch;
+  padding: 8px 14px;
+  background: var(--console-bg);
+}
+#station:fullscreen #display { height: 100%; min-height: 0; }
+#station .console-pad { display: none; }
+
+@media (max-width: 720px), (pointer: coarse) {
+  .game-page, .paper-campaign .game-page { width: 100%; padding: env(safe-area-inset-top) 6px max(6px, env(safe-area-inset-bottom)); }
+  .game-page .archive-grid { grid-template-columns: minmax(0, 1fr); }
+  #station, #station:fullscreen { display: grid; grid-template: "screen" auto "controller" auto "switches" auto / minmax(0,1fr); gap: 6px; }
+  #station:fullscreen { padding: 4px; }
+  #display, #station:fullscreen #display {
+    grid-area: screen;
+    height: clamp(225px, 48svh, 560px);
+    border-radius: 6px;
+  }
+  .console-header { grid-area: switches; justify-content: center; padding: 0; }
+  .console-header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .console-switches { justify-content: center; }
+  .console-switches button { min-height: 40px; }
+  .screen-menu { display: none; }
+  #display #notice { bottom: 8px; }
+  :root:not(.paper-campaign) #display > .native-hud { inset: 6px auto auto 6px; max-width: calc(100% - 12px); gap: 2px 8px; padding: 3px 6px; font-size: 10px; }
+  .game-overlay .choices button { min-height: 44px; }
+  .game-overlay #menu-content { padding: 12px; }
+  .game-overlay #menu-content h2 { margin-bottom: 10px; }
+
+  #station .console-pad {
+    --dpad-key: clamp(46px, 14vw, 64px);
+    --action-key: clamp(58px, 18vw, 82px);
+    grid-area: controller;
+    display: grid;
+    grid-template: "tools tools" auto "direction actions" minmax(0,1fr) / minmax(0,1fr) minmax(0,1fr);
+    align-items: center;
+    min-height: clamp(224px, 36svh, 340px);
+    margin: 0;
+    padding: 7px clamp(8px, 3vw, 22px) 10px;
+    gap: 6px;
+    border: 1px solid var(--console-line);
+    border-radius: 9px;
+    background: linear-gradient(150deg,var(--console-surface),var(--console-bg));
+  }
+  .touch-tools { grid-area: tools; display: flex; justify-content: center; gap: 6px; }
+  .touch-tools button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 60px;
+    min-height: 38px;
+    padding: 4px 8px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .console-pad .dpad {
+    grid-area: direction;
+    display: grid;
+    justify-self: start;
+    grid-template-columns: repeat(3, var(--dpad-key));
+    grid-template-rows: repeat(3, var(--dpad-key));
+    gap: 3px;
+  }
+  .console-pad .dpad [data-pad="up"] { grid-area: 1 / 2; }
+  .console-pad .dpad [data-pad="left"] { grid-area: 2 / 1; }
+  .console-pad .dpad [data-pad="right"] { grid-area: 2 / 3; }
+  .console-pad .dpad [data-pad="down"] { grid-area: 3 / 2; }
+  .console-pad .dpad button { display: grid; place-items: center; font-size: clamp(18px,5vw,24px); }
+  .console-pad .ab { grid-area: actions; display: flex; justify-self: end; align-items: center; gap: clamp(5px, 2vw, 12px); }
+  .console-pad .ab button {
+    width: var(--action-key);
+    height: var(--action-key);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    line-height: 1;
+    padding: 2px;
+    font: 700 clamp(22px, 6vw, 32px)/1 var(--console-mono);
+  }
+  .console-pad .ab button small { font: 500 10px/1.3 sans-serif; white-space: nowrap; }
+  .console-pad .ab [data-pad="a"] { --key-cap: var(--pad-a); margin-bottom: clamp(15px,5vw,27px); }
+  .console-pad .ab [data-pad="b"] { --key-cap: var(--pad-b); margin-top: clamp(15px,5vw,27px); }
+  .console-pad button {
+    color: var(--console-ink);
+    background: var(--key-cap,var(--pad-cap));
+    border: 1px solid var(--pad-rim);
+    box-shadow: 0 3px 0 var(--console-shadow), inset 0 1px 0 var(--pad-rim);
+    transition: box-shadow 90ms ease, background-color 90ms ease, color 90ms ease;
+  }
+  .console-pad .pad-icon { display: inline-block; transition: transform 90ms ease; }
+  .console-pad button:is(.held,:active) {
+    background: var(--pad-active);
+    color: var(--pad-active-ink);
+    box-shadow: 0 1px 0 var(--console-shadow), inset 0 3px 3px var(--pad-cap-dark);
+  }
+  .console-pad button:is(.held,:active) .pad-icon { transform: translateY(2px) scale(.83); transition: none; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  #display, #station:fullscreen #display { height: 45svh; min-height: 145px; }
+  #station .console-pad { grid-template: "direction tools actions" auto / minmax(0,1fr) auto minmax(0,1fr); min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .console-pad button, .console-pad .pad-icon { transition: none; }
+}

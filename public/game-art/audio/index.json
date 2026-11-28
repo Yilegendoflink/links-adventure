@@ -1,0 +1,498 @@
+{
+  "version": 1,
+  "tickHz": 240.3952556,
+  "scores": {
+    "title": {
+      "duration": 20480,
+      "loopStart": 6144,
+      "voices": {
+        "pulse1": 1967,
+        "pulse2": 1844,
+        "triangle": 334,
+        "noise": 266
+      }
+    },
+    "overworld": {
+      "duration": 10752,
+      "loopStart": 1536,
+      "voices": {
+        "pulse1": 1206,
+        "pulse2": 1153,
+        "triangle": 336,
+        "noise": 306
+      }
+    },
+    "battle": {
+      "duration": 6912,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 548,
+        "pulse2": 551,
+        "triangle": 226,
+        "noise": 276
+      }
+    },
+    "town": {
+      "duration": 16240,
+      "loopStart": 1008,
+      "voices": {
+        "pulse1": 1487,
+        "pulse2": 1382,
+        "triangle": 362,
+        "noise": 178
+      }
+    },
+    "house": {
+      "duration": 1792,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 192,
+        "pulse2": 159,
+        "triangle": 24,
+        "noise": 0
+      }
+    },
+    "palace": {
+      "duration": 22272,
+      "loopStart": 768,
+      "voices": {
+        "pulse1": 2488,
+        "pulse2": 2256,
+        "triangle": 690,
+        "noise": 612
+      }
+    },
+    "battleAlt": {
+      "duration": 6912,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 635,
+        "pulse2": 638,
+        "triangle": 226,
+        "noise": 276
+      }
+    },
+    "houseAlt": {
+      "duration": 1792,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 160,
+        "pulse2": 124,
+        "triangle": 24,
+        "noise": 0
+      }
+    },
+    "palaceAlt": {
+      "duration": 21504,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 2040,
+        "pulse2": 1532,
+        "triangle": 666,
+        "noise": 612
+      }
+    },
+    "boss": {
+      "duration": 2560,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 280,
+        "pulse2": 280,
+        "triangle": 96,
+        "noise": 0
+      }
+    },
+    "greatPalace": {
+      "duration": 8544,
+      "loopStart": 864,
+      "voices": {
+        "pulse1": 1059,
+        "pulse2": 964,
+        "triangle": 222,
+        "noise": 116
+      }
+    },
+    "finalBoss": {
+      "duration": 3840,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 414,
+        "pulse2": 414,
+        "triangle": 144,
+        "noise": 0
+      }
+    },
+    "awakening": {
+      "duration": 1280,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 112,
+        "pulse2": 74,
+        "triangle": 12,
+        "noise": 0
+      }
+    },
+    "ending": {
+      "duration": 7168,
+      "loopStart": 0,
+      "voices": {
+        "pulse1": 702,
+        "pulse2": 702,
+        "triangle": 224,
+        "noise": 160
+      }
+    },
+    "item": {
+      "duration": 473,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 57,
+        "pulse2": 57,
+        "triangle": 8,
+        "noise": 0
+      }
+    },
+    "learn": {
+      "duration": 329,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 40,
+        "pulse2": 40,
+        "triangle": 5,
+        "noise": 0
+      }
+    },
+    "crystal": {
+      "duration": 1145,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 132,
+        "pulse2": 132,
+        "triangle": 34,
+        "noise": 0
+      }
+    },
+    "victory": {
+      "duration": 1057,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 129,
+        "pulse2": 129,
+        "triangle": 52,
+        "noise": 0
+      }
+    },
+    "gameover": {
+      "duration": 383,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "hurt": {
+      "duration": 13,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "death": {
+      "duration": 761,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 188,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "shield": {
+      "duration": 121,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 61,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "spell": {
+      "duration": 301,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 83,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sword": {
+      "duration": 21,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 6
+      }
+    },
+    "drop": {
+      "duration": 93,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 10,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "encounter": {
+      "duration": 320,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 159,
+        "pulse2": 159,
+        "triangle": 1,
+        "noise": 1
+      }
+    },
+    "fall": {
+      "duration": 481,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 50,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "dialogue": {
+      "duration": 45,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 4,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "breakBlock": {
+      "duration": 61,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 9
+      }
+    },
+    "unlockDoor": {
+      "duration": 425,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 54
+      }
+    },
+    "flyingBlade": {
+      "duration": 233,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 117,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "exit": {
+      "duration": 141,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 68,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "cursor": {
+      "duration": 21,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 3,
+        "pulse2": 3,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "letter": {
+      "duration": 45,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 12,
+        "pulse2": 12,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "erase": {
+      "duration": 121,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 61,
+        "pulse2": 61,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "letterMove": {
+      "duration": 21,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 3,
+        "pulse2": 3,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sfx-ec-08": {
+      "duration": 497,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 38,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sfx-ec-10": {
+      "duration": 497,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 37,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sfx-ee-20": {
+      "duration": 9,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 5,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sfx-ef-10": {
+      "duration": 5,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 3,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sfx-ed-02": {
+      "duration": 26,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 2,
+        "noise": 2
+      }
+    },
+    "sfx-ed-80": {
+      "duration": 21,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 6
+      }
+    },
+    "sfx-ed-10": {
+      "duration": 61,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 9
+      }
+    },
+    "sfx-ee-10": {
+      "duration": 47,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 0,
+        "pulse2": 16,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sfx-ef-20": {
+      "duration": 45,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 3,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    },
+    "sfx-ef-04": {
+      "duration": 77,
+      "loopStart": null,
+      "voices": {
+        "pulse1": 39,
+        "pulse2": 0,
+        "triangle": 0,
+        "noise": 0
+      }
+    }
+  },
+  "samples": {
+    "sample-f3c0-449-33144": {
+      "rate": 33144,
+      "frames": 3592,
+      "source": "$F3C0"
+    },
+    "sample-f700-321-33144": {
+      "rate": 33144,
+      "frames": 2568,
+      "source": "$F700"
+    },
+    "sample-f840-385-33144": {
+      "rate": 33144,
+      "frames": 3080,
+      "source": "$F840"
+    },
+    "sample-f9c0-241-33144": {
+      "rate": 33144,
+      "frames": 1928,
+      "source": "$F9C0"
+    },
+    "sample-fa80-241-33144": {
+      "rate": 33144,
+      "frames": 1928,
+      "source": "$FA80"
+    },
+    "sample-f300-193-33144": {
+      "rate": 33144,
+      "frames": 1544,
+      "source": "$F300"
+    }
+  }
+}

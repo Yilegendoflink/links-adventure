@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta name="hyrule-cartridge" content="zelda-ii"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#121916">
+  <title>林克的冒险 · 海拉鲁游戏室</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath fill='%23ddba72' d='M16 0l8 14H8zM8 14l8 14H0zM24 14l8 14H16z'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="bar"><div class="bar-inner">
+  <a class="brand" href="#play"><i class="crest" aria-hidden="true"></i>海拉鲁游戏室</a>
+  <nav aria-label="主导航"><a href="#play" id="nav-play">游戏机</a><a href="#archive" id="nav-archive">卡带档案</a></nav>
+  <span class="local"><i></i>本地运行</span>
+</div></header>
+<main>
+  <div class="heading"><div><div class="game-en" >塞尔达传说 <span>/</span> 第二部</div><h1>林克的冒险</h1></div>
+  <div class="cart-id"><span class="cart-icon" aria-hidden="true"></span>NES <b>·</b> MMC1</div></div>
+  <section id="play" class="layout" aria-label="游戏机">
+    <div class="station" id="station">
+      <div class="deck"><div class="deck-head"><span><i class="lamp"></i><strong>一号玩家</strong></span><div class="vents" aria-hidden="true"></div></div>
+        <div class="display" id="display"><canvas id="screen" width="256" height="240" tabindex="0" aria-label="林克的冒险游戏画面"></canvas>
+        <div class="screen-message" id="screen-message">正在读取卡带…</div></div>
+        <div class="deck-foot"><span>家用游戏机</span><i aria-hidden="true"></i><span>256 × 240</span></div>
+      </div>
+      <div class="toolbar"><button id="toggle" class="primary" disabled>开始游戏</button><button id="sound" aria-pressed="true">声音 开</button><button id="fullscreen">全屏</button><button id="reset">重启</button><span id="status" role="status">载入中</span></div>
+      <div class="touch" aria-label="触屏手柄"><div class="dpad"><button data-pad="up" aria-label="上">▲</button><button data-pad="left" aria-label="左">◀</button><button data-pad="down" aria-label="下">▼</button><button data-pad="right" aria-label="右">▶</button></div>
+        <div class="touch-mid"><button data-pad="select">选择</button><button data-pad="start">开始</button></div><div class="ab"><button data-pad="b">B</button><button data-pad="a">A</button></div></div>
+    </div>
+    <aside>
+      <section class="panel"><div class="panel-head"><h2>即时存档</h2><span id="count">0 / 3</span></div>
+        <p class="helper">记录当前画面，随时从这里继续。</p>
+        <div id="slots"></div>
+        <div class="savetools"><button id="import">导入存档</button><button id="battery-out">导出卡带记录</button></div>
+        <input type="file" id="file" accept=".hys,.sav" hidden>
+        <p class="note" role="status" id="notice"></p>
+      </section>
+      <section class="panel controls"><div class="panel-head"><h2>手柄键位</h2><span>键盘</span></div>
+        <dl><div><dt>移动 / 蹲下</dt><dd><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></dd></div>
+        <div><dt>A · 跳跃 / 确认</dt><dd><kbd>X</kbd></dd></div>
+        <div><dt>B · 挥剑</dt><dd><kbd>Z</kbd></dd></div>
+        <div><dt>开始 / 选择</dt><dd><kbd>Enter</kbd><kbd>Shift</kbd></dd></div>
+        <div><dt>二号手柄 ↑ + A</dt><dd><kbd>T</kbd></dd></div><div><dt>网页暂停</dt><dd><kbd>Esc</kbd></dd></div></dl><details><summary>首次建立角色</summary><p>在 「登记姓名」（REGISTER YOUR NAME） 按 Enter。用方向键选择字母，X 输入，按 Shift 将光标移到「完成」（END），再按 Enter 确认。回到角色列表后按 Enter 开始冒险。</p></details><details><summary>游戏内保存</summary><p>冒险中按 Enter 打开游戏内菜单，再按 T 调出原版存档菜单，选择「保存」（SAVE）。触屏可以使用下方按钮。</p><button id="pad2">二号手柄 ↑ + A</button></details>
+      </section>
+    </aside>
+  </section>
+  <section id="archive" hidden aria-label="卡带档案">
+    <div class="archive-grid"><div class="archive-left"><section class="panel atlas"><div class="panel-head"><h2>原始图块</h2><span>CHR ROM</span></div>
+      <div class="atlas-wrap"><canvas id="tiles" width="128" height="128" aria-label="当前图形页的 256 个图块"></canvas></div>
+      <div class="atlas-tools"><label>图形页 <select id="bank"></select></label><label>预览色板 <select id="palette"><option>灰阶</option><option>森林</option><option>地宫</option></select></label></div>
+      <p class="helper">每页 256 枚 8 × 8 图块。预览色板用于辨认形状，游戏运行时由场景指定配色。</p>
+    </section><section class="panel"><div class="panel-head"><h2>林克动作</h2><span>15 帧</span></div><img id="link-frames" alt="林克行走、跳跃、持剑和受击的基础精灵组合"></section></div>
+    <div class="archive-left"><section class="panel cart-info"><div class="panel-head"><h2>卡带信息</h2></div><dl id="info"></dl><div id="map-gallery"></div></section>
+    <section class="panel"><div class="panel-head"><h2>城镇对白</h2><select id="line" aria-label="选择对白"></select></div><pre id="dialogue"></pre><span id="dialogue-address" class="helper"></span></section></div></div>
+  </section>
+</main>
+<dialog id="choice"><form method="dialog"><h2 id="choice-title"></h2><p id="choice-text"></p><label id="dest-label" hidden>目标存档位 <select id="dest"></select></label><div class="dialog-buttons"><button value="cancel">取消</button><button value="yes" class="primary" id="confirm">确认</button></div></form></dialog>
+<script type="module" src="/src/main.js"></script></body></html>

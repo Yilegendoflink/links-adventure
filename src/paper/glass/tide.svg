@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="192" viewBox="0 0 128 192">
+  <title>River and star</title>
+  <defs><clipPath id="arch"><path d="M4 188V63a60 60 0 1 1 120 0v125z"/></clipPath></defs>
+  <g clip-path="url(#arch)" stroke="#493c50" stroke-width="2.4" stroke-linejoin="round">
+    <path fill="#62b7ad" d="M0 0h128v192H0z"/>
+    <path fill="#185972" d="M0 0h128L64 40zM0 0l44 36-22 33L0 86zm128 0L84 36l22 33 22 17z"/>
+    <path fill="#278494" d="m22 69 22-33 20 10-30 50zm84 0L84 36 64 46l30 50z"/>
+    <path fill="#bce1b8" d="M44 36 64 6l20 30-20 10z"/>
+    <path fill="#337b97" d="m0 86 22-17 12 27-13 35L0 117zm128 0-22-17-12 27 13 35 21-14z"/>
+    <path fill="#278494" d="m0 117 21 14 23 31-24 28L0 161zm128 0-21 14-23 31 24 28 20-29zM44 162l20-20 20 20-20 27z"/>
+    <path fill="#bce1b8" d="m21 131 13-35 10 66zm86 0L94 96l-10 66z"/>
+    <path d="M24 96q21-26 40-6t40-6v11q-20 27-41 7T24 108zm0 23q20-24 40-6t40-6v11q-23 23-40 5t-40 7z" fill="#a7dcb5"/><path d="m64 43 5 16 15 6-15 5-5 17-5-17-15-5 15-6z" fill="#ffe1a0"/>
+    <path d="M10 189V64a54 54 0 1 1 108 0v125" fill="none" stroke="#bce1b8" stroke-width="3"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "image": "interface/font.png",
+  "frameWidth": 8,
+  "frameHeight": 8,
+  "columns": 42,
+  "chars": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.!?,©-"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "sfx-ed-80",
+  "tickHz": 240.3952556,
+  "duration": 21,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "ed",
+    "value": 128,
+    "callSites": [
+      "B1_966C"
+    ]
+  },
+  "voices": {
+    "pulse1": [],
+    "pulse2": [],
+    "triangle": [],
+    "noise": [
+      [0, 440, 3, 0],
+      [4, 880, 6, 0],
+      [8, 1762, 9, 0],
+      [12, 7046, 15, 0],
+      [16, 3523, 15, 0],
+      [20, 0, 0, 0]
+    ]
+  },
+  "samples": []
+}

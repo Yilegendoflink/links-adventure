@@ -1,0 +1,50 @@
+{
+  "id": "gameover",
+  "tickHz": 240.3952556,
+  "duration": 383,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "e9",
+    "value": 2,
+    "callSites": []
+  },
+  "voices": {
+    "pulse1": [],
+    "pulse2": [],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": [
+    [
+      0,
+      "sample-f3c0-449-33144"
+    ],
+    [
+      92,
+      "sample-f700-321-33144"
+    ],
+    [
+      108,
+      null
+    ],
+    [
+      184,
+      "sample-f840-385-33144"
+    ],
+    [
+      200,
+      null
+    ],
+    [
+      276,
+      "sample-f9c0-241-33144"
+    ],
+    [
+      368,
+      "sample-fa80-241-33144"
+    ]
+  ]
+}

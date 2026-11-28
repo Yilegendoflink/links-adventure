@@ -1,0 +1,33 @@
+.paper-campaign #hud {
+  position:absolute;z-index:3;inset:clamp(8px,1.6vw,19px) auto auto clamp(9px,1.8vw,23px);
+  display:grid;grid-template-columns:auto minmax(0,1.35fr) minmax(0,1.15fr) minmax(0,1fr) auto;
+  align-items:center;gap:clamp(7px,1.7vw,25px);width:min(610px,calc(100% - 106px));
+  margin:0;padding:0;border:0;background:transparent;box-shadow:none;
+  color:#fffaf0;font:600 13px/1.15 "Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;pointer-events:none;
+  text-shadow:0 1px 2px #14170f,1px 0 1px #34332a,-1px 0 1px #34332a,0 0 4px #221e17;
+}
+.paper-campaign #hud[hidden]{display:none}
+#hud .hud-level,#hud .hud-keys{display:grid;justify-items:start;gap:2px;white-space:nowrap}
+#hud .hud-level small,#hud .hud-keys small{font-size:10px;letter-spacing:.06em}
+#hud .hud-level b,#hud .hud-keys b{font:bold 21px/1 Georgia,serif;color:#fff0bd}
+#hud .hud-keys b::before{content:'⚿';font:17px/1 "Segoe UI Symbol",sans-serif;margin-right:4px}
+#hud .vital{min-width:0;display:grid;grid-template-columns:auto auto;align-items:baseline;gap:4px;white-space:nowrap}
+#hud .vital-name small{font-size:10px;color:#fcf4d8}
+#hud .vital strong{justify-self:end;font:600 11px/1 Consolas,monospace}
+#hud .vital meter{grid-column:1/-1;appearance:none;display:block;width:100%;height:7px;padding:0;border:0;border-radius:4px;background:#31372ed6;box-shadow:0 0 0 1px #302b23,0 1px 3px #1a191b88}
+#hud .vital meter::-webkit-meter-bar{height:7px;border:0;border-radius:4px;background:#31372e}
+#hud .vital meter::-webkit-meter-optimum-value{border-radius:3px;background:var(--gauge)}
+#hud .vital meter::-moz-meter-bar{border-radius:3px;background:var(--gauge)}
+#hud .vital.hp{--gauge:linear-gradient(#ffac91,#db6256)}
+#hud .vital.mp{--gauge:linear-gradient(#9ee5ff,#459dcd)}
+#hud .vital.xp{--gauge:linear-gradient(#ffe69c,#cf9d44)}
+@media(max-width:720px), (pointer: coarse){
+  .paper-campaign #hud{width:calc(100% - 20px);left:10px;top:9px;gap:9px;font-size:11px}
+  #hud .vital{grid-template-columns:1fr;gap:2px}
+  #hud .vital meter{grid-row:2;height:5px}
+  #hud .vital meter::-webkit-meter-bar{height:5px}
+  #hud .vital strong{grid-row:3;justify-self:start;font-size:10px}
+  #hud .hud-level b,#hud .hud-keys b{font-size:18px}
+}
+.paper-ending-page{position:absolute;z-index:3;right:3%;top:17%;max-width:44%;max-height:78%;overflow:auto;white-space:pre-line;text-align:center;padding:.7em 1.1em;background:#eadcc3;color:#453b38;border:double 4px #a38b69;box-shadow:3px 5px 0 #44383165;font:600 clamp(11px,1.9vmin,21px)/1.4 Georgia,serif}

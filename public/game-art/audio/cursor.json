@@ -1,0 +1,29 @@
+{
+  "id": "cursor",
+  "tickHz": 240.3952556,
+  "duration": 21,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "8000",
+    "world": 0,
+    "command": "eb",
+    "value": 4,
+    "callSites": []
+  },
+  "voices": {
+    "pulse1": [
+      [0, 75.765, 15, 2],
+      [12, 76.172, 15, 2],
+      [20, 0, 0, 0]
+    ],
+    "pulse2": [
+      [0, 75.967, 15, 2],
+      [12, 76.379, 15, 2],
+      [20, 0, 0, 0]
+    ],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": []
+}

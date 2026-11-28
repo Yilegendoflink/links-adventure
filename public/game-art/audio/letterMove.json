@@ -1,0 +1,29 @@
+{
+  "id": "letterMove",
+  "tickHz": 240.3952556,
+  "duration": 21,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "8000",
+    "world": 0,
+    "command": "eb",
+    "value": 2,
+    "callSites": []
+  },
+  "voices": {
+    "pulse1": [
+      [0, 82.584, 15, 2],
+      [12, 83.192, 15, 2],
+      [20, 0, 0, 0]
+    ],
+    "pulse2": [
+      [0, 82.885, 15, 2],
+      [12, 83.504, 15, 2],
+      [20, 0, 0, 0]
+    ],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": []
+}

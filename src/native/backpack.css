@@ -1,0 +1,85 @@
+dialog.backpack {
+  --forest:#26483e; --ink:#303c33; --line:#b5a586; --leaf:#647d64;
+  width:min(660px,94vw); max-height:92dvh; margin:auto; padding:0;
+  color:var(--ink); border:1px solid #b4996b; border-radius:9px;
+  background:repeating-linear-gradient(101deg,#fffcf006 0 2px,#8c735709 3px 4px),#ece1c7;
+  box-shadow:0 16px 58px #0e17194d,inset 0 0 0 4px #f8edd5;
+  font-family:"Microsoft YaHei",sans-serif;
+}
+dialog.backpack::backdrop {background:rgb(15 25 24 / 60%)}
+.backpack .bag-head,.backpack .bag-foot,.backpack .bag-tabs {display:flex;align-items:center;justify-content:space-between}
+.backpack .bag-head {
+  padding:16px 24px;background:linear-gradient(112deg,#243f35,#354f43);
+  color:#fff1cf;border-bottom:3px double #baa476;
+}
+.backpack .bag-head h2 {margin:0;font:700 25px/1.2 "STZhongsong",SimSun,serif;letter-spacing:.12em}
+.backpack .bag-close,.backpack .bag-cast {
+  background:transparent;color:inherit;border:1px solid #a99a78;border-radius:4px;padding:5px 10px;font-size:12px;
+}
+.backpack .bag-tabs {justify-content:flex-start;gap:6px;padding:15px 22px 0;border-bottom:1px solid var(--line)}
+.backpack .bag-tab {
+  border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;
+  min-width:85px;background:#dfd1b4;color:#615d4c;padding:7px 18px;font-weight:bold;
+}
+.backpack .bag-tab[aria-pressed=true] {background:var(--forest);color:#fff0d0;box-shadow:inset 0 2px #c0a36e}
+.bag-body {display:grid;grid-template-columns:1.05fr 1fr;min-height:245px}
+.bag-grid {
+  align-content:center;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:9px;padding:25px 23px;
+}
+.backpack .bag-slot {
+  display:grid;place-items:center;position:relative;min-width:0;padding:0;aspect-ratio:1;
+  border:1px solid #b4a180;border-radius:5px;background:#dcd0b5;
+  box-shadow:inset 0 2px 4px #806c4521,inset 0 0 0 3px #e8dbc1;
+}
+.backpack .bag-slot:has(>span),.backpack .bag-slot:has(>svg),.backpack .bag-slot:has(>img){background:#f0e6cd}
+.backpack .magic .bag-slot {border-radius:50%}
+.backpack .magic .bag-slot:has(svg) {background:radial-gradient(ellipse at 40% 20%,#526c60,#2c453d);box-shadow:inset 0 0 0 3px #80907b}
+.backpack .bag-slot.cursor,.backpack .bag-slot:focus-visible {
+  outline:2px solid var(--forest);outline-offset:2px;border-color:#a18650;
+}
+.backpack .bag-slot.cursor::before {
+  content:'';position:absolute;top:50%;left:-7px;transform:translateY(-50%);
+  border-block:4px solid transparent;border-left:6px solid var(--forest);
+}
+.backpack .bag-slot.equipped::after {
+  content:'✓';position:absolute;right:-2px;bottom:-2px;border-radius:50%;width:16px;height:16px;
+  background:#365847;border:1px solid #e2ce9e;color:#fff1cf;font:700 11px/15px sans-serif;
+}
+.gear-glyph,.relic-glyph {display:block;image-rendering:pixelated}
+.gear-glyph {background-size:256px 96px;background-repeat:no-repeat}
+.relic-glyph {width:32px;height:32px}
+.spell-glyph {display:block;width:76%;height:76%}
+.bag-detail {
+  position:relative;padding:18px 22px;align-self:stretch;border-left:1px solid #baa888;
+  background:linear-gradient(90deg,#ac957328,transparent 10px);
+}
+.backpack .bag-detail h3 {font:700 22px/1.2 "STZhongsong",SimSun,serif;margin:9px 0;color:var(--forest)}
+.bag-emblem {
+  width:44px;height:44px;display:grid;place-items:center;background:#4b6050;
+  border:2px solid #c2aa78;outline:1px solid #697763;outline-offset:1px;border-radius:50%;
+}
+.bag-emblem:empty {display:none}
+.backpack .bag-detail p {margin:7px 0;font-size:14px;line-height:1.55;color:#3e483e}
+.backpack .bag-detail .bag-use,.backpack .bag-detail .bag-empty {color:#67624f;font-size:13px}
+.bag-cost {display:block;color:#5a604c;margin:10px 0 7px}
+.backpack .bag-confirm {color:#fff1ce;background:var(--forest);border:1px solid #536850;font-size:13px;padding:5px 14px}
+.backpack .bag-confirm:disabled {opacity:1;color:#536953;background:#dedec6;cursor:default}
+.backpack .bag-cast {margin-left:6px;color:var(--forest)}
+.bag-stats {margin:0 23px;padding:8px 0;border-top:1px solid var(--line);color:#5c5d4b;font-size:12px}
+.bag-foot {background:#dfd3b9;border-top:1px solid var(--line);font-size:12px;color:#4c5549;padding:9px 22px;gap:6px;flex-wrap:wrap}
+.spell-hud {position:absolute;top:clamp(8px,1.6vw,19px);right:clamp(8px,1.8vw,23px);z-index:3;
+  display:grid;justify-items:center;gap:2px;color:#fff5de;pointer-events:none;line-height:1}
+.spell-socket {display:grid;place-items:center;width:38px;height:38px;border:2px solid #ecd39e;
+  border-radius:50%;background:#2a4139c9;box-shadow:0 1px 4px #18231be6,inset 0 0 0 2px #83917c}
+.spell-caption {font:600 11px/1.2 "Microsoft YaHei",sans-serif;text-shadow:0 1px 2px #171d16,0 0 3px #101c15}
+.paper-campaign #display #hud {width:min(610px,calc(100% - 95px))}
+@media(max-width:540px){
+  .bag-body {grid-template-columns:1fr;min-height:0}
+  .bag-grid {grid-template-columns:repeat(4,minmax(0,50px));justify-content:center;gap:7px;padding:13px 14px}
+  .bag-detail {border-left:0;border-top:1px solid var(--line);padding:10px 16px;min-height:94px}
+  .bag-emblem {float:right;margin:2px 0 5px 10px}
+  .backpack .bag-head {padding:10px 16px}.backpack .bag-tabs{padding:8px 14px 0}
+  .bag-foot {padding:7px 12px}.bag-stats{margin-inline:14px}
+  .spell-socket{width:31px;height:31px}.paper-campaign #display #hud{width:calc(100% - 65px);gap:6px}
+}

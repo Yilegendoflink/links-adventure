@@ -1,0 +1,32 @@
+{
+  "towns": [
+    {"name":"Rauru","region":"west","spell":"shield","containers":1,"street":[1,2],"wizardHouse":48,"sageRoom":36,"host":20},
+    {"name":"Ruto","region":"west","spell":"jump","containers":2,"street":[4,5],"wizardHouse":49,"sageRoom":37,"host":22,"delivery":"trophy"},
+    {"name":"Saria","region":"west","spell":"life","containers":3,"street":[6,7,8],"wizardHouse":50,"sageRoom":38,"host":20,"delivery":"mirror"},
+    {"name":"Mido","region":"west","spell":"fairy","containers":4,"street":[9,10,11],"wizardHouse":51,"sageRoom":39,"host":21,"delivery":"medicine"},
+    {"name":"Nabooru","region":"east","spell":"fire","containers":5,"street":[12,13,14],"wizardHouse":52,"sageRoom":40,"host":22,"delivery":"water"},
+    {"name":"Darunia","region":"east","spell":"reflect","containers":6,"street":[15,16,17],"wizardHouse":53,"sageRoom":41,"host":21,"delivery":"child"},
+    {"name":"New Kasuto","region":"east","spell":"spell","containers":7,"street":[18,19,20],"wizardHouse":26,"sageRoom":42,"host":21,"rewardHouse":58,"hostContainers":7},
+    {"name":"Old Kasuto","region":"east","spell":"thunder","containers":8,"street":[21,22,23],"wizardHouse":55,"sageRoom":43}
+  ],
+  "techniques":[
+    {"town":3,"actor":13,"room":44,"name":"downstab"},
+    {"town":5,"actor":13,"room":45,"name":"upstab"}
+  ],
+  "sources":[
+    {"town":2,"actor":33,"room":30,"flag":"mirror","index":21},
+    {"town":4,"actor":33,"room":13,"flag":"water","index":11},
+    {"actor":16,"room":31,"page":1,"flag":"bagu","index":48,"region":"west"}
+  ],
+  "bridge":{"town":2,"room":6,"row":11,"firstColumn":48,"columns":8,"gid":87,"flag":"river"},
+  "riverMan":{"town":2,"actor":13,"room":30,"requires":"bagu","sets":"river","denied":36,"accepted":37},
+  "secretDoors":[
+    {"town":6,"room":26,"x":352,"y":160,"target":42,"entryPage":0,"source":"kasuto-fireplace"},
+    {"town":6,"room":20,"x":208,"y":160,"target":47,"entryPage":0,"source":"kasuto-tower","effect":"spell","reveal":"tower"}
+  ],
+  "alternateSpeakerRow":15,
+  "talkerRepeatCount":4,
+  "ambushTowns":[2,5],
+  "ambushThreshold":103,
+  "magicContainerUnits":32
+}

@@ -1,0 +1,26 @@
+{
+  "id": "hurt",
+  "tickHz": 240.3952556,
+  "duration": 13,
+  "loopStart": null,
+  "source": {
+    "bank": 6,
+    "entry": "9000",
+    "world": 0,
+    "command": "e9",
+    "value": 1,
+    "callSites": []
+  },
+  "voices": {
+    "pulse1": [],
+    "pulse2": [],
+    "triangle": [],
+    "noise": []
+  },
+  "samples": [
+    [
+      0,
+      "sample-f300-193-33144"
+    ]
+  ]
+}

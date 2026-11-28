@@ -1,0 +1,13 @@
+node_modules/
+/dist/
+/dist-pages/
+/outputs/
+/analysis/
+/src/core/cartridge.generated.js
+*.nes
+*.prg
+*.chr
+*.sav
+*.hys
+.env
+.env.*
