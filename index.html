@@ -24,7 +24,13 @@
         <div class="spell-hud" id="equipped-magic" hidden></div>
         <button id="toggle" class="primary launch-game" type="button" disabled>开始游戏</button>
         <button id="menu" class="screen-menu" type="button" aria-keyshortcuts="Escape" disabled>菜单 <kbd>Esc</kbd></button>
-        <div class="screen-message" id="screen-message">正在加载场景素材…</div>
+        <div class="screen-message" id="screen-message" role="status">
+          <div class="loading-card">
+            <div class="loading-heading"><strong data-loading-title>正在加载游戏</strong><span data-loading-percent>0%</span></div>
+            <progress max="100" value="0" aria-label="读取进度"></progress>
+            <p data-loading-detail></p>
+          </div>
+        </div>
         <span id="status" class="visually-hidden" role="status">载入中</span>
         <p class="note" role="status" id="notice"></p>
         <dialog id="game-menu"><div id="menu-content"></div></dialog>

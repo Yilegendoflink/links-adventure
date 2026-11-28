@@ -1,6 +1,6 @@
 export const linkPose = {
   walk: [0,1,2], idle:3, windup:4, stab:5, duck:6, duckStab:7,
-  upStab:8, downStab:9, hurt:10, lift:11
+  upStab:8, downStab:9, hurt:10, lift:11, liftField:12, liftTown:13, liftPalace:14
 };
 
 // PRG0 $9478–$9482. A standing slash winds up, extends, returns to idle,

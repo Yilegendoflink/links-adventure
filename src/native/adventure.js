@@ -9,6 +9,8 @@ const home=()=>({group:'west-hyrule',slot:0,page:2,fromRight:true,castle:true,ar
 const object = value => value && typeof value==='object' && !Array.isArray(value);
 export const nativeFormat='hyrule.native.v1';
 const finite=n=>typeof n==='number' && Number.isFinite(n);
+const silentStep=()=>{};
+const silentProgress={run:(_label,_total,work)=>work(silentStep)};
 export function validateState(s,lib) {
   if(s?.format!==nativeFormat || !['side','world','ending'].includes(s.mode))throw Error('文件不是本重制版的游戏存档。');
   const p=s.profile,w=s.travel;
@@ -23,53 +25,68 @@ export function validateState(s,lib) {
   }
 }
 export class Adventure {
-  constructor(lib,stage,music,event) {
-    Object.assign(this,{lib,stage,music,event});
+  constructor(lib,stage,music,event,progress=silentProgress) {
+    Object.assign(this,{lib,stage,music,event,progress});
     this.state={mode:'title'};this.loading=false;
   }
-  async init() {
-    await this.prepareStage(this.stage);
+  async init(advance=silentStep) {
+    await this.prepareStage(this.stage,advance);
     this.draw();
+    advance('标题画面已绘制');
   }
-  async prepareStage(stage) {
+  async prepareStage(stage,advance=silentStep) {
     await stage.prepare(this.lib.title.layers.map(l=>l.image));
+    advance('标题素材已就绪');
     await stage.prepare([this.lib.catalog.hero.image,this.lib.catalog.items?.image,this.lib.catalog.weapons?.image,this.lib.catalog.projectiles?.image,this.lib.catalog.decorations?.image,this.lib.manifest.actors.image]);
+    advance('角色与战斗素材已就绪');
     const c=this.lib.scenes;
     await stage.prepare([this.lib.font.image,c.gameOver.image,c.revive.image,c.ending.emptyStage,c.ending.dialogue,c.ending.credits,...[c.ending.link,c.ending.zelda,c.ending.raised,c.ending.triforce,c.ending.sleepingLayer,c.ending.awakeLayer].map(l=>l.image)]);
+    advance('剧情演出素材已就绪');
     const {mode,context,travel}=this.state;
     if(mode==='side')await this.roomArt(context,travel,stage);
     else if(mode==='world')await stage.prepare([this.lib.maps[travel.region].atlas]);
+    advance('当前场景素材已就绪');
   }
   async start(profile=createProfile('林克')) {
     this.state={format:nativeFormat,mode:'title',profile,travel:createTravel(),side:null,context:null};
     await this.enter(home());
   }
-  async roomArt(context,travel=this.state.travel,stage=this.stage) {
+  async roomArt(context,travel=this.state.travel,stage=this.stage,advance=silentStep) {
     const room=await this.lib.room(context);
+    advance('房间地图已读取');
     await stage.prepare([room.atlas,this.lib.catalog.actors[room.style].image]);
+    advance('地形与角色贴图已就绪');
     await stage.prepareRoomArt?.(room,context,travel);
+    advance('布景已准备');
     return room;
   }
   async enter(context,restore=null) {
     this.loading=true;
     try {
-      const room=await this.roomArt(context);
-      const state=this.state;
-      const spawnRoom=context.fairyEncounter?{...room,actors:[{id:0,x:Math.min(room.widthPx-16,context.page*256+86),y:82}],strongActors:[]}:room;
-      state.side=restore??createSide(spawnRoom,{...context,visuals:this.lib.catalog.actors[room.style].frames},state.profile);
-      state.side.encounter=context.areaSlot===-1;
-      state.side.dark=isDarkRoom(room,state.profile);
-      this.room=room;state.context={...context};state.mode='side';
-      this.draw();this.syncMusic();this.event({type:'scene'});
+      await this.progress.run('正在读取场景',4,async advance=>{
+        const room=await this.roomArt(context,this.state.travel,this.stage,advance);
+        const state=this.state;
+        const spawnRoom=context.fairyEncounter?{...room,actors:[{id:0,x:Math.min(room.widthPx-16,context.page*256+86),y:82}],strongActors:[]}:room;
+        state.side=restore??createSide(spawnRoom,{...context,visuals:this.lib.catalog.actors[room.style].frames},state.profile);
+        state.side.encounter=context.areaSlot===-1;
+        state.side.dark=isDarkRoom(room,state.profile);
+        this.room=room;state.context={...context};state.mode='side';
+        this.draw();this.syncMusic();advance('场景已绘制');
+      });
     }finally{this.loading=false;}
+    this.event({type:'scene'});
   }
   async world(){
     this.loading=true;
     try {
-      const s=this.state,map=this.lib.maps[s.travel.region];
-      await this.stage.prepare([map.atlas]);s.mode='world';s.side=null;s.context=null;
-      this.draw();this.syncMusic();this.event({type:'scene'});
+      await this.progress.run('正在读取世界地图',2,async advance=>{
+        const s=this.state,map=this.lib.maps[s.travel.region];
+        await this.stage.prepare([map.atlas]);advance('地图贴图已读取');
+        s.mode='world';s.side=null;s.context=null;
+        this.draw();this.syncMusic();advance('世界地图已绘制');
+      });
     }finally{this.loading=false;}
+    this.event({type:'scene'});
   }
   draw(){const s=this.state;this.stage.draw(s,s.mode==='world'?this.lib.maps[s.travel.region]:this.room);}
   syncMusic() {
@@ -117,7 +134,7 @@ export class Adventure {
     if(e.type==='sound'){this.music.sfx(e.name==='boss'?'victory':e.name);return;}
     if(e.type==='spell'){this.stage.spellCast?.(s.side,e);return;}
     if(e.type==='boss'){this.syncMusic();return;}
-    if(e.type==='notice'||e.type==='dialog'||e.type==='level'||e.type==='pickup'||e.type==='crystal')this.event(e);
+    if(e.type==='notice'||e.type==='dialog'||e.type==='level'||e.type==='acquisition'||e.type==='crystal')this.event(e);
   }
   tick(input) {
     const s=this.state;if(this.loading || s.mode==='title')return;
@@ -128,6 +145,13 @@ export class Adventure {
       const event=stepWorld(s.travel,this.lib.maps,this.lib.manifest,s.profile,input);
       events=event?[event]:[];
     } else events=stepSide(s.side,this.room,s.profile,input,this.lib.catalog.actors[this.room.style].frames);
+    const rewards=events.filter(e=>e.type==='pickup'||e.type==='learned');
+    if(rewards.length&&!s.side?.dead){
+      const dialogue=events.find(e=>e.type==='dialog');
+      const level=events.some(e=>e.type==='level');
+      events=events.filter(e=>!['pickup','learned','dialog','level'].includes(e.type));
+      events.push({type:'acquisition',rewards,dialogue,level});
+    }
     for(const e of events){
       this.handle(e).catch(error=>{
         if(this.state.mode==='side' && this.state.side?.transition){
@@ -170,26 +194,35 @@ export class Adventure {
     }
     profile.questPickupVersion=2;
   }
-  async restore(data) {
-    validateState(data,this.lib);const s=structuredClone(data);
-    await this.restoreQuestPickups(s.profile);
-    let room;
-    if(s.mode==='side'){
-      room=await this.roomArt(s.context,s.travel);
-      restoreActorState(s.side,this.lib.catalog.actors[room.style].frames,s.profile);
-      addShaftPlatforms(s.side,room,s.profile,this.lib.catalog.actors[room.style].frames);
-      s.side.encounter=s.context.areaSlot===-1;
-      s.side.dark=isDarkRoom(room,s.profile);
-      if(!s.side.ride && !s.side.dead)recoverSpawn(s.side,room);
-      const h=s.side.hero;
-      if(h.poseVersion!==2){
-        h.attackLow=Boolean(h.crouch);
-        if(h.attack && h.strike==='forward' && !h.attackLow)h.attack+=38;
-        h.bladeSwing=h.swing; // Legacy saves already emitted the sword beam.
-        h.frame=s.side.reward?11:bodyPose(h);h.poseVersion=2;
+  async restore(data,advance){
+    const read=async step=>{
+      validateState(data,this.lib);const s=structuredClone(data);
+      step('存档数据已校验');
+      await this.restoreQuestPickups(s.profile);
+      step('角色状态已读取');
+      let room;
+      if(s.mode==='side'){
+        room=await this.roomArt(s.context,s.travel);
+        restoreActorState(s.side,this.lib.catalog.actors[room.style].frames,s.profile);
+        addShaftPlatforms(s.side,room,s.profile,this.lib.catalog.actors[room.style].frames);
+        s.side.encounter=s.context.areaSlot===-1;
+        s.side.dark=isDarkRoom(room,s.profile);
+        if(!s.side.ride && !s.side.dead)recoverSpawn(s.side,room);
+        const h=s.side.hero;
+        if(h.poseVersion!==2){
+          h.attackLow=Boolean(h.crouch);
+          if(h.attack && h.strike==='forward' && !h.attackLow)h.attack+=38;
+          h.bladeSwing=h.swing; // Legacy saves already emitted the sword beam.
+          h.frame=s.side.reward?11:bodyPose(h);h.poseVersion=2;
+        }
       }
-    }
-    else if(s.mode==='world')await this.stage.prepare([this.lib.maps[s.travel.region].atlas]);
-    this.state=s;this.room=room;this.draw();this.syncMusic();this.event({type:'scene'});
+      else if(s.mode==='world')await this.stage.prepare([this.lib.maps[s.travel.region].atlas]);
+      step('存档场景已读取');
+      this.state=s;this.room=room;this.draw();this.syncMusic();step('游戏进度已恢复');
+    };
+    this.loading=true;
+    try{if(advance)await read(advance);else await this.progress.run('正在读取进度',4,read);}
+    finally{this.loading=false;}
+    this.event({type:'scene'});
   }
 }

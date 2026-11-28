@@ -354,12 +354,6 @@ function touchObjects(side,room,p,input,events) {
     if(item.falling){advanceBody(room,side,item);if(item.grounded)item.falling=false;}
     if(overlap(h,item)||(swingActive&&overlap(attackBox,item))){
       item.dead=true;if(item.key)p.collected[item.key]=true;takeItem(p,item.id,events);
-      // PRG7 $E524–$E54B: major treasures get the overhead presentation.
-      if(item.id<8 || [14,15,18,19,20,21].includes(item.id)){
-        side.heldItem={id:item.id,ticks:112};
-        h.frame=side.palaceId?14:isTown(side)?13:12;h.facing=-1;
-        h.attack=0;h.vx=0;h.vy=0;
-      }
     }
   }
   const gid=room.hazards?.breakable;
@@ -489,7 +483,7 @@ export function stepSide(side,room,profile,input={},visuals) {
     if(v.ticks>30 && v.ticks<99){h.x+=clamp(v.x-h.x,-0.9,0.9);h.facing=v.x<h.x?-1:1;h.frame=Math.floor(v.ticks/8)%3;}
     if(v.ticks>=99){
       h.frame=linkPose.lift;side.reward={kind:'triforce',x:h.x,y:h.y-34};profile.inventory.triforce=true;
-      if(v.ticks===99)sound(events,'crystal');
+      if(v.ticks===99){events.push({type:'pickup',key:'triforce'});sound(events,'crystal');}
     }
     if(v.ticks===150){side.transition=true;events.push({type:'ending'});}
     return events;
@@ -523,8 +517,11 @@ export function stepSide(side,room,profile,input={},visuals) {
     syncSpawns(side,room,profile,visuals,false);
     if(!side.bossEngaged)side.bossEngaged=side.actors.some(e=>e.boss&&!e.dead&&Math.abs(e.x-side.hero.x)<150);
     touchObjects(side,room,profile,input,events);
-    tickShots(side,room,profile,events,visuals);
-    if(!side.dead)changeRoom(side,room,input,events);
+    if(events.some(e=>e.type==='pickup'||e.type==='learned'))side.dark=isDarkRoom(room,profile);
+    else{
+      tickShots(side,room,profile,events,visuals);
+      if(!side.dead)changeRoom(side,room,input,events);
+    }
   }
   side.cameraX=clamp(side.hero.x-128,0,Math.max(0,room.widthPx-256));
   side.previous={...input};

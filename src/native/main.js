@@ -9,8 +9,10 @@ import {ArtLibrary} from './art.js';
 import {Stage} from './stage.js';
 import {Adventure,nativeFormat,validateState} from './adventure.js';
 import {NativeMusic} from './music.js';
-import {createProfile,levelChoices,applyLevel} from './progression.js';
-import {openBackpack,updateSpellHud} from './backpack.js';
+import {createProfile,levelChoices,applyLevel,treasures,questPickups} from './progression.js';
+import {openBackpack,updateSpellHud,inventoryName} from './backpack.js';
+import {LoadingProgress} from './loading-progress.js';
+import {linkPose} from './link-poses.js';
 import {legacyProfiles} from './legacy.js';
 import {regionNames} from './world.js';
 import {buildLibrary} from './library.js';
@@ -22,8 +24,10 @@ const records=[null,null,null],rawRecords=[null,null,null];
 let game,stage,active=0,running=false,busy=false,last=0,debt=0,animation,libraryOpen=false,modalType='';
 let backpackKey,backpackWasRunning=false,backpackFromMenu=false;
 let storageReady=false;
+let noticeTimer,awardPose=false;
 let worldAtlas,atlasWasRunning=false,atlasFromMenu=false;
 const saveLibrary=el('save-library');
+const loadingProgress=new LoadingProgress(el('screen-message'));
 const stagePanels=new Set(['pause','controls','profiles','register','new-profile','saves']);
 const viewToggle=el('view-toggle'),renderStages=new Map();
 let paperView=new URLSearchParams(location.search).get('paper')==='1';
@@ -34,10 +38,17 @@ const period=1000/60,slotKey=i=>nativeFormat+'.'+i;
 const legacyLink=document.querySelector('.legacy');
 if(import.meta.env.MODE==='pages')legacyLink.hidden=true;
 else if(import.meta.env.PROD)legacyLink.href='./classic/classic.html';
-const notice=text=>{el('notice').textContent=text;};
+function notice(text,duration=0){
+  const node=el('notice');
+  clearTimeout(noticeTimer);node.textContent=text;
+  if(duration)noticeTimer=setTimeout(()=>{node.textContent='';},duration);
+}
 const activeGame=()=>game&&game.state.mode!=='title';
 const nameOf=i=>'存档 '+(i+1);
 const statText={attack:'攻击',magic:'魔法',life:'生命'};
+const otherItems={8:'钥匙',10:'经验袋（50 点）',11:'经验袋（100 点）',12:'经验袋（200 点）',13:'经验袋（500 点）',
+  14:'魔力容器',15:'生命容器',16:'蓝色魔法壶',17:'红色魔法壶',18:'林克玩偶'};
+const techniques={upstab:'上刺',downstab:'下刺'};
 function action(label,fn,cls=''){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;
   b.onclick=()=>Promise.resolve().then(fn).catch(e=>notice(e.message));return b;
@@ -48,7 +59,7 @@ function clearInput(){
   document.querySelectorAll('.held').forEach(x=>x.classList.remove('held'));
 }
 function saveProfile(){
-  if(!activeGame() || game.loading || game.state.side?.dead || game.state.side?.transition || busy)return;
+  if(!activeGame() || game.loading || game.state.side?.dead || game.state.side?.transition || busy || awardPose)return;
   try{
     if(localStorage.getItem(profileKeys[active])!==rawRecords[active]){notice('角色档案已在另一页面修改。本页可另存为即时存档。');return;}
     const entry={name:game.state.profile.name,state:game.snapshot()};
@@ -116,8 +127,11 @@ function setView(paper){
   delete el('hud').dataset.key;
   if(paper&&!worldAtlas){
     worldAtlas=mountWorldAtlas(el('station'),closeWorldAtlas);
-    if(storageReady)worldAtlas.prepare();
   }
+}
+async function prepareAtlas(advance){
+  try{await worldAtlas.prepare();advance('手绘地图已读取');}
+  catch(error){console.warn('手绘地图预加载失败',error);advance('手绘地图预载结束');}
 }
 function activateStage(next){
   stage.canvas.hidden=true;stage.canvas.removeAttribute('id');
@@ -135,17 +149,22 @@ async function switchView(){
   if(pausedMenu)dialog.inert=true;
   el('status').textContent='切换画面中';
   try{
-    let next=renderStages.get(paper);
-    if(!next){
-      const canvas=stage.canvas.cloneNode(false);
-      canvas.removeAttribute('id');canvas.hidden=true;stage.canvas.before(canvas);
-      try{next=await makeStage(paper,canvas);}catch(error){canvas.remove();throw error;}
-      renderStages.set(paper,next);
-    }
-    await game.prepareStage(next);
-    activateStage(next);
-    setView(paper);
-    try{game.draw();}catch(error){activateStage(previous);setView(previousPaper);game.draw();throw error;}
+    await loadingProgress.run('正在切换画面',paper?7:6,async advance=>{
+      let next=renderStages.get(paper);
+      if(!next){
+        const canvas=stage.canvas.cloneNode(false);
+        canvas.removeAttribute('id');canvas.hidden=true;stage.canvas.before(canvas);
+        try{next=await makeStage(paper,canvas);}catch(error){canvas.remove();throw error;}
+        renderStages.set(paper,next);
+      }
+      advance('渲染器已就绪');
+      await game.prepareStage(next,advance);
+      activateStage(next);
+      setView(paper);
+      try{if(paper)await prepareAtlas(advance);game.draw();}
+      catch(error){activateStage(previous);setView(previousPaper);game.draw();throw error;}
+      advance('画面已绘制');
+    });
   }finally{
     busy=false;sync();
     if(pausedMenu){dialog.inert=false;pauseMenu();}
@@ -351,10 +370,46 @@ function levelPanel(){
   for(const c of levelChoices(p)){const b=action(statText[c.stat]+' '+c.level+' → '+(c.level<8?c.level+1:'额外生命')+'　·　'+c.cost+' 经验',()=>{if(applyLevel(p,c.stat))closePanel();});b.disabled=!c.available;choices.append(b);}
   controls(box,action('保留经验',()=>closePanel()));
 }
-function storyPages(title,pages,after){
+function storyPages(title,pages,after,present){
   pause();closePanel(false);
-  scroll.show(title,pages,()=>{if(after)after();else resume();sync();});
+  const cleanup=present?.();
+  scroll.show(title,pages,()=>{if(after)after();else resume();sync();},cleanup);
+  if(cleanup){audio.resume();game.draw();}
   sync();
+}
+function raiseReward(reward){
+  const side=game.state.side,h=side?.hero;
+  if(!h)return;
+  const {frame,facing}=h,{heldItem}=side,{fairy}=side.effects;
+  awardPose=true;
+  h.frame=side.reward?linkPose.lift:side.palaceId?linkPose.liftPalace:side.group==='towns'?linkPose.liftTown:linkPose.liftField;
+  h.facing=-1;
+  delete side.effects.fairy;
+  if(lib.catalog.items?.frames[reward.id])side.heldItem={id:reward.id};
+  return ()=>{
+    h.frame=frame;h.facing=facing;
+    if(fairy!==undefined)side.effects.fairy=fairy;
+    if(heldItem)side.heldItem=heldItem;else delete side.heldItem;
+    awardPose=false;
+    audio.pause();
+    if(game.state.side===side)game.draw();
+  };
+}
+function presentAcquisition({rewards,dialogue,level}){
+  const queue=[...rewards];
+  function next(){
+    const reward=queue.shift();
+    if(!reward){if(level)levelPanel();else resume();return;}
+    const learned=reward.type==='learned';
+    const name=learned?(techniques[reward.name]??('「'+(inventoryName(reward.name)??reward.name)+'」魔法')):
+      inventoryName(reward.key??treasures[reward.id]??questPickups[reward.id])??otherItems[reward.id]??'道具';
+    const message=(learned?'学会了':'获得了')+name+'。';
+    const title=learned?(techniques[reward.name]?'习得招式':'习得魔法'):'获得道具';
+    storyPages(title,[message],next,()=>raiseReward(reward));
+    if(!learned)notice(message,2000);
+  }
+  if(dialogue)storyPages(dialogue.source==='sign'?'路牌':'对白',String(dialogue.text).split('\f'),next);
+  else next();
 }
 function onEvent(e){
   if(e.type==='scene'){scroll.hide();sync();if(!busy)queueMicrotask(saveProfile);return;}
@@ -375,7 +430,7 @@ function onEvent(e){
       closePanel(false);await game.start(next);resume();
     },'primary'),action('返回角色档案',profilePanel));saveProfile();
   }
-  if(e.type==='pickup')notice('取得道具。');
+  if(e.type==='acquisition')presentAcquisition(e);
   if(e.type==='crystal')notice('已放置第 '+e.palace+' 座宫殿的水晶。');
 }
 function ask(title,text,selectSlot=false){
@@ -418,15 +473,19 @@ function renderSlots(){
       const thumbnail=stage.thumbnail(),blob=await packSave(state,thumbnail,nativeFormat);
       await change(i,{blob,thumbnail,time:Date.now(),revision:crypto.randomUUID()});notice('已写入'+nameOf(i)+'。');
     };
-    const load=async()=>{
-      const record=await readSlot(slotKey(i));const data=await unpackSave(record.blob,nativeFormat);
+    const load=()=>loadingProgress.run('正在读取进度',6,async advance=>{
+      const record=await readSlot(slotKey(i));
+      if(!record)throw Error('存档已被移除');
+      advance('即时存档已读取');
+      const data=await unpackSave(record.blob,nativeFormat);
+      advance('存档已解压');
       const index=data.snapshot.profileSlot??active;
       if(!Number.isInteger(index)||index<0||index>2)throw Error('角色位置无效。');
       if(records[index] && records[index].name!==data.snapshot.profile?.name &&
         !await ask('替换角色进度？','此即时存档将恢复到角色档案 '+(index+1)+'。'))return;
-      await game.restore(data.snapshot);active=index;notice('已读取'+nameOf(i)+'。');
+      await game.restore(data.snapshot,advance);active=index;notice('已读取'+nameOf(i)+'。');
       closePanel(false);return 'resume';
-    };
+    });
     const open=r?slotButton('读取',load):slotButton('写入',save);
     if(!r&&!activeGame())open.disabled=true;
     row.append(thumb,name,open);
@@ -439,7 +498,10 @@ function renderSlots(){
 el('file').onchange=()=>exclusive(async()=>{
   const file=el('file').files[0];el('file').value='';if(!file)return;
   if(/\.sav$/i.test(file.name)){
-    const profiles=legacyProfiles(new Uint8Array(await file.arrayBuffer()));
+    const profiles=await loadingProgress.run('正在读取导入文件',2,async advance=>{
+      const bytes=new Uint8Array(await file.arrayBuffer());advance('卡带存档已读取');
+      const roles=legacyProfiles(bytes);advance('角色记录已解析');return roles;
+    });
     if(!profiles.length)throw Error('没有识别出已登记的角色。');
     const box=showPanel('导入原版角色','legacy');
     para(box,'选择一个角色迁入当前档案。从北方神殿开始，保留等级、容器、装备、法术、钥匙和已放置的水晶。');
@@ -448,7 +510,10 @@ el('file').onchange=()=>exclusive(async()=>{
       closePanel(false);await game.start(p);saveProfile();resume();
     })));controls(box,action('取消',()=>closePanel()));return 'pause';
   }
-  const data=await unpackSave(file,nativeFormat);validateState(data.snapshot,lib);
+  const data=await loadingProgress.run('正在读取导入文件',2,async advance=>{
+    const snapshot=await unpackSave(file,nativeFormat);advance('存档文件已解压');
+    validateState(snapshot.snapshot,lib);advance('存档数据已校验');return snapshot;
+  });
   if(!await ask('导入即时存档','选择写入位置。',true))return;
   const i=Number(el('dest').value);if(slots[i]&&!await ask('覆盖'+nameOf(i)+'？','原位置将改为导入的存档。'))return;
   await change(i,{blob:file,thumbnail:data.thumbnail,time:data.time,revision:crypto.randomUUID()});notice('已导入'+nameOf(i)+'。');
@@ -544,20 +609,29 @@ function route(){
 }
 window.addEventListener('hashchange',route);route();
 async function boot(){
-  await Promise.all([lib.load(),audio.prepareEffects().catch(e=>console.warn('音效预载失败',e))]);
-  setView(paperView);
-  stage=await makeStage(paperView,el('screen'));renderStages.set(paperView,stage);
-  game=new Adventure(lib,stage,audio,onEvent);await game.init();buildLibrary(el('library'),lib);
-  try{
-    const pref=Number(localStorage.getItem('hyrule.native.active'));if([0,1,2].includes(pref))active=pref;
+  await loadingProgress.run('正在加载游戏',paperView?16:15,async advance=>{
+    const effects=audio.prepareEffects().then(()=>advance('战斗音效已就绪'),error=>{
+      console.warn('音效预载失败',error);advance('音效预载结束');
+    });
+    await Promise.all([lib.load(advance),effects]);
+    setView(paperView);
+    stage=await makeStage(paperView,el('screen'));renderStages.set(paperView,stage);
+    advance('渲染器已就绪');
+    game=new Adventure(lib,stage,audio,onEvent,loadingProgress);await game.init(advance);buildLibrary(el('library'),lib);
+    try{
+      const pref=Number(localStorage.getItem('hyrule.native.active'));if([0,1,2].includes(pref))active=pref;
+    }catch(error){notice('浏览器档案读取失败。'+error.message);}
     for(let i=0;i<3;i++){
-      rawRecords[i]=localStorage.getItem(profileKeys[i]);if(rawRecords[i])records[i]=JSON.parse(rawRecords[i]);
-      slots[i]=await readSlot(slotKey(i));
+      try{
+        rawRecords[i]=localStorage.getItem(profileKeys[i]);if(rawRecords[i])records[i]=JSON.parse(rawRecords[i]);
+        slots[i]=await readSlot(slotKey(i));
+        advance('存档 '+(i+1)+' 已读取');
+      }catch(error){notice('浏览器档案读取失败。'+error.message);advance('存档 '+(i+1)+' 检查结束');}
     }
-  }catch(e){notice('浏览器档案读取失败。'+e.message);}
+    if(worldAtlas)await prepareAtlas(advance);
+  });
   storageReady=true;
-  worldAtlas?.prepare();
-  renderSlots();el('screen-message').hidden=true;sync();
+  renderSlots();sync();
   if(!libraryOpen)focusTitle();
   const url=new URL(location.href);
   if(url.searchParams.get('new')==='1'){
@@ -565,4 +639,4 @@ async function boot(){
     newProfilePanel();
   }
 }
-boot().catch(e=>{el('screen-message').textContent='无法启动原生场景。'+e.message;el('status').textContent='加载失败';console.error(e);});
+boot().catch(e=>{const message=el('screen-message');message.textContent='无法启动原生场景。'+e.message;message.hidden=false;el('status').textContent='加载失败';console.error(e);});

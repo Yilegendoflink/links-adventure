@@ -10,7 +10,7 @@ export function interactionScroll(canvas){
   const body=document.createElement('div');body.className='interaction-copy';
   body.setAttribute('aria-live','polite');body.tabIndex=0;
   panel.append(header,body);region.append(panel);host.append(region);
-  let pages=[],index=0,done;
+  let pages=[],index=0,done,cleanup;
 
   function place(){
     if(region.hidden)return;
@@ -23,7 +23,10 @@ export function interactionScroll(canvas){
   function moreText(){return body.scrollTop+body.clientHeight<body.scrollHeight-2;}
   function label(){next.textContent=index+1<pages.length||moreText()?'继续 ▸':'收起';}
   function page(){body.textContent=pages[index];body.scrollTop=0;label();}
-  function hide(){region.hidden=true;host.classList.remove('reading-scroll');done=null;}
+  function hide(){
+    region.hidden=true;host.classList.remove('reading-scroll');done=null;
+    const dismiss=cleanup;cleanup=null;dismiss?.();
+  }
   function finish(){const callback=done;hide();callback?.();}
   function advance(){
     if(region.hidden)return;
@@ -34,8 +37,8 @@ export function interactionScroll(canvas){
   return {
     get open(){return !region.hidden;},advance,hide,
     setCanvas(next){resize.unobserve(canvas);canvas=next;resize.observe(canvas);place();},
-    show(title,lines,onDone){
-      pages=lines;index=0;done=onDone;heading.textContent=title;panel.setAttribute('aria-label',title);
+    show(title,lines,onDone,onHide){
+      pages=lines;index=0;done=onDone;cleanup=onHide;heading.textContent=title;panel.setAttribute('aria-label',title);
       region.hidden=false;host.classList.add('reading-scroll');place();page();
       next.focus({preventScroll:true});
     },

@@ -16,8 +16,9 @@ async function json(url) {
 function properties(obj){return Object.fromEntries((obj.properties??[]).map(p=>[p.name,p.value]));}
 export class ArtLibrary {
   textures=new Map(); rooms=new Map(); maps={};
-  async load(){
+  async load(advance=()=>{}){
     const {normalizeRoom}=await import(/* @vite-ignore */ artUrl("tiled.js"));this.normalizeRoom=normalizeRoom;
+    advance('地图解析器已就绪');
     const [catalog,manifest,title,story,dialogs,scenes,font,townRules]=await Promise.all(['catalog.json','world/world.json','interface/title.json','world/story.json','world/dialogue.json','scenes/index.json','interface/font.json','story/towns.json'].map(p=>json(artUrl(p))));
     configureTownStory(townRules,dialogs);
     scenes.intro.lines=chinese.intro;
@@ -27,8 +28,10 @@ export class ArtLibrary {
     ending.letterIntervalFrames*=letters/chinese.ending.join('').length;
     ending.pages.forEach((page,i)=>page.forEach((l,j)=>{l.text=chinese.credits[i][j];}));
     Object.assign(this,{catalog,manifest,title,story,dialogs,scenes,font,townRules});
+    advance('剧本与素材清单已读取');
     const worldTiles=await json(artUrl(manifest.tileset));
     this.terrainRules=Object.fromEntries(worldTiles.tiles.map(t=>[t.id,properties(t)]));
+    advance('地形图集数据已读取');
     await Promise.all(Object.entries(manifest.regions).map(async ([region,url])=>{
       const map=await json(artUrl(url));map.locations=readLocations(map);
       map.terrain=map.layers.find(l=>l.name==='Terrain'&&l.type==='tilelayer')?.data;
@@ -36,8 +39,10 @@ export class ArtLibrary {
       map.atlas=artUrl(worldTiles.image,artUrl(manifest.tileset));map.tilesets=[worldTiles];
       map.terrainRules=this.terrainRules;this.maps[region]=map;
     }));
+    advance('区域地图已读取');
     await Promise.all([this.maps['west-hyrule'].atlas,manifest.actors.image,catalog.hero.image,
       ...title.layers.map(l=>l.image),catalog.items?.image,catalog.weapons?.image].filter(Boolean).map(p=>this.texture(p)));
+    advance('角色与标题素材已读取');
   }
   texture(file){
     const url=artUrl(file);

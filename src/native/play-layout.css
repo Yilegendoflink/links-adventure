@@ -93,7 +93,20 @@ html, body { overflow-x: clip; }
   background: var(--console-menu);
   pointer-events: none;
 }
-#display .screen-message { z-index: 6; }
+#display .screen-message { z-index: 11; pointer-events: auto; }
+.loading-card {
+  width: min(100%, 260px);
+  padding: 14px 16px;
+  border: 1px solid var(--console-line);
+  border-radius: 7px;
+  background: var(--console-menu);
+  color: var(--console-ink);
+  text-align: left;
+}
+.loading-heading { display: flex; justify-content: space-between; gap: 12px; }
+.loading-heading span { color: var(--console-gold); font-variant-numeric: tabular-nums; }
+.loading-card progress { display: block; width: 100%; height: 8px; margin-top: 9px; accent-color: var(--console-gold); }
+.loading-card p { min-height: 1.3em; margin: 7px 0 0; font-size: 12px; color: var(--dim); }
 
 .screen-menu, .launch-game { position: absolute; z-index: 6; min-height: 38px; }
 .screen-menu {

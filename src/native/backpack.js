@@ -25,6 +25,7 @@ const descriptions={
   spell:['变形','将部分敌人变成史莱姆，也能揭开隐藏建筑。','在敌人附近或特定位置施放。'],
   thunder:['雷霆','以雷击伤害画面内的敌人。','等目标进入画面后施放。']
 };
+export const inventoryName=key=>descriptions[key]?.[0];
 const element=(tag,cls,text)=>{
   const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;
 };
