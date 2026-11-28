@@ -162,12 +162,13 @@ export class Stage {
   draw(state,map) {
     const {mode,side,travel}=state;
     const dark=mode==='side'&&!state.interlude&&Boolean(side.dark??(map.darkWithoutCandle&&!state.profile.inventory.candle));
+    const effectSide=mode==='side'&&!state.interlude&&!dark?side:null;
     this.caveContours.draw(dark?map:null,side);
     this.cutouts?.begin();
-    this.impacts.draw(mode==='side'&&!state.interlude?side:null);
-    this.darkLinkMist.draw(mode==='side'&&!state.interlude?side:null);
+    this.impacts.draw(effectSide);
+    this.darkLinkMist.draw(effectSide);
     if(this.light && this.lastSide!==side){this.light.reset();this.lastSide=side;}
-    if(this.light)this.light.root.visible=mode==='side'&&!state.interlude;
+    if(this.light)this.light.root.visible=Boolean(effectSide);
     for(const obj of this.objects.values())obj.visible=false;
     this.tiles.visible=mode!=='title' && mode!=='ending';
     if(mode==='ending' || state.interlude){drawSequence(this,state);}
@@ -211,8 +212,10 @@ export class Stage {
     const animationFrame=(f,time)=>f.poses?.length?f.poses[Math.floor(time/(f.frameTicks??6))%f.poses.length]:f;
     const decorations=dark?[]:lib.decorations?.rooms[side.group+":"+side.slot]??[];
     decorations.forEach((d,i)=>{const f=lib.decorations.frames[d.kind];if(f)this.sprite("furnishing"+i,lib.decorations,animationFrame(f,side.tick),d.x+f.width/2,d.y+f.height);});
-    drawSideCast(this.lib,side,map.style,this.sprite.bind(this),Boolean(this.light));
-    this.light?.draw(side.shots,side.tick,0,0,this.tiles.visible);
+    drawSideCast(this.lib,side,map.style,(key,...args)=>{
+      if(!dark||key==='link'||key==='fairy-link')this.sprite(key,...args);
+    },Boolean(this.light));
+    if(!dark)this.light?.draw(side.shots,side.tick,0,0);
   }
   thumbnail(){
     const thumb=document.createElement('canvas');thumb.width=128;thumb.height=104;
