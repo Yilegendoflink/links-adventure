@@ -1,6 +1,6 @@
 # 林克的冒险 · Three.js 原生重制
 
-[在线试玩](https://yilegendoflink.github.io/links-adventure/)支持像素和纸艺画面，可在游戏的画面开关中切换。推送 `main` 后，GitHub Actions 会自动构建并发布到 GitHub Pages。
+[GitHub Pages 试玩](https://yilegendoflink.github.io/links-adventure/)和 [Cloudflare Pages 试玩](https://links-adventure.pages.dev/)都支持像素和纸艺画面切换。推送 `main` 后，GitHub Actions 构建一次，并把同一份网页发布到两个站点。
 
 使用 Node.js 24，从仓库克隆后运行 `npm ci` 和 `npm run dev` 即可开发。运行 `npm run build:pages` 生成线上版 `dist-pages/`，用 `npm run preview -- --mode pages` 预览。已有本机完整工程也可双击 **启动游戏.cmd**，或运行 `npm run build` 和 `npm run play` 打开[本地游戏](http://127.0.0.1:4176/)。完整构建包含依赖本机卡带资料的兼容页面。
 

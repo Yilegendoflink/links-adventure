@@ -1,4 +1,4 @@
-name: 发布 GitHub Pages
+name: 发布网页版
 
 on:
   push:
@@ -7,19 +7,16 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
+    name: 构建网页
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,9 +28,59 @@ jobs:
       - run: node scripts/check-native-routing.mjs
       - run: node scripts/check-paper-campaign.mjs
       - run: npm run build:pages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: dist-pages
+          if-no-files-found: error
+
+  github-pages:
+    name: 发布到 GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist-pages
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist-pages
       - uses: actions/deploy-pages@v4
         id: deployment
+
+  cloudflare-pages:
+    name: 发布到 Cloudflare Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: cloudflare-pages
+      url: https://links-adventure.pages.dev/
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist-pages
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: 上传生产站点
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo '::error::请在 cloudflare-pages 环境配置 CLOUDFLARE_API_TOKEN 和 CLOUDFLARE_ACCOUNT_ID。'
+            exit 1
+          fi
+          npx --yes wrangler@4.169.0 pages deploy dist-pages \
+            --project-name=links-adventure --branch=main --commit-hash="$GITHUB_SHA"
