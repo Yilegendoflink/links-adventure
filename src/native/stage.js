@@ -2,6 +2,7 @@ import {headLamp,aimHeadLamp} from '../paper/head-lamp.js';
 import {drawSideCast,travelerSprite} from './cast.js';
 import {ImpactBursts} from './impact-burst.js';
 import {DarkLinkMist} from './dark-link-mist.js';
+import {CaveContours} from './cave-contours.js';
 import {CombatPreload} from './combat-preload.js';
 import {cameraKick} from './hit-feedback.js';
 import {PrintedCast} from '../paper/printed-cast.js';
@@ -39,6 +40,7 @@ export class Stage {
     this.scene.add(this.tiles,this.people);this.frames=new Map();this.materials=new Map();this.tints=new Map();this.objects=new Map();
     this.impacts=new ImpactBursts(this.scene);
     this.darkLinkMist=new DarkLinkMist(this.scene);
+    this.caveContours=new CaveContours(this.scene);
     this.canvas=canvas;
     if(printed){
       this.litTileMaterials=new Map();
@@ -159,6 +161,8 @@ export class Stage {
   }
   draw(state,map) {
     const {mode,side,travel}=state;
+    const dark=mode==='side'&&!state.interlude&&Boolean(side.dark??(map.darkWithoutCandle&&!state.profile.inventory.candle));
+    this.caveContours.draw(dark?map:null,side);
     this.cutouts?.begin();
     this.impacts.draw(mode==='side'&&!state.interlude?side:null);
     this.darkLinkMist.draw(mode==='side'&&!state.interlude?side:null);
@@ -179,12 +183,11 @@ export class Stage {
         }
       }else {Object.assign(overrides,side.decor??{},side.added??{});for(const key of Object.keys(side.broken??{}))overrides[key]=0;}
       const revision=JSON.stringify(overrides);
-      if(this.lastMap!==map || this.lastRevision!==revision){this.mapMesh(map,overrides);this.lastMap=map;this.lastRevision=revision;}
+      if(!dark&&(this.lastMap!==map || this.lastRevision!==revision)){this.mapMesh(map,overrides);this.lastMap=map;this.lastRevision=revision;}
       this.scene.background.set(map.backgroundcolor??'#000000');
-      if(mode==='world')this.drawWorld(state,map);else this.drawRoom(state,map);
+      if(mode==='world')this.drawWorld(state,map);else this.drawRoom(state,map,dark);
     }
     if(this.cutouts){
-      const dark=mode==='side' && !state.interlude && Boolean(side.dark??(map.darkWithoutCandle&&!state.profile.inventory.candle));
       this.fill.intensity=dark?0:1.35;this.sun.intensity=dark?0:2.15;
       const cx=this.camera.position.x+W/2,cy=this.camera.position.y-H/2;
       this.sun.target.position.set(cx,cy,0);this.sun.position.set(cx-60,cy+95,125);
@@ -200,13 +203,13 @@ export class Stage {
     travelerSprite(travel,sheet,this.sprite.bind(this),p.x,p.y+8);
     travel.demons.forEach((d,i)=>this.sprite('encounter'+i,sheet,sheet.frames[d.kind][(travel.clock>>3)&1],d.x,d.y+8));
   }
-  drawRoom({side,profile},map) {
+  drawRoom({side},map,dark) {
     this.camera.position.x=Math.round((side.cameraX??0)+cameraKick(side));this.camera.position.y=0;
-    const lib=this.lib.catalog,h=side.hero;
-    this.tiles.visible=!(side.dark??(map.darkWithoutCandle && !profile.inventory.candle));
-    this.scene.background.set(side.flash>0 && (side.flash&2)?0x6b6085:map.backgroundcolor??'#000000');
+    const lib=this.lib.catalog;
+    this.tiles.visible=!dark;
+    this.scene.background.set(dark?0x000000:side.flash>0 && (side.flash&2)?0x6b6085:map.backgroundcolor??'#000000');
     const animationFrame=(f,time)=>f.poses?.length?f.poses[Math.floor(time/(f.frameTicks??6))%f.poses.length]:f;
-    const decorations=lib.decorations?.rooms[side.group+":"+side.slot]??[];
+    const decorations=dark?[]:lib.decorations?.rooms[side.group+":"+side.slot]??[];
     decorations.forEach((d,i)=>{const f=lib.decorations.frames[d.kind];if(f)this.sprite("furnishing"+i,lib.decorations,animationFrame(f,side.tick),d.x+f.width/2,d.y+f.height);});
     drawSideCast(this.lib,side,map.style,this.sprite.bind(this),Boolean(this.light));
     this.light?.draw(side.shots,side.tick,0,0,this.tiles.visible);

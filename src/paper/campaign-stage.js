@@ -20,6 +20,7 @@ import {SwordLight} from './sword-light.js';
 import {SpellEffects} from './spell-effects.js';
 import {ImpactBursts} from '../native/impact-burst.js';
 import {DarkLinkMist} from '../native/dark-link-mist.js';
+import {CaveContours} from '../native/cave-contours.js';
 import {CombatPreload} from '../native/combat-preload.js';
 import {cameraKick} from '../native/hit-feedback.js';
 import {platforms,roomBackdrop,releaseGeometry,townDoors} from './rooms.js';
@@ -47,6 +48,7 @@ export class CampaignStage extends Stage{
     this.beams=new SwordLight(this.theatre,effectLayer);
     this.paperImpacts=new ImpactBursts(this.theatre,effectLayer);
     this.paperDarkLinkMist=new DarkLinkMist(this.theatre,effectLayer);
+    this.paperCaveContours=new CaveContours(this.theatre);
     this.spellEffects=new SpellEffects(this.theatre,effectLayer);
     this.paperCombat=new CombatPreload(this.theatre,lib,this.paperImpacts,this.beams,this.figures.combatFrame.bind(this.figures),effectLayer);
     this.resize=new ResizeObserver(()=>{if(!canvas.hidden&&this.frameState)this.draw(this.frameState,this.frameMap);});
@@ -112,6 +114,8 @@ export class CampaignStage extends Stage{
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
     if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
     const {mode,travel,side,context}=state;
+    const dark=mode==='side'&&!state.interlude&&Boolean(side.dark);
+    this.paperCaveContours.draw(dark?room:null,side);
     const hasMist=this.paperDarkLinkMist.draw(mode==='side'&&!state.interlude?side:null);
     if(mode==='title'){
       this.endingPage.hidden=true;
@@ -131,7 +135,7 @@ export class CampaignStage extends Stage{
       this.renderer.setViewport((w-scale*256)/2,(h-scale*208)/2,scale*256,scale*208);
       super.draw(state,room);this.renderer.setViewport(0,0,w,h);return;
     }
-    skyStrength.value=world ? .58 : 0;this.renderer.setViewport(0,0,w,h);this.hall.visible=hall;this.land.visible=world;this.roomGroup.visible=!world&&!hall;
+    skyStrength.value=world ? .58 : 0;this.renderer.setViewport(0,0,w,h);this.hall.visible=hall;this.land.visible=world;this.roomGroup.visible=!world&&!hall&&!dark;
     this.figures.begin();
     const hasImpacts=this.paperImpacts.draw(mode==='side'?side:null);
     if(this.lastPaperSide!==side){this.beams.reset();this.lastPaperSide=side;}
@@ -142,7 +146,7 @@ export class CampaignStage extends Stage{
     const stoneLight=theme==='palace'||theme==='cellar';
     this.key.color.setHex(stoneLight?0xf6f5ff:0xfff0da);
     this.ambient.color.setHex(stoneLight?0xf1f4ff:0xfff9eb);
-    aimHeadLamp(this.headLamp,side,Boolean(side?.dark)&&!world);
+    aimHeadLamp(this.headLamp,side,dark);
     if(world){
       const p=travelPosition(travel);x=(p.x/16-.5)*cell;z=(p.y/16-.5)*cell;y=0;
       if(!this.regions.has(travel.region)){
@@ -161,17 +165,16 @@ export class CampaignStage extends Stage{
       travel.demons.forEach((d,i)=>draw('encounter'+i,this.lib.manifest.actors,this.lib.manifest.actors.frames[d.kind][(travel.clock>>3)&1],(d.x/16-.5)*cell,(d.y/16-.5)*cell));
       viewH=Math.max(112,Math.min(144,110/aspect));this.theatre.background=new T.Color('#d2c4a2');
     }else{
-      const dark=side?.dark||false;
-      if(!hall)this.roomSet(room,side,theme);
-      if(!hall&&this.streetWater)this.streetWater.material.uniforms.time.value=side.tick/60;
+      if(!hall&&!dark){
+        this.roomSet(room,side,theme);
+        if(this.streetWater)this.streetWater.material.uniforms.time.value=side.tick/60;
+      }
       const townSky={town:townSkyColor(side?.townId),house:'#a29278',cellar:'#536469'};
-      this.theatre.background=new T.Color(hall?'#cdbda4':dark?'#09090d':theme==='palace'?(side.slot===0?'#b5c9d4':'#535e5c'):theme==='cave'?'#363646':townSky[theme]??outdoorColors[theme]?.sky??room.backgroundcolor);
+      this.theatre.background=new T.Color(hall?'#cdbda4':dark?'#000000':theme==='palace'?(side.slot===0?'#b5c9d4':'#535e5c'):theme==='cave'?'#363646':townSky[theme]??outdoorColors[theme]?.sky??room.backgroundcolor);
       if(!hall&&!dark){
         const sky=skyInk(this.drawingRoom.backgroundcolor);
         this.theatre.background.lerp(sky,theme==='town'?.45:.89);
       }
-      // The unlit cavern conceals its terrain until the player obtains the candle.
-      if(!hall)this.floor.visible=!dark;
       if(dark){this.ambient.intensity=0;this.key.intensity=0;}
       else if(!hall&&this.interiorLamp){
         this.practical.position.copy(this.interiorLamp);this.practical.intensity=420;
@@ -189,7 +192,7 @@ export class CampaignStage extends Stage{
         }
       }
       if(side){
-        const decor=hall?[]:this.lib.catalog.decorations?.rooms[side.group+':'+side.slot]??[];
+        const decor=hall||dark?[]:this.lib.catalog.decorations?.rooms[side.group+':'+side.slot]??[];
         for(const [i,d] of decor.entries()){
           const sheet=this.lib.catalog.decorations,f=sheet.frames[d.kind];
           if(f)this.figures.sprite('furnishing'+i,sheet,f.poses?.[Math.floor(side.tick/(f.frameTicks??6))%f.poses.length]??f,d.x+f.width/2,-d.y-f.height,{z:-1});

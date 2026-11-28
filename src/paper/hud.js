@@ -26,7 +26,7 @@ export function campaignHud(node,s,lib){
   if(c?.castle)hint='出神殿后向东北，寻找穿山洞口';
   else if(s.mode==='world'&&w.region==='west-hyrule'&&!p.clearedPalaces.includes(1)){
     const map=lib.maps[w.region];hint=palaceSide(map).has(w.y*map.width+w.x)?'向东北前往第一宫殿　62, 2':'前往东北洞口　55, 16';
-  }else if(c?.group==='west-hyrule'&&c.slot===7)hint=(s.side.dark?'无蜡烛 · 地形隐入黑暗　':'')+(c.areaSlot===10?'向右返回神殿一侧':'向左穿过洞穴');
+  }else if(c?.group==='west-hyrule'&&c.slot===7)hint=(s.side.dark?'无蜡烛 · 仅可见微弱轮廓　':'')+(c.areaSlot===10?'向右返回神殿一侧':'向左穿过洞穴');
   else if(s.side?.dark)hint='黑暗洞穴 · 蜡烛可以照亮地形';
   else if(c?.palaceId===1&&c.slot===0)hint='找到升降台，按 ↓ 进入宫殿内部';
   const guide=document.getElementById('route-guide');
