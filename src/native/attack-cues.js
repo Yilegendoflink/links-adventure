@@ -11,6 +11,7 @@ export function attackWarnings(side,actor){
   if(actor.dead||actor.despawned||actor.hidden||actor.invisible||actor.intangible)return empty;
   if(actor.kind==='dark_link'){
     const windup=actor.attackWindup;
+    if(windup?.kind==='spin'||windup?.kind==='volley')return empty;
     const remaining=windup?.releaseAge-actor.age;
     if(actor.hit>20||!(remaining>0&&remaining<=attackWarningTicks))return empty;
     return [{low:windup.low,remaining}];

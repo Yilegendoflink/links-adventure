@@ -1,17 +1,13 @@
 import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {bladeBounds,shieldBounds} from '../native/combat-boxes.js';
-import {hasBlade,linkPose} from '../native/link-poses.js';
+import {hasBlade} from '../native/link-poses.js';
+import {darkLinkEyeOffset} from '../native/dark-link-effects.js';
 import {groundBelow} from '../native/side-physics.js';
+import {createShieldCage,poseShieldCage} from '../native/shield-cage.js';
 
 const TAU=2*Math.PI;
 const thunderTicks=53;
 const shadowEyeTicks=13;
-// The visible eye in the side profile, measured from the feet in each atlas pose.
-const shadowEyeDefault=[1.5,26.5];
-const shadowEyeOffsets={
-  [linkPose.walk[1]]:[2.5,25.5], [linkPose.stab]:[8.5,24.5], [linkPose.duck]:[3.5,21.5]
-};
 const shape={spark:0,trail:1,mist:2,flame:3,heal:4,lightning:5,veil:6,ring:7};
 const color={
   frost:new T.Color('#bbfff6'),mint:new T.Color('#60dacf'),ice:new T.Color('#e3f9ff'),
@@ -84,38 +80,10 @@ function particles(){
   return {mesh,tint,style,maximum};
 }
 
-function bipyramid() {
-  const points=[0,19,0,0,-19,0];
-  for(let i=0;i<3;i++)points.push(Math.cos(i*TAU/3)*15,0,Math.sin(i*TAU/3)*15);
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  geometry.setIndex([0,2,3,0,3,4,0,4,2,1,3,2,1,4,3,1,2,4]);
-  const cage=new T.Group();
-  const faces=new T.Mesh(geometry,new T.MeshBasicMaterial({
-    color:'#39bca9',side:T.DoubleSide,transparent:true,opacity:.09,depthWrite:false,forceSinglePass:true
-  }));
-  const outline=new T.EdgesGeometry(geometry),position=outline.getAttribute('position');
-  const segments=[],start=new T.Vector3(),end=new T.Vector3(),axis=new T.Vector3(0,1,0);
-  for(let i=0;i<position.count;i+=2){
-    start.fromBufferAttribute(position,i);end.fromBufferAttribute(position,i+1);
-    const axisOfEdge=end.clone().sub(start);
-    const cylinder=new T.CylinderGeometry(.28,.28,axisOfEdge.length(),5);
-    cylinder.applyQuaternion(new T.Quaternion().setFromUnitVectors(axis,axisOfEdge.normalize()));
-    const center=start.clone().lerp(end,.5);
-    cylinder.translate(center.x,center.y,center.z);segments.push(cylinder);
-  }
-  const edges=new T.Mesh(mergeGeometries(segments),new T.MeshBasicMaterial({
-    color:'#aaf5eb',transparent:true,depthWrite:false,opacity:.65
-  }));
-  outline.dispose();for(const segment of segments)segment.dispose();
-  for(const mesh of [faces,edges]){mesh.frustumCulled=false;mesh.renderOrder=6;cage.add(mesh);}
-  return {cage,faces,edges};
-}
-
 export class SpellEffects {
   constructor(parent,layer){
     this.root=new T.Group();parent.add(this.root);
-    this.pool=particles();this.shield=bipyramid();
+    this.pool=particles();this.shield=createShieldCage();
     this.root.add(this.pool.mesh,this.shield.cage);
     this.root.traverse(object=>object.layers.set(layer));
     this.marker=new T.Object3D();
@@ -164,7 +132,10 @@ export class SpellEffects {
     const sprite=figures?.get('shadow-link'+index);
     if(!sprite?.visible){trail.length=0;return;}
     const actor=side.actors[index],tick=side.tick;
-    const [offsetX,offsetY]=shadowEyeOffsets[actor.frame]??shadowEyeDefault;
+    const warning=actor.attackWindup?.kind;
+    if(warning==='spin'||warning==='volley'){trail.length=0;return;}
+    const shielded=actor.shieldSince!==undefined;
+    const [offsetX,offsetY]=darkLinkEyeOffset(actor.frame);
     const x=sprite.position.x+actor.facing*offsetX,y=sprite.position.y+offsetY,z=sprite.position.z+2.6;
     const last=trail.at(-1);
     if(last&&(last.facing!==actor.facing||Math.hypot(actor.x-last.bodyX,actor.y-last.bodyY)>20))trail.length=0;
@@ -176,13 +147,13 @@ export class SpellEffects {
       const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
       const px=(a.x+b.x)*.5,py=(a.y+b.y)*.5,angle=Math.atan2(dy,dx);
       const life=fade(tick-a.tick,shadowEyeTicks);
-      this.mark(px,py,z,length+3.4,3.2,angle,color.crimson,.72*life,shape.trail);
-      this.mark(px,py,z+.05,length+1.8,1.65,angle,color.vermilion,.56*life**1.35,shape.trail);
-      this.mark(px,py,z+.08,length+1.1,.86,angle,color.gold,.53*life**2.5,shape.trail);
+      this.mark(px,py,z,length+3.4,3.2,angle,shielded?color.crimson:color.ember,.72*life,shape.trail);
+      this.mark(px,py,z+.05,length+1.8,1.65,angle,shielded?color.vermilion:color.gold,.56*life**1.35,shape.trail);
+      this.mark(px,py,z+.08,length+1.1,.86,angle,shielded?color.rose:color.lemon,.53*life**2.5,shape.trail);
     }
-    this.mark(x,y,z+.1,6.5,4.5,0,color.crimson,.65,shape.mist);
-    this.mark(x,y,z+.12,3.9,2.7,0,color.ember,.82,shape.mist);
-    this.mark(x,y,z+.16,2.25,1.65,-.1,color.lemon,1);
+    this.mark(x,y,z+.1,6.5,4.5,0,shielded?color.crimson:color.ember,.65,shape.mist);
+    this.mark(x,y,z+.12,3.9,2.7,0,shielded?color.vermilion:color.gold,.82,shape.mist);
+    this.mark(x,y,z+.16,2.25,1.65,-.1,shielded?color.rose:color.lemon,1);
   }
   orbit(x,y,z,t,n,radius,rise,inks,strength,look=shape.spark){
     for(let i=0;i<n;i++){
@@ -315,7 +286,7 @@ export class SpellEffects {
   }
   draw(side,camera,room,figures){
     this.setSide(side);this.count=0;
-    const {cage,faces,edges}=this.shield;
+    const {cage}=this.shield;
     cage.visible=Boolean(side&&!side.dead&&side.effects.shield);
     if(side&&!side.dead){
       const {hero,effects,tick}=side,t=tick/60,x=hero.x,y=-hero.y;
@@ -328,12 +299,13 @@ export class SpellEffects {
         this.tick=tick;this.grounded=hero.grounded;
       }
       if(cage.visible){
-        const pulse=fade(age('shield'),29);
-        cage.position.set(x,y+(hero.crouch?10:15),5);
-        cage.rotation.set(.12,t*.9,.17);
-        cage.scale.setScalar(1+pulse*.14);
-        faces.material.opacity=.10+pulse*.17;edges.material.opacity=.59+pulse*.32;
+        const pulse=poseShieldCage(this.shield,x,y+(hero.crouch?10:15),t,age('shield'));
         this.orbit(x,y+3,7,t,10,13,28,[color.frost,color.mint],.58+pulse*.38);
+      }
+      const shadow=side.actors.find(a=>a.kind==='dark_link'&&a.shieldSince!==undefined&&!a.dead&&!a.hidden&&!a.invisible);
+      if(shadow){
+        const pulse=fade(shadow.age-shadow.shieldSince,29);
+        this.orbit(shadow.x,-shadow.y+3,7,t,10,13,28,[color.rose,color.crimson],.58+pulse*.38);
       }
       if(effects.jump){
         const pulse=fade(age('jump'),23);

@@ -19,7 +19,11 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,liftCages
     side.actors.forEach((a,i)=>{
       if(a.dead || a.hidden || a.invisible || (liftCages&&a.kind==='elevator'))return;
       const hit=hitAppearance(side,a),x=a.x+(hit?.offset??0),white=hit?.white;
-      if(a.drawHero){sprite("shadow-link"+i,lib.hero,atlasPose(lib.hero,a.frame??3,a.facing),x,a.y,{tint:"#382744",white});return;}
+      if(a.drawHero){
+        const shake=a.stance==='spinRecover'?Math.round(Math.sin(a.age*2.1)*2):0;
+        sprite("shadow-link"+i,lib.hero,atlasPose(lib.hero,a.frame??3,a.facing),x+shake,a.y,{tint:"#382744",white});
+        return;
+      }
       const sheet=lib.actors[style];
       const atlas=sheet.frames[a.id];
       if(atlas){
@@ -64,7 +68,7 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,liftCages
     else {const pose=side.dead?library.scenes.death.heroFrame:h.frame??3;
       sprite('link',lib.hero,atlasPose(lib.hero,pose,h.facing),x,h.y-(!h.grounded && pose===6?4:0),opts);}
     side.shots?.forEach((s,i)=>{
-      if(s.dead || (blueSword && s.kind==='sword' && s.owner==='hero'))return;
+      if(s.dead || s.kind==='dark_link_wave' || (blueSword && s.kind==='sword' && s.owner==='hero'))return;
       if(s.kind==="chain"){
         const anchor=side.actors.find(a=>a.key===s.anchor && !a.dead);
         if(anchor && lib.projectiles){const x=anchor.x,y=anchor.y-23,steps=Math.floor(Math.hypot(s.x-x,s.y-y)/7);

@@ -342,7 +342,7 @@ export function shot(side, owner, kind, x, y, vx, vy = 0, damage = 1) {
   side.shots.push({ owner, kind, x, y, vx, vy, damage, facing: Math.sign(vx) || 1, halfWidth: 4, height: 5, age: 0, dead: false });
 }
 
-export function updateActor(e, side, room, profile, visuals) {
+export function updateActor(e, side, room, profile, visuals, events) {
   if (e.dead || e.despawned) return;
   const table = family(side.group);
   // Decrement NES $0504,X per-frame action timer when active.
@@ -376,7 +376,7 @@ export function updateActor(e, side, room, profile, visuals) {
     return spawn;
   };
 
-  if (e.behavior === 'boss') { stepBoss(e, side, room, shot); return; }
+  if (e.behavior === 'boss') { stepBoss(e, side, room, shot, events); return; }
   if (e.behavior === 'helmet') { updateFloatingHelmet(e, side, room); return; }
   if (e.behavior === 'npc' || e.kind === 'townsfolk_source') {
     updateTownNpc(e, side, room, profile, visuals, makeChild);

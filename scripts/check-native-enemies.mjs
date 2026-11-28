@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {inflateSync} from 'node:zlib';
+import {Group} from 'three';
 import {normalizeRoom} from '../public/game-art/tiled.js';
 import {createProfile,createSide,stepSide} from '../src/native/side.js';
 import {family,makeActor,restoreActorState,updateActor} from '../src/native/side-actors.js';
@@ -8,6 +9,8 @@ import {drawSideCast} from '../src/native/cast.js';
 import {enemyBounds,intersects,bladeBounds,meleeStrike} from '../src/native/combat-boxes.js';
 import {getNesY,setNesY} from '../src/native/enemies/shared.js';
 import {bossHit} from '../src/native/side-bosses.js';
+import {darkLinkSpinArea,darkLinkSpinHits} from '../src/native/dark-link-combat.js';
+import {DarkLinkEffects} from '../src/native/dark-link-effects.js';
 import {attackWarnings,attackWarningTicks,rebonackCanFire} from '../src/native/attack-cues.js';
 import {roomHits} from '../src/native/hit-feedback.js';
 import {castSpell} from '../src/native/progression.js';
@@ -507,6 +510,103 @@ for(const release of [55,72]){
   }
   side.tick++;updateActor(enemy,side,room,profile,visuals);
   assert.equal(meleeStrike(enemy)?.y,enemy.y-10);
+}
+
+// Dark Link casts once at half health, then needs eight more effective hits.
+{
+  const group='great-palace',palaceId=7,style='palace-7';
+  const room={...testRoom,group,style},visuals=catalog.actors[style].frames;
+  const fight=distance=>{
+    const profile=createProfile('校验'),side=createSide(room,{group,palaceId,visuals},profile);
+    const boss=makeActor({id:35,x:168,y:144},0,side,room,profile,visuals);
+    Object.assign(boss,{stage:'duel',hidden:false,grounded:true,age:100,vy16:0,vx16:0});
+    setNesY(boss,176);
+    Object.assign(side.hero,{x:boss.x-distance,y:160,invincible:99,grounded:true});
+    side.actors=[boss];side.tick=90;side.random.fill(0);
+    return {profile,side,boss};
+  };
+  const {profile,side,boss}=fight(60);
+  let casts=0;
+  for(let i=1;i<=12;i++){
+    Object.assign(boss,{hit:0,stance:'idle',decision:999,vy16:0});
+    setNesY(boss,176);
+    side.shots.push({owner:'hero',kind:'reflection',x:boss.x,y:boss.y-16,
+      vx:0,vy:0,age:0,facing:1,damage:8,halfWidth:3,height:4});
+    casts+=stepSide(side,room,profile,{},visuals).filter(e=>e.type==='sound'&&e.name==='magic').length;
+    assert.equal(boss.hp,i<=4?8-i:4-(i-4)*.5);
+    assert.equal(boss.shieldSince!==undefined,i>=4);
+    assert.equal(boss.dead,i===12);
+  }
+  assert.equal(casts,1,'Shield activation plays magic once');
+
+  const simulate=({side,profile,boss},frames,check)=>{
+    for(let i=0;i<frames;i++){
+      side.tick++;updateActor(boss,side,room,profile,visuals);
+      check?.(i);
+    }
+  };
+  const spin=fight(30);
+  Object.assign(spin.boss,{hp:4,shieldSince:0});
+  simulate(spin,1);
+  assert.equal(spin.boss.attackWindup.kind,'spin');
+  assert.deepEqual(attackWarnings(spin.side,spin.boss),[],'Special moves have their own eye cues');
+  simulate(spin,17,()=>assert.equal(spin.boss.stance,'windup'));
+  const x=spin.boss.x,facings=new Set();
+  const spinEffects=[0,2].map(layer=>new DarkLinkEffects(new Group(),layer,layer!==0));
+  simulate(spin,180,i=>{
+    assert.equal(spin.boss.stance,'spin');
+    assert.equal(spin.boss.x,x);
+    facings.add(spin.boss.facing);
+    if(i!==0)return;
+    const area=darkLinkSpinArea(spin.boss);
+    const hits=(dx,dy)=>darkLinkSpinHits(area,{x:area.x+dx,y:area.y+dy,halfWidth:0,height:0});
+    for(const direction of [-1,1]){
+      assert(hits(40*direction,0),'Spin reaches exactly 40 pixels on both sides');
+      assert(!hits(40.01*direction,0),'Spin stops beyond its horizontal edge');
+      assert(hits(0,10.5*direction),'Spin reaches the top and bottom of the ellipse');
+      assert(!hits(0,10.51*direction),'Spin stops beyond its vertical edge');
+      assert(!hits(38*direction,10),'The unlit corner outside the ellipse does not hit');
+    }
+    for(const effect of spinEffects){
+      effect.draw(spin.side);
+      assert.equal(effect.spin.visible,true);
+      assert.deepEqual([effect.spin.position.x,-effect.spin.position.y,effect.spin.scale.x,effect.spin.scale.y],
+        [area.x,area.y,area.radiusX*2,area.radiusY*2],'The effect matches the active hit area');
+    }
+  });
+  assert.equal(facings.size,2,'Spin repeatedly flips the portrait');
+  simulate(spin,90,i=>{
+    assert.equal(spin.boss.stance,'spinRecover');
+    assert.equal(spin.boss.x,x,'The recovery stays in place');
+    if(i!==0)return;
+    assert.equal(darkLinkSpinArea(spin.boss),null);
+    for(const effect of spinEffects){
+      effect.draw(spin.side);
+      assert.equal(effect.spin.visible,false,'The attack effect ends with the hit area');
+    }
+  });
+  simulate(spin,1);
+  assert.equal(spin.boss.specialAttack,undefined);
+  for(const direction of [-1,1])for(const [distance,recover,damaged] of [[39,false,true],[48,false,false],[39,true,false]]){
+    const {side,profile,boss}=fight(direction*distance);
+    Object.assign(boss,{hp:4,shieldSince:0,
+      specialAttack:{kind:'spin',startAge:boss.age-(recover?180:0),facing:1}});
+    side.hero.invincible=0;profile.lifeLevel=8;
+    stepSide(side,room,profile,{},visuals);
+    assert.equal(profile.hp<profile.maxHp,damaged,'The live hit follows the spin area and phase');
+  }
+
+  const volley=fight(90);
+  Object.assign(volley.boss,{hp:4,shieldSince:0});
+  simulate(volley,1);
+  assert.equal(volley.boss.attackWindup.kind,'volley');
+  simulate(volley,17,()=>assert.equal(volley.side.shots.length,0));
+  const burst=[];
+  simulate(volley,17,i=>{
+    if(volley.side.shots.length>burst.length)burst.push(i);
+  });
+  assert.deepEqual(burst,[0,8,16]);
+  assert(volley.side.shots.every(s=>s.kind==='dark_link_wave'&&s.vx<0));
 }
 
 // Dark Link's feet and hurtbox share the room floor after landing and reloading.

@@ -3,6 +3,7 @@ import {drawSideCast,travelerSprite} from './cast.js';
 import {ImpactBursts} from './impact-burst.js';
 import {AttackFlashes} from './attack-flashes.js';
 import {DarkLinkMist} from './dark-link-mist.js';
+import {DarkLinkEffects} from './dark-link-effects.js';
 import {CaveContours} from './cave-contours.js';
 import {CombatPreload} from './combat-preload.js';
 import {cameraKick} from './hit-feedback.js';
@@ -42,6 +43,7 @@ export class Stage {
     this.impacts=new ImpactBursts(this.scene);
     this.attackFlashes=new AttackFlashes(this.scene);
     this.darkLinkMist=new DarkLinkMist(this.scene);
+    this.darkLinkEffects=new DarkLinkEffects(this.scene);
     this.caveContours=new CaveContours(this.scene);
     this.canvas=canvas;
     if(printed){
@@ -170,6 +172,7 @@ export class Stage {
     this.impacts.draw(effectSide);
     this.attackFlashes.draw(effectSide);
     this.darkLinkMist.draw(effectSide);
+    this.darkLinkEffects.draw(effectSide);
     if(this.light && this.lastSide!==side){this.light.reset();this.lastSide=side;}
     if(this.light)this.light.root.visible=Boolean(effectSide);
     for(const obj of this.objects.values())obj.visible=false;

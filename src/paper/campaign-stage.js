@@ -21,6 +21,7 @@ import {SpellEffects} from './spell-effects.js';
 import {ImpactBursts} from '../native/impact-burst.js';
 import {AttackFlashes} from '../native/attack-flashes.js';
 import {DarkLinkMist} from '../native/dark-link-mist.js';
+import {DarkLinkEffects} from '../native/dark-link-effects.js';
 import {CaveContours} from '../native/cave-contours.js';
 import {CombatPreload} from '../native/combat-preload.js';
 import {cameraKick} from '../native/hit-feedback.js';
@@ -50,6 +51,7 @@ export class CampaignStage extends Stage{
     this.paperImpacts=new ImpactBursts(this.theatre,effectLayer);
     this.paperAttackFlashes=new AttackFlashes(this.theatre,effectLayer);
     this.paperDarkLinkMist=new DarkLinkMist(this.theatre,effectLayer);
+    this.paperDarkLinkEffects=new DarkLinkEffects(this.theatre,effectLayer,true);
     this.paperCaveContours=new CaveContours(this.theatre);
     this.spellEffects=new SpellEffects(this.theatre,effectLayer);
     this.paperCombat=new CombatPreload(this.theatre,lib,this.paperImpacts,this.beams,this.figures.combatFrame.bind(this.figures),effectLayer);
@@ -120,6 +122,7 @@ export class CampaignStage extends Stage{
     const hasAttackFlashes=this.paperAttackFlashes.draw(mode==='side'&&!state.interlude&&!dark?side:null);
     this.paperCaveContours.draw(dark?room:null,side);
     const hasMist=this.paperDarkLinkMist.draw(mode==='side'&&!state.interlude?side:null);
+    const hasDarkLink=this.paperDarkLinkEffects.draw(mode==='side'&&!state.interlude&&!dark?side:null);
     if(mode==='title'){
       this.endingPage.hidden=true;
       this.drawTitle();
@@ -219,7 +222,7 @@ export class CampaignStage extends Stage{
     if(world)this.key.position.copy(this.key.target.position).addScaledVector(sunDirection,157);
     else this.key.position.set(x-65,y+125,z+110);
     const hasSpellEffects=this.spellEffects.draw(mode==='side'?side:null,lens,room,this.figures.meshes);
-    const hasEffects=hasAttackFlashes||hasMist||hasImpacts||hasSpellEffects||this.figures.hasEffects||!world&&!ending&&this.beams.trails.size>0;
+    const hasEffects=hasAttackFlashes||hasMist||hasDarkLink||hasImpacts||hasSpellEffects||this.figures.hasEffects||!world&&!ending&&this.beams.trails.size>0;
     const draw=(warm=false)=>{
       const render=()=>this.tiltShift.render(this.theatre,lens,world?x:side?.hero.x??384,
         world?7:-(side?.hero.y??176)+15,world?z:4,warm||hasEffects);

@@ -1,5 +1,6 @@
 import { clamp } from './side-physics.js';
-import {attackWarningTicks,rebonackCanFire} from './attack-cues.js';
+import {rebonackCanFire} from './attack-cues.js';
+import {hitDarkLink,stepDarkLink} from './dark-link-combat.js';
 import {
   getNesY,
   nesFaceLink,
@@ -79,7 +80,7 @@ export function bossDamage(e, side, kind, box) {
   return true;
 }
 
-export function bossHit(e, side) {
+export function bossHit(e, side, events) {
   if (e.kind === 'rebonack' && e.stage === 'mounted' && e.hp <= 0x24) {
     // PRG4 $B009: knocked off horse when HP drops below $24 (36).
     e.stage = 'onFoot';
@@ -127,15 +128,7 @@ export function bossHit(e, side) {
       phase: n,
     });
   }
-  if (e.kind === 'dark_link') {
-    delete e.attackWindup;
-    e.hit = 56;
-    e.stance = 'recoil';
-    e.vy16 = -0x30;
-    e.vx16 = -e.facing * 0x10;
-    e.vx = e.vx16 / 16;
-    e.vy = e.vy16 / 16;
-  }
+  if (e.kind === 'dark_link') hitDarkLink(e,events);
 }
 
 function stepKnightWalk(e, side, room, launch, rand, reachFar = 0x60, reachMid = 0x20, isGooma = false) {
@@ -201,7 +194,7 @@ function stepKnightWalk(e, side, room, launch, rand, reachFar = 0x60, reachMid =
   if ((e.nesFlags ?? 0) & 4) nesSnapFloor(e);
 }
 
-export function stepBoss(e, side, room, launch) {
+export function stepBoss(e, side, room, launch, events) {
   const h = side.hero;
   const t = e.age;
   const rand = nesRand(side, e);
@@ -422,70 +415,8 @@ export function stepBoss(e, side, room, launch) {
       break;
     }
 
-    case 'dark_link': {
-      // PRG5 $97C6.
-      if (e.stage === 'appear') {
-        e.hidden = t < 30;
-        e.stance = 'rise';
-        e.frame = 0;
-        if (t === 30) {
-          e.vy16 = -4;
-          e.vx16 = 0x13;
-        }
-        if (t > 30) {
-          nesMoveX(e);
-          nesGravity(e);
-          if (getNesY(e) >= 0xa0) {
-            setNesY(e, 0xa0);
-            e.vy16 = 0;
-            e.stage = 'duel';
-          }
-        }
-        break;
-      }
-      if (e.hit > 20) {
-        delete e.attackWindup;
-        e.stance = 'recoil';
-        e.vx *= 0.91;
-        e.vx16 = Math.round(e.vx * 16);
-        nesProbeTiles(e, room, side);
-        if (!((e.nesFlags ?? 0) & 3)) nesMoveX(e);
-        nesGravity(e);
-        if ((e.nesFlags ?? 0) & 4) nesSnapFloor(e);
-        break;
-      }
-      const { dirIdx, dxByte } = nesFaceLink(e, side);
-      const absDx = Math.abs(toInt8(dxByte));
-      if(e.attackWindup){
-        if(t>=e.attackWindup.releaseAge){
-          e.armorLow=e.attackWindup.low;
-          delete e.attackWindup;
-          e.stance='stab';e.decision=t+10+(rand&15);
-          nesSpawnSwordStrike(side,e,'slash',[0x1a,-0x1a][dirIdx],[10,-10][dirIdx],e.armorLow);
-        }
-      }else if (!e.decision || t >= e.decision) {
-        e.decision = t + 10 + (rand & 15);
-        e.armorLow = Boolean(nesRand(side, e, 1) & 1);
-        e.stance = absDx < 0x27 ? (nesRand(side, e, 2) & 1 ? 'guard' : 'stab') : 'advance';
-        if (h.vy < 0 && e.grounded && (nesRand(side, e, 1) & 3)) {
-          e.stance = 'dodge';
-          e.vy16 = -0x3c;
-        }
-        if (h.attack && absDx < 0x2a && !(rand & 3)) e.stance = 'stab';
-        if (e.stance === 'stab') {
-          e.stance='windup';e.attackWindup={releaseAge:t+attackWarningTicks,low:e.armorLow};
-        }
-      }
-      e.vx16 = absDx > 0x19 ? [20, -20][dirIdx] : e.stance === 'stab' ? [10, -10][dirIdx] : [-6, 6][dirIdx];
-      e.vx = e.vx16 / 16;
-      e.frame = e.stance === 'stab' ? 5 : !e.grounded ? (e.vy < 0 ? 6 : 2) : e.armorLow ? 6 : Math.floor(t / 7) % 3;
-      nesProbeTiles(e, room, side);
-      if (!((e.nesFlags ?? 0) & 3)) nesMoveX(e);
-      nesGravity(e);
-      if ((e.nesFlags ?? 0) & 4) nesSnapFloor(e);
-      e.x = clamp(e.x, low, high);
-      break;
-    }
+    case 'dark_link':
+      return stepDarkLink(e,side,room,rand,events);
   }
 }
 

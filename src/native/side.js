@@ -7,6 +7,7 @@ import { family,makeActor,syncSpawns,updateActor,shot } from './side-actors.js';
 import { gainXP,levelChoices,takeItem } from './progression.js';
 import { speak,prepareTownRoom } from './side-town.js';
 import { bossDamage,bossHit } from './side-bosses.js';
+import {darkLinkSpinArea,darkLinkSpinHits} from './dark-link-combat.js';
 export { createProfile,SPELLS,spellCost,castSpell,levelChoices,applyLevel } from './progression.js';
 
 const sound=(events,name)=>events.push({type:'sound',name});
@@ -228,9 +229,9 @@ function hurtEnemy(e,damage,side,p,events,kind,box){
   const hero=side.hero;
   if(kind==='sword'&&e.behavior==='guard'&&e.facing!==hero.facing &&
     hero.strike==='forward'&&e.armorLow===hero.crouch) { sound(events,'blocked');return; }
-  e.hp-=e.kind==='dark_link'?1:damage;e.hit=0x30;
+  e.hp-=e.kind==='dark_link'?(e.shieldSince===undefined?1:.5):damage;e.hit=0x30;
   if((e.otherAttr&0x80)===0&&!e.boss)e.recoil16=(box?.vx>0||hero.facing>0)?12:-12;
-  if(e.boss)bossHit(e,side);
+  if(e.boss)bossHit(e,side,events);
   recordHit(side,e,Math.sign(box?.vx)||Math.sign(e.x-hero.x)||hero.facing,box && box.y-box.height*.5);
   if(hero.strike==='down' && kind==='sword')hero.vy=-2.3;
   sound(events,'hit');
@@ -325,6 +326,8 @@ function touchObjects(side,room,p,input,events) {
       }else if(intersects(player,body))harm(side,p,a,events);
     }
     if(!a.dead&&!a.hit&&intersects(player,target))harm(side,p,a,events);
+    const spin=darkLinkSpinArea(a);
+    if(spin&&darkLinkSpinHits(spin,player))harm(side,p,a,events);
     const shieldActive=!hasBlade(h.frame)&&!side.effects.fairy;
     const shield=shieldActive?shieldBounds(h):null;
     if(!a.dead&&a.kind==='moblin_small'&&!a.hit){
@@ -387,7 +390,7 @@ function tickShots(side,room,p,events,visuals){
     }else if(s.kind==='boomerang'&&s.age===35)s.vx*=-1;
     const hitTile=s.kind!=='chain'&&blocked(room,side,s.x,s.y-2);
     if(s.x<side.cameraX-20||s.x>side.cameraX+276||s.y>room.heightPx+8||
-       s.age>(s.kind==='sword'?18:s.kind==='slash'||s.kind==='club'?12:150) || hitTile){
+       s.age>(s.kind==='sword'?18:s.kind==='slash'||s.kind==='club'?12:s.kind==='dark_link_wave'?60:150) || hitTile){
       // PRG4 $98F8: dripping column drop spawns a hopping Bot on floor impact.
       if(hitTile&&s.kind==='drop'&&side.actors.filter(a=>!a.dead&&!a.despawned&&a.kind!=='elevator').length<6){
         const bot=makeActor({id:4,x:Math.floor(s.x)-8,y:(Math.floor(s.y)&~15)-16},side.actors.length,side,room,p,visuals);
@@ -513,7 +516,7 @@ export function stepSide(side,room,profile,input={},visuals) {
   stepHero(side,room,profile,input,events);
   if(!side.dead){
     const currentCount=side.actors.length;
-    for(let i=0;i<currentCount;i++)updateActor(side.actors[i],side,room,profile,visuals);
+    for(let i=0;i<currentCount;i++)updateActor(side.actors[i],side,room,profile,visuals,events);
     syncSpawns(side,room,profile,visuals,false);
     if(!side.bossEngaged)side.bossEngaged=side.actors.some(e=>e.boss&&!e.dead&&Math.abs(e.x-side.hero.x)<150);
     touchObjects(side,room,profile,input,events);
