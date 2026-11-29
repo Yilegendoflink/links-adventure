@@ -17,6 +17,7 @@ import {legacyProfiles} from './legacy.js';
 import {regionNames} from './world.js';
 import {buildLibrary} from './library.js';
 import {readSlot,changeSlot,packSave,unpackSave,download} from '../storage.js';
+import {mountTouchJoystick} from './touch-joystick.js';
 
 const el=id=>document.getElementById(id),lib=new ArtLibrary(),audio=new NativeMusic();
 const slots=[null,null,null],held=new Map(),profileKeys=[0,1,2].map(i=>'hyrule.native.profile.'+i);
@@ -56,6 +57,7 @@ function action(label,fn,cls=''){
 }
 function clearInput(){
   held.clear();
+  touchJoystick.reset();
   if(game?.state.side)game.state.side.previous={};
   document.querySelectorAll('.held').forEach(x=>x.classList.remove('held'));
 }
@@ -675,20 +677,64 @@ window.addEventListener('keydown',e=>{
 });
 function release(name,source){key(name,source,false);if(name==='select')key('b',source,false);}
 window.addEventListener('keyup',e=>{if(keys[e.code])release(keys[e.code],e.code);});
+const stickSource=Symbol('touch joystick');
+const touchJoystick=mountTouchJoystick(el('touch-joystick'),{
+  context(){
+    if(!activeGame()||busy||libraryOpen||game.loading||scroll.open||el('game-menu').open||
+       el('choice').open||worldAtlas.open)return null;
+    return levelOffer.hidden?'game':'level';
+  },
+  press(direction,mode){
+    if(mode==='level')levelInput(direction);
+    else{
+      if(!running)resume();
+      key(direction,stickSource,true);
+    }
+  },
+  release:direction=>release(direction,stickSource)
+});
+const directionMode=el('direction-mode'),touchDpad=el('touch-dpad');
+const directionSetting='hyrule.native.touch-direction';
+let useJoystick=false;
+try{useJoystick=localStorage.getItem(directionSetting)==='joystick';}catch{}
+function showTouchDirection(){
+  touchDpad.hidden=useJoystick;el('touch-joystick').hidden=!useJoystick;
+  directionMode.textContent=useJoystick?'方向：摇杆':'方向：轮盘';
+  directionMode.setAttribute('aria-pressed',String(useJoystick));
+  directionMode.title=useJoystick?'切换为八方向轮盘':'切换为虚拟摇杆';
+}
+directionMode.onclick=event=>{
+  touchJoystick.reset();
+  for(const name of ['up','down','left','right']){
+    for(const source of held.get(name)??[])if(typeof source==='number')release(name,source);
+  }
+  for(const button of touchDpad.querySelectorAll('[data-pad]')){
+    button.classList.remove('held');
+  }
+  useJoystick=!useJoystick;showTouchDirection();
+  try{localStorage.setItem(directionSetting,useJoystick?'joystick':'dpad');}catch{}
+  if(running&&event.detail)el('screen').focus({preventScroll:true});
+};
+showTouchDirection();
 for(const b of document.querySelectorAll('[data-pad]')){
-  const name=b.dataset.pad;
+  const directions=b.dataset.pad.split('-'),name=directions[0],pointers=new Set();
   b.onpointerdown=e=>{
     e.preventDefault();
     if(scroll.open){if(name==='a'||name==='b')scroll.advance();return;}
     if(busy||el('game-menu').open||el('choice').open||worldAtlas.open)return;
     if(!levelOffer.hidden){
-      if(levelInput(name)){b.setPointerCapture(e.pointerId);b.classList.add('held');}
-      return;
+      if(!levelInput(name))return;
+    }else{
+      if(!running&&activeGame())resume();
+      for(const direction of directions)key(direction,e.pointerId,true);
     }
-    if(!running&&activeGame())resume();
-    b.setPointerCapture(e.pointerId);b.classList.add('held');key(name,e.pointerId,true);
+    pointers.add(e.pointerId);b.setPointerCapture(e.pointerId);b.classList.add('held');
   };
-  const releasePad=e=>{release(name,e.pointerId);if(!held.get(name)?.size)b.classList.remove('held');};
+  const releasePad=e=>{
+    for(const direction of directions)release(direction,e.pointerId);
+    pointers.delete(e.pointerId);
+    if(!pointers.size)b.classList.remove('held');
+  };
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=releasePad;
   b.oncontextmenu=e=>e.preventDefault();
 }

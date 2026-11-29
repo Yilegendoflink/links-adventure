@@ -254,7 +254,7 @@ html, body { overflow-x: clip; }
   .level-offer { right: 6px; width: min(185px,calc(100% - 12px)); }
 
   #station .console-pad {
-    --dpad-key: clamp(46px, 14vw, 64px);
+    --dpad-key: clamp(43px, 13.8vw, 62px);
     --action-key: clamp(58px, 18vw, 82px);
     grid-area: controller;
     display: grid;
@@ -268,7 +268,7 @@ html, body { overflow-x: clip; }
     border-radius: 9px;
     background: linear-gradient(150deg,var(--console-surface),var(--console-bg));
   }
-  .touch-tools { grid-area: tools; display: flex; justify-content: center; gap: 6px; }
+  .touch-tools { grid-area: tools; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
   .touch-tools button {
     display: inline-flex;
     align-items: center;
@@ -280,19 +280,84 @@ html, body { overflow-x: clip; }
     white-space: nowrap;
     font-size: 12px;
   }
+  #direction-mode[aria-pressed="true"] {
+    color: var(--console-gold);
+    border-color: var(--console-gold);
+  }
   .console-pad .dpad {
     grid-area: direction;
     display: grid;
+    position: relative;
     justify-self: start;
     grid-template-columns: repeat(3, var(--dpad-key));
     grid-template-rows: repeat(3, var(--dpad-key));
     gap: 3px;
+    border-radius: 50%;
+    background: var(--pad-cap-dark);
+  }
+  .console-pad .dpad::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    width: 27%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid var(--pad-rim);
+    background: var(--console-surface);
+    box-shadow: inset 0 2px 4px var(--console-shadow);
+    pointer-events: none;
   }
   .console-pad .dpad [data-pad="up"] { grid-area: 1 / 2; }
   .console-pad .dpad [data-pad="left"] { grid-area: 2 / 1; }
   .console-pad .dpad [data-pad="right"] { grid-area: 2 / 3; }
   .console-pad .dpad [data-pad="down"] { grid-area: 3 / 2; }
-  .console-pad .dpad button { display: grid; place-items: center; font-size: clamp(18px,5vw,24px); }
+  .console-pad .dpad [data-pad="up-left"] { grid-area: 1 / 1; border-top-left-radius: 85%; }
+  .console-pad .dpad [data-pad="up-right"] { grid-area: 1 / 3; border-top-right-radius: 85%; }
+  .console-pad .dpad [data-pad="down-left"] { grid-area: 3 / 1; border-bottom-left-radius: 85%; }
+  .console-pad .dpad [data-pad="down-right"] { grid-area: 3 / 3; border-bottom-right-radius: 85%; }
+  .console-pad .dpad button { display: grid; place-items: center; min-width: 0; padding: 0; font-size: clamp(16px,5vw,23px); }
+  .console-pad .dpad [data-pad*="-"] { --key-cap: var(--pad-cap-dark); }
+  .touch-joystick {
+    grid-area: direction;
+    position: relative;
+    justify-self: start;
+    width: min(100%,calc(3 * var(--dpad-key) + 6px));
+    aspect-ratio: 1;
+    touch-action: none;
+    user-select: none;
+    border: 1px solid var(--pad-rim);
+    border-radius: 50%;
+    background: var(--pad-cap-dark);
+    box-shadow: 0 3px 0 var(--console-shadow), inset 0 2px 7px var(--console-shadow);
+  }
+  .stick-guides {
+    position: absolute;
+    inset: 12%;
+    border: 1px solid var(--console-line);
+    border-radius: 50%;
+    background:
+      linear-gradient(var(--pad-rim),var(--pad-rim)) center / 1px 100% no-repeat,
+      linear-gradient(90deg,var(--pad-rim),var(--pad-rim)) center / 100% 1px no-repeat;
+  }
+  .stick-knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 34%;
+    aspect-ratio: 1;
+    border: 1px solid var(--pad-rim);
+    border-radius: 50%;
+    background: var(--pad-cap);
+    box-shadow: 0 3px 0 var(--console-shadow), inset 0 0 0 4px var(--pad-cap-dark);
+    transform: translate(calc(-50% + var(--stick-x,0px)),calc(-50% + var(--stick-y,0px)));
+    transition: transform 105ms ease-out;
+  }
+  .touch-joystick.active .stick-knob {
+    background: var(--pad-active);
+    transition: none;
+  }
+  .stick-guides, .stick-knob { pointer-events: none; }
   .console-pad .ab { grid-area: actions; display: flex; justify-self: end; align-items: center; gap: clamp(5px, 2vw, 12px); }
   .console-pad .ab button {
     width: var(--action-key);
@@ -329,5 +394,5 @@ html, body { overflow-x: clip; }
   #station .console-pad { grid-template: "direction tools actions" auto / minmax(0,1fr) auto minmax(0,1fr); min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .console-pad button, .console-pad .pad-icon { transition: none; }
+  .console-pad button, .console-pad .pad-icon, .stick-knob { transition: none; }
 }

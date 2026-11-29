@@ -42,19 +42,27 @@
           <button id="touch-menu" type="button" disabled><span class="pad-icon" aria-hidden="true">☰</span>菜单</button>
           <button data-pad="select" type="button"><span class="pad-icon" aria-hidden="true">✦</span>魔法</button>
           <button data-pad="start" type="button"><span class="pad-icon" aria-hidden="true">▤</span>背包</button>
+          <button id="direction-mode" type="button" aria-pressed="false">方向：轮盘</button>
         </div>
-        <div class="dpad" role="group" aria-label="方向键">
+        <div id="touch-dpad" class="dpad" role="group" aria-label="八方向轮盘">
+          <button data-pad="up-left" type="button" aria-label="左上"><span class="pad-icon" aria-hidden="true">↖</span></button>
           <button data-pad="up" type="button" aria-label="上"><span class="pad-icon" aria-hidden="true">▲</span></button>
+          <button data-pad="up-right" type="button" aria-label="右上"><span class="pad-icon" aria-hidden="true">↗</span></button>
           <button data-pad="left" type="button" aria-label="左"><span class="pad-icon" aria-hidden="true">◀</span></button>
           <button data-pad="right" type="button" aria-label="右"><span class="pad-icon" aria-hidden="true">▶</span></button>
+          <button data-pad="down-left" type="button" aria-label="左下"><span class="pad-icon" aria-hidden="true">↙</span></button>
           <button data-pad="down" type="button" aria-label="下"><span class="pad-icon" aria-hidden="true">▼</span></button>
+          <button data-pad="down-right" type="button" aria-label="右下"><span class="pad-icon" aria-hidden="true">↘</span></button>
+        </div>
+        <div id="touch-joystick" class="touch-joystick" role="group" aria-label="虚拟摇杆" hidden>
+          <span class="stick-guides" aria-hidden="true"></span>
+          <span class="stick-knob" aria-hidden="true"></span>
         </div>
         <div class="ab" role="group" aria-label="动作键">
           <button data-pad="b" type="button" aria-label="B 挥剑"><span class="pad-icon" aria-hidden="true">B</span><small>挥剑</small></button>
           <button data-pad="a" type="button" aria-label="A 跳跃"><span class="pad-icon" aria-hidden="true">A</span><small>跳跃</small></button>
         </div>
       </div>
-      <dialog id="choice"><form method="dialog"><h2 id="choice-title"></h2><p id="choice-text"></p><label id="dest-label" hidden>目标存档位 <select id="dest"></select></label><div class="dialog-buttons"><button value="cancel">取消</button><button value="yes" class="primary" id="confirm">确认</button></div></form></dialog>
     </div>
   </section>
   <section id="archive" hidden aria-label="素材库">
