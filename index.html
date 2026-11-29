@@ -33,7 +33,9 @@
         </div>
         <span id="status" class="visually-hidden" role="status">载入中</span>
         <p class="note" role="status" id="notice"></p>
-        <dialog id="game-menu"><div id="menu-content"></div></dialog>
+        <aside id="level-offer" class="level-offer" role="dialog" aria-modal="true" aria-labelledby="level-title" hidden></aside>
+        <dialog id="game-menu" class="game-overlay" aria-modal="true"><div id="menu-content"></div></dialog>
+        <dialog id="choice" class="game-overlay" aria-modal="true" aria-labelledby="choice-title"><form method="dialog"><h2 id="choice-title"></h2><p id="choice-text"></p><label id="dest-label" hidden>目标存档位 <select id="dest"></select></label><div class="dialog-buttons"><button value="cancel">取消</button><button value="yes" class="primary" id="confirm">确认</button></div></form></dialog>
       </div>
       <div class="touch console-pad" aria-label="触屏手柄">
         <div class="touch-tools" role="group" aria-label="手柄菜单">
@@ -74,6 +76,7 @@
     <div><dt>跳跃 / 确认</dt><dd><kbd>X</kbd></dd></div>
     <div><dt>挥剑 / 对话</dt><dd><kbd>Z</kbd></dd></div>
     <div><dt>背包 / 施法</dt><dd><kbd>B</kbd><kbd>Shift</kbd></dd></div>
+    <div><dt>世界地图</dt><dd><kbd>M</kbd></dd></div>
     <div><dt>暂停菜单</dt><dd><kbd>Esc</kbd></dd></div>
   </dl>
   <details><summary>道具、魔法和存档</summary><p>在大地图面对障碍时按 Z 使用道具。在背包用 Q / E 翻页，方向键选择，Z 装备魔法。</p><p>角色档案会自动记录进度。「即时存档」可另存当前画面，也可导入和导出。</p></details>

@@ -2,17 +2,22 @@
   --map-ink:#3b2916;
   --map-border:#815b398c;
   box-sizing:border-box;
-  width:min(1080px,97vw);
+  position:absolute;
+  inset:8px;
+  z-index:8;
+  width:min(1080px,calc(100% - 16px));
+  height:calc(100% - 16px);
+  margin:auto;
   max-width:none;
-  max-height:calc(100dvh - 20px);
-  padding:clamp(20px,3vw,43px) clamp(14px,3.2vw,46px);
+  max-height:none;
+  padding:clamp(8px,2.4cqh,26px) clamp(8px,3cqw,38px);
   color:var(--map-ink);
   border:1px solid #7e5838;
   border-radius:7px;
   background:#ead2a0 var(--atlas-parchment) center / 100% 100% no-repeat;
   box-shadow:0 18px 56px #17100bb2;
 }
-#world-atlas::backdrop { background:#151b18bc }
+#world-atlas[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 .atlas-header {
   display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between;
   gap:8px 18px; margin-bottom:12px; padding:0 5px 9px; border-bottom:1px solid var(--map-border);
@@ -42,7 +47,7 @@
 #world-atlas .atlas-regions button { flex:0 1 auto; min-height:32px }
 #world-atlas .atlas-regions button[aria-pressed="true"] { background:#6c4830; color:#fff0cc; border-color:#65402b }
 .atlas-viewport {
-  height:clamp(160px,calc(100dvh - 212px),700px);
+  min-height:0;
   overflow:auto;
   border:1px solid var(--map-border);
   background:#d2ab7754;
@@ -65,13 +70,17 @@
   box-shadow:0 0 0 1px #fbe1a9, inset 0 0 10px #fbe1a96b;
   transform:translate(-50%,-50%);
 }
-#in-game-atlas { font-size:12px }
-@media(max-width:560px) {
-  #world-atlas { padding:17px 10px }
+@container(max-width:560px) {
   #world-atlas button { padding:5px 7px; font-size:12px }
-  .atlas-header { align-items:start }
-  .atlas-heading { margin-left:8px; padding:5px 8px }
+  .atlas-header { align-items:center;gap:6px;margin-bottom:6px;padding-bottom:6px }
+  .atlas-heading { margin-left:0; padding:5px 8px }
   .atlas-pin { width:13px; height:13px }
   .atlas-pin::before { width:22px; height:22px }
-  .atlas-viewport { height:clamp(135px,calc(100dvh - 192px),700px) }
+}
+@container(max-height:275px) {
+  .atlas-header {margin-bottom:4px;padding-bottom:4px}
+  .atlas-heading h2 {font-size:17px}
+  #world-atlas .atlas-location {margin-top:3px;font-size:10px}
+  #world-atlas button,#world-atlas .atlas-regions button {min-height:28px}
+  .atlas-regions {margin-bottom:5px}
 }

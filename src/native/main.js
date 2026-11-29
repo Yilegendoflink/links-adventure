@@ -25,13 +25,14 @@ let game,stage,active=0,running=false,busy=false,last=0,debt=0,animation,library
 let backpackKey,backpackWasRunning=false,backpackFromMenu=false;
 let storageReady=false;
 let noticeTimer,awardPose=false;
-let worldAtlas,atlasWasRunning=false,atlasFromMenu=false;
+let atlasWasRunning=false,atlasFromMenu=false,levelProfile;
 const saveLibrary=el('save-library');
 const loadingProgress=new LoadingProgress(el('screen-message'));
-const stagePanels=new Set(['pause','controls','profiles','register','new-profile','saves']);
 const viewToggle=el('view-toggle'),renderStages=new Map();
+const levelOffer=el('level-offer');
 let paperView=new URLSearchParams(location.search).get('paper')==='1';
 const scroll=interactionScroll(el('screen'));
+const worldAtlas=mountWorldAtlas(el('display'),closeWorldAtlas);
 const guide=document.createElement('p');guide.id='route-guide';guide.className='helper';guide.hidden=true;el('panel-park').append(guide);
 const paperTitle=mountTitle(el('display'),{start:profilePanel,newGame:newProfilePanel,saves:snapshotPanel});
 const period=1000/60,slotKey=i=>nativeFormat+'.'+i;
@@ -94,11 +95,19 @@ function hud(){
 }
 function sync(){
   const playing=Boolean(activeGame());
+  const panelOpen=el('game-menu').open,choiceOpen=el('choice').open;
+  const levelWasHidden=levelOffer.hidden;
+  if(levelProfile&&levelProfile!==game?.state.profile){
+    levelProfile=null;levelOffer.replaceChildren();
+  }
+  levelOffer.hidden=!levelProfile||busy||Boolean(game?.loading)||scroll.open||panelOpen||choiceOpen||worldAtlas.open||libraryOpen;
+  const leveling=!levelOffer.hidden;
+  if(leveling&&levelWasHidden)levelOffer.querySelector('button:enabled')?.focus({preventScroll:true});
   el('toggle').hidden=paperView||playing;
   el('toggle').disabled=!storageReady||busy||scroll.open;
-  const menuDisabled=!storageReady||busy||scroll.open;
+  const menuDisabled=!storageReady||busy||scroll.open||choiceOpen||leveling;
   el('menu').disabled=menuDisabled;el('touch-menu').disabled=menuDisabled;
-  viewToggle.disabled=!storageReady||busy||scroll.open||el('game-menu').open&&modalType!=='pause';
+  viewToggle.disabled=!storageReady||busy||scroll.open||choiceOpen||worldAtlas.open||leveling||panelOpen&&modalType!=='pause';
   viewToggle.textContent=paperView?'画面：纸艺':'画面：像素';
   viewToggle.title=paperView?'切换到像素画面':'切换到纸艺画面';
   viewToggle.setAttribute('aria-label',viewToggle.textContent+'，'+viewToggle.title);
@@ -108,11 +117,15 @@ function sync(){
   el('sound').textContent=audio.muted?'声音 关':'声音 开';el('sound').setAttribute('aria-pressed',String(!audio.muted));
   hud();
 }
-function pause(persist=true){
-  running=false;cancelAnimationFrame(animation);clearInput();audio.pause();if(persist)saveProfile();sync();
+function pause(persist=true,{keepMusic=false,keepInput=false}={}){
+  running=false;cancelAnimationFrame(animation);
+  if(!keepInput)clearInput();
+  if(!keepMusic)audio.pause();
+  if(persist)saveProfile();
+  sync();
 }
 function resume(){
-  if(!activeGame()||running||busy||libraryOpen||scroll.open||el('game-menu').open||worldAtlas?.open)return;
+  if(!activeGame()||running||busy||libraryOpen||levelProfile||scroll.open||el('game-menu').open||el('choice').open||worldAtlas.open)return;
   audio.resume();audio.unlock().catch(()=>notice('浏览器尚未开启声音，可点击声音按钮重试。'));
   game.syncMusic();running=true;last=performance.now();debt=0;sync();el('screen').focus({preventScroll:true});animation=requestAnimationFrame(tick);
 }
@@ -125,9 +138,6 @@ function setView(paper){
   paperView=paper;
   document.documentElement.classList.toggle('paper-campaign',paper);
   delete el('hud').dataset.key;
-  if(paper&&!worldAtlas){
-    worldAtlas=mountWorldAtlas(el('station'),closeWorldAtlas);
-  }
 }
 async function prepareAtlas(advance){
   try{await worldAtlas.prepare();advance('手绘地图已读取');}
@@ -142,7 +152,7 @@ function activateStage(next){
   game.stage=stage=next;
 }
 async function switchView(){
-  if(viewToggle.disabled||game.loading||libraryOpen||worldAtlas?.open||el('choice').open)return;
+  if(viewToggle.disabled||game.loading||libraryOpen||worldAtlas.open||el('choice').open)return;
   const dialog=el('game-menu'),pausedMenu=dialog.open;
   const play=running,previous=stage,previousPaper=paperView,paper=!previousPaper;
   busy=true;pause(false);
@@ -176,11 +186,14 @@ function toggleWorldAtlas(fromMenu=false){
   if(!activeGame()||busy||libraryOpen||game.loading||scroll.open||el('game-menu').open||el('choice').open)return;
   atlasWasRunning=running;
   atlasFromMenu=fromMenu;
-  pause();
+  pause(true,{keepMusic:true});
+  audio.resume();
   worldAtlas.show(game.state,lib.maps);
+  setMenuInert(true);sync();
 }
 function closeWorldAtlas(){
   worldAtlas.close();
+  setMenuInert(false);sync();
   const play=atlasWasRunning,menu=atlasFromMenu;
   atlasWasRunning=false;atlasFromMenu=false;
   if(menu&&!libraryOpen)pauseMenu();
@@ -229,16 +242,13 @@ function showPanel(title,type){
   scroll.hide();
   pause();modalType=type;
   const dialog=el('game-menu'),content=el('menu-content');
-  const inside=stagePanels.has(type);
-  if(dialog.open&&dialog.classList.contains('game-overlay')!==inside)dialog.close();
   parkMenuContent();
   content.className='native-menu';content.replaceChildren();
   dialog.classList.toggle('backpack',type==='inventory');
-  dialog.classList.toggle('game-overlay',inside);
-  setMenuInert(inside);
+  setMenuInert(true);
   const h=document.createElement('h2');h.textContent=title;content.append(h);
   h.id=type==='inventory'?'bag-title':'game-menu-title';dialog.setAttribute('aria-labelledby',h.id);
-  if(!dialog.open){if(inside)dialog.show();else dialog.showModal();}
+  if(!dialog.open)dialog.show();
   sync();
   return content;
 }
@@ -257,7 +267,7 @@ function closePanel(play=true){
 function para(parent,text,cls=''){const p=document.createElement('p');p.className=cls;p.textContent=text;parent.append(p);return p;}
 function controls(parent,...buttons){const row=document.createElement('div');row.className='menu-actions';row.append(...buttons);parent.append(row);}
 function pauseMenu(){
-  if(!storageReady||busy||libraryOpen||game.loading||worldAtlas?.open||el('choice').open)return;
+  if(!storageReady||busy||libraryOpen||game.loading||worldAtlas.open||el('choice').open)return;
   const playing=activeGame();
   const box=showPanel(playing?'暂停菜单':'游戏菜单','pause');
   const options=document.createElement('div');options.className='pause-options';box.append(options);
@@ -265,7 +275,7 @@ function pauseMenu(){
     action('开始游戏',profilePanel,'primary');
   options.append(primary,action('存档管理',profilePanel),action('操作提示',operationPanel));
   if(playing)options.append(action('冒险背包',()=>{closePanel(false);inventory(true);}));
-  if(playing&&paperView)options.append(action('世界地图',()=>{closePanel(false);toggleWorldAtlas(true);}));
+  if(playing)options.append(action('世界地图',()=>{closePanel(false);toggleWorldAtlas(true);}));
   if(paperView)options.append(action(stage.closeUp?'切到全景':'角色特写',()=>{
     stage.closeUp=!stage.closeUp;game.draw();pauseMenu();
   }));
@@ -280,7 +290,8 @@ function operationPanel(){
   controls(box,back);back.focus({preventScroll:true});
 }
 function menuBack(){
-  if(modalType==='pause')closePanel();
+  if(modalType==='death')return;
+  if(['pause','inventory','legacy','ending'].includes(modalType))closePanel();
   else if(modalType==='register'||modalType==='new-profile')profilePanel();
   else if(modalType==='profiles'||modalType==='saves')backFromSaves();
   else pauseMenu();
@@ -380,16 +391,44 @@ function inventory(fromMenu=false){
   });
 }
 function levelPanel(){
-  const p=game.state.profile,box=showPanel('提升等级','level');
-  para(box,'当前经验 '+p.xp);const choices=document.createElement('div');choices.className='choices';box.append(choices);
-  for(const c of levelChoices(p)){const b=action(statText[c.stat]+' '+c.level+' → '+(c.level<8?c.level+1:'额外生命')+'　·　'+c.cost+' 经验',()=>{if(applyLevel(p,c.stat))closePanel();});b.disabled=!c.available;choices.append(b);}
-  controls(box,action('保留经验',()=>closePanel()));
+  const p=game.state.profile;
+  levelProfile=p;
+  const heading=document.createElement('h2'),choices=document.createElement('div');
+  heading.id='level-title';heading.textContent='提升等级';heading.setAttribute('aria-live','polite');
+  choices.className='level-options';
+  function dismiss(){
+    levelProfile=null;levelOffer.replaceChildren();
+    sync();saveProfile();resume();
+  }
+  for(const c of levelChoices(p)){
+    const label=statText[c.stat]+' '+c.level+' → '+(c.level<8?c.level+1:'额外生命')+' · '+c.cost+' 经验';
+    const b=action(label,()=>{if(game.state.profile===p&&applyLevel(p,c.stat))dismiss();});
+    b.disabled=!c.available;choices.append(b);
+  }
+  levelOffer.replaceChildren(heading);
+  para(levelOffer,'当前经验 '+p.xp,'level-xp');
+  levelOffer.append(choices,action('保留经验',dismiss,'keep-xp'));
+  pause(true,{keepMusic:true,keepInput:true});
+}
+const levelDirections={up:-1,left:-1,down:1,right:1};
+function levelInput(name){
+  const buttons=[...levelOffer.querySelectorAll('button:enabled')];
+  const focused=buttons.indexOf(document.activeElement);
+  if(Object.hasOwn(levelDirections,name)){
+    const step=levelDirections[name],index=focused<0?(step>0?0:buttons.length-1):(focused+step+buttons.length)%buttons.length;
+    buttons[index]?.focus();
+  }else if(name==='a'||name==='start'){
+    (buttons[focused]??buttons[0])?.click();
+  }else if(name==='b'){
+    levelOffer.querySelector('.keep-xp')?.click();
+  }else return false;
+  return true;
 }
 function storyPages(title,pages,after,present){
-  pause();closePanel(false);
+  pause(true,{keepMusic:true,keepInput:true});closePanel(false);
   const cleanup=present?.();
   scroll.show(title,pages,()=>{if(after)after();else resume();sync();},cleanup);
-  if(cleanup){audio.resume();game.draw();}
+  if(cleanup)game.draw();
   sync();
 }
 function raiseReward(reward){
@@ -406,7 +445,6 @@ function raiseReward(reward){
     if(fairy!==undefined)side.effects.fairy=fairy;
     if(heldItem)side.heldItem=heldItem;else delete side.heldItem;
     awardPose=false;
-    audio.pause();
     if(game.state.side===side)game.draw();
   };
 }
@@ -452,8 +490,15 @@ function ask(title,text,selectSlot=false){
   const d=el('choice');el('choice-title').textContent=title;el('choice-text').textContent=text;
   el('dest-label').hidden=!selectSlot;
   el('dest').replaceChildren(...slots.map((r,i)=>new Option(nameOf(i)+(r?' · 已使用':' · 空'),i)));
-  el('dest').selectedIndex=Math.max(0,slots.findIndex(r=>!r));d.returnValue='';d.showModal();
-  return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='yes'),{once:true}));
+  el('dest').selectedIndex=Math.max(0,slots.findIndex(r=>!r));d.returnValue='';
+  const previous=document.activeElement,menu=el('game-menu');
+  d.show();menu.inert=true;setMenuInert(true);sync();
+  (selectSlot?el('dest'):d.querySelector('[value="cancel"]')).focus({preventScroll:true});
+  return new Promise(resolve=>d.addEventListener('close',()=>{
+    menu.inert=false;setMenuInert(menu.open||worldAtlas.open);sync();
+    if(previous?.isConnected&&!previous.disabled)previous.focus({preventScroll:true});
+    resolve(d.returnValue==='yes');
+  },{once:true}));
 }
 async function exclusive(fn){
   if(!game||busy||game.loading)return;
@@ -538,7 +583,9 @@ el('toggle').onclick=()=>toggle().catch(e=>notice(e.message));
 viewToggle.onclick=()=>switchView().catch(e=>notice('画面切换失败。'+e.message));
 el('menu').onclick=pauseMenu;
 el('touch-menu').onclick=()=>{
-  if(el('game-menu').open){if(stagePanels.has(modalType))menuBack();}
+  if(el('choice').open)return;
+  if(worldAtlas.open)closeWorldAtlas();
+  else if(el('game-menu').open)menuBack();
   else pauseMenu();
 };
 el('sound').onclick=()=>{audio.setMuted(!audio.muted);if(!audio.muted)audio.unlock().catch(e=>notice(e.message));sync();if(running)el('screen').focus();};
@@ -555,14 +602,39 @@ function key(name,source,down){
   const sources=held.get(name)??new Set();sources.add(source);held.set(name,sources);
 }
 const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyX:'a',KeyZ:'b',Enter:'start',ShiftLeft:'select',ShiftRight:'select'};
+function trapTab(event,dialog){
+  if(event.code!=='Tab')return;
+  const items=[...dialog.querySelectorAll('button:enabled,input:enabled,select:enabled,a[href],summary,[tabindex="0"]')]
+    .filter(item=>item.tabIndex>=0&&item.getClientRects().length);
+  const focused=document.activeElement;
+  const atEdge=focused===(event.shiftKey?items[0]:items.at(-1));
+  if(atEdge||!items.includes(focused)){
+    (event.shiftKey?items.at(-1):items[0])?.focus();
+    event.preventDefault();
+  }
+}
 window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey||el('choice').open)return;
-  if(modalType==='inventory'&&el('game-menu').open){
-    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closePanel();}else backpackKey?.(e);
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const choice=el('choice'),menu=el('game-menu');
+  if(choice.open){
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)choice.close('cancel');}
+    else trapTab(e,choice);
     return;
   }
-  if(el('game-menu').open&&stagePanels.has(modalType)){
+  if(worldAtlas.open){
+    if(e.code==='Escape'||e.code==='KeyM'){e.preventDefault();if(!e.repeat)closeWorldAtlas();}
+    else trapTab(e,worldAtlas.dialog);
+    return;
+  }
+  if(modalType==='inventory'&&el('game-menu').open){
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closePanel();}
+    else if(e.code==='Tab')trapTab(e,menu);
+    else backpackKey?.(e);
+    return;
+  }
+  if(menu.open){
     if(e.code==='Escape'){e.preventDefault();if(!busy&&!e.repeat)menuBack();return;}
+    trapTab(e,menu);
     if(e.target.closest('input,select'))return;
     if(modalType!=='controls'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){
       const buttons=[...el('menu-content').querySelectorAll('button:enabled')].filter(button=>button.getClientRects().length);
@@ -571,12 +643,22 @@ window.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(el('game-menu').open||scroll.handleKey(e))return;
-  if(paperView&&e.code==='KeyM'&&(worldAtlas.open||activeGame())&&
+  if(scroll.handleKey(e))return;
+  if(!levelOffer.hidden){
+    if(e.code==='Tab'){trapTab(e,levelOffer);return;}
+    const name=e.code==='Escape'?'b':keys[e.code];
+    const direction=Object.hasOwn(levelDirections,name);
+    if(direction||['a','b','start'].includes(name)){
+      e.preventDefault();
+      // A direction held before the prompt still belongs to gameplay.
+      if(!e.repeat||direction&&!held.get(name)?.has(e.code))levelInput(name);
+    }
+    return;
+  }
+  if(e.code==='KeyM'&&activeGame()&&
     !e.target.closest('input,select,textarea,[contenteditable=true]')){
     e.preventDefault();if(!e.repeat)toggleWorldAtlas();return;
   }
-  if(worldAtlas?.open)return;
   if(!paperTitle.hidden&&!libraryOpen&&e.target.closest('#paper-title')&&['ArrowLeft','ArrowRight'].includes(e.code)){
     const buttons=[...paperTitle.querySelectorAll('button:not([hidden]):enabled')];
     const from=buttons.indexOf(e.target),delta=e.code==='ArrowRight'?1:-1;
@@ -586,7 +668,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();if(!e.repeat)inventory();return;
   }
   if(e.code==='Escape'&&!libraryOpen){e.preventDefault();if(!e.repeat)pauseMenu();return;}
-  if(e.target.closest('input,select,button,a') || !keys[e.code])return;
+  if(e.target.closest('input,select,button,a')||!keys[e.code])return;
   if(!running&&e.code!=='Enter')return;
   e.preventDefault();
   if(!e.repeat)key(keys[e.code],e.code,true);
@@ -598,7 +680,11 @@ for(const b of document.querySelectorAll('[data-pad]')){
   b.onpointerdown=e=>{
     e.preventDefault();
     if(scroll.open){if(name==='a'||name==='b')scroll.advance();return;}
-    if(busy||el('game-menu').open||el('choice').open||worldAtlas?.open)return;
+    if(busy||el('game-menu').open||el('choice').open||worldAtlas.open)return;
+    if(!levelOffer.hidden){
+      if(levelInput(name)){b.setPointerCapture(e.pointerId);b.classList.add('held');}
+      return;
+    }
     if(!running&&activeGame())resume();
     b.setPointerCapture(e.pointerId);b.classList.add('held');key(name,e.pointerId,true);
   };
@@ -607,15 +693,19 @@ for(const b of document.querySelectorAll('[data-pad]')){
   b.oncontextmenu=e=>e.preventDefault();
 }
 el('game-menu').addEventListener('cancel',e=>{e.preventDefault();if(modalType!=='death')closePanel();});
-window.addEventListener('blur',()=>{if(running)pause();});
+window.addEventListener('blur',()=>{if(running)pause();else if(levelProfile)clearInput();});
 window.addEventListener('pagehide',()=>pause());
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(running)pause();else if(levelProfile)clearInput();}
+});
 function route(){
   const wasLibrary=libraryOpen;
   libraryOpen=location.hash==='#archive';if(libraryOpen){
-    if(worldAtlas?.open)closeWorldAtlas();
+    const wasReading=worldAtlas.open||scroll.open;
+    if(el('choice').open)el('choice').close('cancel');
+    if(worldAtlas.open)closeWorldAtlas();
     if(el('game-menu').open)closePanel(false);
-    scroll.hide();if(running)pause();else sync();
+    scroll.hide();if(running||wasReading||levelProfile)pause();else sync();
   }
   el('archive').hidden=!libraryOpen;el('play').hidden=libraryOpen;
   if(wasLibrary&&!libraryOpen){
@@ -624,7 +714,7 @@ function route(){
 }
 window.addEventListener('hashchange',route);route();
 async function boot(){
-  await loadingProgress.run('正在加载游戏',paperView?16:15,async advance=>{
+  await loadingProgress.run('正在加载游戏',16,async advance=>{
     const effects=audio.prepareEffects().then(()=>advance('战斗音效已就绪'),error=>{
       console.warn('音效预载失败',error);advance('音效预载结束');
     });
@@ -643,7 +733,7 @@ async function boot(){
         advance('存档 '+(i+1)+' 已读取');
       }catch(error){notice('浏览器档案读取失败。'+error.message);advance('存档 '+(i+1)+' 检查结束');}
     }
-    if(worldAtlas)await prepareAtlas(advance);
+    await prepareAtlas(advance);
   });
   storageReady=true;
   renderSlots();sync();

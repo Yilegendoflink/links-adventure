@@ -20,9 +20,10 @@ function markerPosition({region,x,y}){
   return [(origin[0]+x*layout.cell[0]-crop[0])/crop[2],(origin[1]+y*layout.cell[1]-crop[1])/crop[3]];
 }
 
-export function mountWorldAtlas(station,onClose){
+export function mountWorldAtlas(display,onClose){
   const dialog=document.createElement('dialog');
   dialog.id='world-atlas';dialog.setAttribute('aria-labelledby','world-atlas-title');
+  dialog.setAttribute('aria-modal','true');
   dialog.style.setProperty('--atlas-parchment','url("'+parchment+'")');
   dialog.innerHTML=`
     <header class="atlas-header">
@@ -41,7 +42,7 @@ export function mountWorldAtlas(station,onClose){
         <span class="atlas-pin" role="img" aria-label="林克当前位置"></span>
       </figure>
     </div>`;
-  station.append(dialog);
+  display.append(dialog);
   const action=name=>dialog.querySelector('[data-atlas="'+name+'"]');
   const view=dialog.querySelector('.atlas-viewport');
   const figure=dialog.querySelector('.atlas-chart');
@@ -96,6 +97,7 @@ export function mountWorldAtlas(station,onClose){
   new ResizeObserver(()=>{if(dialog.open&&region)scale(zoom);}).observe(view);
   return {
     get open(){return dialog.open;},
+    dialog,
     prepare(){
       loading??=Promise.all(Object.values(charts).map(url=>{
         const img=new Image();img.src=url;return img.decode();
@@ -105,7 +107,8 @@ export function mountWorldAtlas(station,onClose){
     show(state,maps){
       location=atlasLocation(state,maps);
       label.textContent='林克 · '+regionNames[location.region]+' · '+(location.entrance?'场景入口':'当前所在');
-      dialog.showModal();select(location.region);
+      dialog.show();select(location.region);
+      action('close').focus({preventScroll:true});
     },
     close(){dialog.close();}
   };

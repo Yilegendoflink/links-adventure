@@ -145,7 +145,7 @@ html, body { overflow-x: clip; }
   white-space: nowrap;
 }
 
-#game-menu.game-overlay {
+#display > .game-overlay {
   position: absolute;
   z-index: 8;
   inset: 0;
@@ -161,8 +161,8 @@ html, body { overflow-x: clip; }
   background: var(--console-overlay);
   overscroll-behavior: contain;
 }
-#game-menu.game-overlay[open] { display: grid; align-items: safe center; }
-.game-overlay #menu-content {
+#display > .game-overlay[open] { display: grid; align-items: safe center; }
+.game-overlay > #menu-content, #choice.game-overlay > form {
   width: min(470px, 100%);
   margin: 0 auto;
   padding: clamp(14px, 2.8vw, 24px);
@@ -172,8 +172,45 @@ html, body { overflow-x: clip; }
   color: var(--console-ink);
   box-shadow: 0 12px 25px var(--console-shadow);
 }
-.game-overlay #menu-content h2 { color: var(--console-ink); }
+.game-overlay > #menu-content > h2, #choice-title { color: var(--console-ink); }
+#choice.game-overlay { z-index: 9; }
 .game-overlay .choices button { min-height: 38px; }
+.level-offer {
+  position: absolute;
+  z-index: 5;
+  top: clamp(48px,12cqh,76px);
+  right: 10px;
+  width: min(214px,calc(100% - 20px));
+  max-height: calc(100% - clamp(48px,12cqh,76px) - 10px);
+  padding: 9px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--console-border);
+  border-radius: 6px;
+  background: var(--console-menu);
+  color: var(--console-ink);
+  box-shadow: 0 4px 14px var(--console-shadow);
+}
+.level-offer h2 { margin: 0; color: var(--console-gold); font: 700 15px/1.2 var(--console-title); }
+.level-xp { margin: 4px 0 6px; font-size: 12px; }
+.level-options { display: grid; gap: 4px; }
+.level-options button, .level-offer .keep-xp {
+  position: relative;
+  min-height: 30px;
+  padding: 4px 7px 4px 21px;
+  font-size: 12px;
+  text-align: left;
+}
+.level-offer button:focus { border-color: var(--console-gold); color: var(--console-gold); }
+.level-offer button:focus::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 8px;
+  translate: 0 -50%;
+  border-block: 4px solid transparent;
+  border-left: 6px solid currentColor;
+}
+.level-offer .keep-xp { margin-top: 4px; }
 .pause-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
 .pause-options button { min-height: 42px; white-space: nowrap; }
 .pause-options .primary { grid-column: 1 / -1; }
@@ -212,8 +249,9 @@ html, body { overflow-x: clip; }
   #display #notice { bottom: 8px; }
   :root:not(.paper-campaign) #display > .native-hud { inset: 6px auto auto 6px; max-width: calc(100% - 12px); gap: 2px 8px; padding: 3px 6px; font-size: 10px; }
   .game-overlay .choices button { min-height: 44px; }
-  .game-overlay #menu-content { padding: 12px; }
-  .game-overlay #menu-content h2 { margin-bottom: 10px; }
+  .game-overlay > #menu-content, #choice.game-overlay > form { padding: 12px; }
+  .game-overlay > #menu-content > h2 { margin-bottom: 10px; }
+  .level-offer { right: 6px; width: min(185px,calc(100% - 12px)); }
 
   #station .console-pad {
     --dpad-key: clamp(46px, 14vw, 64px);

@@ -1,12 +1,11 @@
-dialog.backpack {
+#game-menu.backpack > #menu-content {
   --forest:#26483e; --ink:#303c33; --line:#b5a586; --leaf:#647d64;
-  width:min(660px,94vw); max-height:92dvh; margin:auto; padding:0;
+  width:min(660px,100%); padding:0; overflow:hidden;
   color:var(--ink); border:1px solid #b4996b; border-radius:9px;
   background:repeating-linear-gradient(101deg,#fffcf006 0 2px,#8c735709 3px 4px),#ece1c7;
   box-shadow:0 16px 58px #0e17194d,inset 0 0 0 4px #f8edd5;
   font-family:"Microsoft YaHei",sans-serif;
 }
-dialog.backpack::backdrop {background:rgb(15 25 24 / 60%)}
 .backpack .bag-head,.backpack .bag-foot,.backpack .bag-tabs {display:flex;align-items:center;justify-content:space-between}
 .backpack .bag-head {
   padding:16px 24px;background:linear-gradient(112deg,#243f35,#354f43);
