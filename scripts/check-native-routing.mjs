@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createProfile, createSide, stepSide } from '../src/native/side.js';
-import { createTravel, returnToMap, stepWorld, isPalaceSealed } from '../src/native/world.js';
+import { createTravel, returnToMap, stepWorld, terrainAt, isPalaceSealed } from '../src/native/world.js';
 import { takeItem } from '../src/native/progression.js';
 import { Adventure } from '../src/native/adventure.js';
 
@@ -54,6 +54,27 @@ w=createTravel('cave',7,1);
 w.facing='up';
 returnToMap(w,maps,'right',{areaSlot:1},0);
 assert.deepEqual([w.x,w.y],[7,2]);
+
+// Hammer clears ordinary forest to grass, with the hidden town taking priority.
+{
+  const region='east-hyrule';
+  const toolMap={width:2,height:1,terrain:[6,7],locations:[]};
+  const toolMaps={[region]:toolMap};
+  const profile=createProfile('QA');
+  const useTool=()=>{
+    const travel=createTravel(region,0,0);travel.facing='right';
+    stepWorld(travel,toolMaps,{},profile,{b:true});
+    return terrainAt(travel,toolMap,1,0);
+  };
+  assert.equal(useTool(),6);
+  profile.inventory.hammer=true;
+  assert.equal(useTool(),5);
+  toolMap.locations=[{x:1,y:0,reveal:'hammer'}];
+  assert.equal(useTool(),0);
+  toolMap.locations=[];toolMap.terrain[1]=15;
+  assert.equal(useTool(),4);
+}
+
 const questProfile=createProfile('QA');
 takeItem(questProfile,21,[]);
 assert.equal(questProfile.inventory.medicine,true);

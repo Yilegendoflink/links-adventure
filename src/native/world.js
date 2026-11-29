@@ -138,6 +138,7 @@ export function stepWorld(w,maps,manifest,profile,input) {
         w.modified[w.region+"/"+loc.x+"/"+loc.y]=loc.reveal==="hammer"?0:2;return {type:"travel"};
       }
     }
+    if(next===6 && profile.inventory.hammer) {w.modified[key]=5;return {type:"travel"};}
   }
   const rng=advanceRandom(w);
   const contactX=Math.floor(position.x/16),contactY=Math.floor(position.y/16);

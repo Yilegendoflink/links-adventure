@@ -286,9 +286,10 @@ export function foldedMap(root,map,campaign=false,region='west-hyrule'){
     const cx=Math.floor(x/3)*3,cy=Math.floor(y/3)*3,key=cx+','+cy;
     if(key!==last){last=key;for(const scatter of scatters)scatter.reset();
       for(let j=Math.max(0,cy-13);j<Math.min(map.height,cy+16);j++)for(let i=Math.max(0,cx-20);i<Math.min(map.width,cx+22);i++){
-        const id=modified[region+'/'+i+'/'+j]??terrain[j*map.width+i]-1,n=noise(i,j);
+        const override=modified[region+'/'+i+'/'+j];
+        const id=override??terrain[j*map.width+i]-1,n=noise(i,j);
         const X=i*cell+(n-.5)*4,Z=j*cell+(noise(j,i)-.5)*4;
-        if(id===6||id===5&&n>.87){
+        if(id===6||id===5&&override===undefined&&n>.87){
           const stand=Math.sin(i*.45)+Math.cos(j*.54)+n*.6>0?woods:forest;
           stand.put(X,Z,id===6?.89+n*.31:.52+n*.18,n*1.25-.55);
         }
