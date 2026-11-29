@@ -289,14 +289,14 @@ export function bankApron(g,left,right,y,theme,seed){
   }
 }
 
-export function foregroundCraft(g,room,side,theme){
+export function foregroundCraft(g,room,side,theme,bridgeTiles){
   const seed=room.slot+side.palaceId*11;
   for(let col=2,cluster=0;col<room.width-2;cluster++){
     const n=noise(col,seed),x=(col+.42)*16;
     let row=room.height-1;
     while(row>3&&!(room.solid[row*room.width+col]&&!room.solid[(row-1)*room.width+col]))row--;
     const index=row*room.width+col;col+=4+Math.floor(n*5);
-    if(row<=3||side.broken[index]||!room.solid[index-1]||!room.solid[index+1]||room.data[index]===room.hazards?.breakable||
+    if(row<=3||bridgeTiles?.has(index)||side.broken[index]||!room.solid[index-1]||!room.solid[index+1]||room.data[index]===room.hazards?.breakable||
       [...(room.doors??[]),...side.openDoors].some(d=>Math.abs(d.x+8-x)<22)||(room.items??[]).some(d=>Math.abs(d.x-x)<18))continue;
     const y=-row*16;
     if(theme==='forest'||theme==='grassland'||theme==='swamp'||theme==='town'||theme==='road'){

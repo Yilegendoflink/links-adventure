@@ -23,6 +23,8 @@ import {ImpactBursts} from '../native/impact-burst.js';
 import {AttackFlashes} from '../native/attack-flashes.js';
 import {DarkLinkMist} from '../native/dark-link-mist.js';
 import {DarkLinkEffects} from '../native/dark-link-effects.js';
+import {FallingStoneBridge} from '../native/stone-bridge-art.js';
+import {stoneBridgeLayout} from '../native/stone-bridge.js';
 import {CaveContours} from '../native/cave-contours.js';
 import {CombatPreload} from '../native/combat-preload.js';
 import {cameraKick} from '../native/hit-feedback.js';
@@ -53,6 +55,7 @@ export class CampaignStage extends Stage{
     this.paperAttackFlashes=new AttackFlashes(this.theatre,effectLayer);
     this.paperDarkLinkMist=new DarkLinkMist(this.theatre,effectLayer);
     this.paperDarkLinkEffects=new DarkLinkEffects(this.theatre,effectLayer,true);
+    this.paperStoneBridge=new FallingStoneBridge(this.theatre,true);
     this.paperCaveContours=new CaveContours(this.theatre);
     this.spellEffects=new SpellEffects(this.theatre,effectLayer);
     this.paperCombat=new CombatPreload(this.theatre,lib,this.paperImpacts,this.beams,this.figures.combatFrame.bind(this.figures),effectLayer);
@@ -87,7 +90,9 @@ export class CampaignStage extends Stage{
     }
     for(const lift of this.lifts)lift.sync();
     for(const door of this.lockedDoors)door.sync();
-    const revision=JSON.stringify([side.broken,side.added,side.decor,side.openDoors]);
+    const bridgeTiles=stoneBridgeLayout(room,side)?.tiles;
+    const broken=bridgeTiles?Object.keys(side.broken).filter(i=>!bridgeTiles.has(Number(i))):side.broken;
+    const revision=JSON.stringify([broken,side.added,side.decor,side.openDoors]);
     if(!this.floor||revision!==this.floorRevision){
       if(this.floor){this.roomGroup.remove(this.floor);releaseGeometry(this.floor);}
       this.floor=platforms(this.roomGroup,this.drawingRoom,side,theme,this.stock);
@@ -126,6 +131,7 @@ export class CampaignStage extends Stage{
     this.paperCaveContours.draw(dark?room:null,side);
     const hasMist=this.paperDarkLinkMist.draw(mode==='side'&&!state.interlude?side:null);
     const hasDarkLink=this.paperDarkLinkEffects.draw(mode==='side'&&!state.interlude&&!dark?side:null);
+    this.paperStoneBridge.draw(room,mode==='side'&&!state.interlude&&!dark?side:null);
     if(mode==='title'){
       this.endingPage.hidden=true;
       this.drawTitle();

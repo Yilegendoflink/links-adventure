@@ -6,6 +6,7 @@ import {AttackFlashes} from '../src/native/attack-flashes.js';
 import {createProfile} from '../src/native/progression.js';
 import {createSide,stepSide} from '../src/native/side.js';
 import {blocked} from '../src/native/side-physics.js';
+import {bridgeStonePose,stoneBridgeLayout} from '../src/native/stone-bridge.js';
 import {createTravel,readLocations,stepWorld,travelPosition} from '../src/native/world.js';
 import {normalizeRoom} from '../public/game-art/tiled.js';
 import {configureTownStory} from '../src/native/towns.js';
@@ -134,6 +135,35 @@ for(const [difficulty,lives] of [['easy',10],['normal',5],['master',1]]){
   assert.equal(game.state.context.castle,true,'Exhausting the lives returns to the North Castle');
   assert.equal(game.state.profile.lives,lives,difficulty+' lives on restart');
 }
+for(const slot of [9,38]){
+  const context={group:'palaces-1-2-5',palaceId:1,slot,x:210};
+  const room=library.room(context),visuals=catalog.actors[room.style].frames,profile=createProfile('校验');
+  const side=createSide(room,{...context,visuals},profile);
+  side.actors=[];side.spawns=[];side.hero.y=80;
+  const bridge=stoneBridgeLayout(room,side);
+  const [tile,stone]=[...bridge.tiles].find(([,stone])=>stone.x===216);
+  assert.equal(bridge.lavaY,176,'Bridge stones fall to the mapped lava surface');
+  assert(blocked(room,side,stone.x,stone.y+1));
+  let dropTick,splashed=false;
+  for(let i=0;i<105;i++){
+    stepSide(side,room,profile,{right:true},visuals);
+    const pose=bridgeStonePose(side,tile,stone,bridge.lavaY);
+    if(typeof side.broken[tile]!=='number')continue;
+    assert(!blocked(room,side,stone.x,stone.y+1));
+    if(dropTick===undefined){
+      dropTick=side.tick;
+      assert.equal(pose.y,stone.y,'The stone begins falling from its original position');
+      const restored=JSON.parse(JSON.stringify(side));
+      assert.deepEqual(bridgeStonePose(restored,tile,stone,bridge.lavaY),pose);
+    }
+    if(pose?.splash>=0)splashed=true;
+  }
+  assert.equal(dropTick,21,'The existing bridge trigger runs for 20 ticks');
+  assert(splashed,'The stone reaches and splashes into lava');
+  assert.equal(bridgeStonePose(side,tile,stone,bridge.lavaY),null,'The stone submerges');
+  assert.equal(side.dead,false,'Normal movement can cross the collapsing stones');
+  assert.equal(stoneBridgeLayout(room,{...side,palaceId:2}),null,'The change is limited to the first palace');
+}
 for(const [palaceId,expected] of [29,29,22,22,29,22,0].map((count,i)=>[i+1,count])){
   const group=palaceId===7?'great-palace':[1,2,5].includes(palaceId)?'palaces-1-2-5':'palaces-3-4-6';
   const fallback=createProfile('校验');
@@ -185,4 +215,4 @@ await game.restore(oldRoom);
 assert.equal(game.state.side.actors.filter(a=>a.kind==='locked_door').length,1,'A legacy room save gains its missing lock');
 await game.restore(game.snapshot());
 assert.equal(game.state.side.actors.filter(a=>a.kind==='locked_door').length,1,'Reloading does not duplicate the lock');
-console.log(frames+' frames from a fresh profile, cave save round-trip, first palace elevator, difficulty and locks passed.');
+console.log(frames+' frames from a fresh profile, cave save round-trip, first palace elevator, bridge and locks passed.');

@@ -4,6 +4,7 @@ import {bridgeDeck,isStreetRoof,streetBackdrop,streetWater,townSkyline} from './
 import {isHouseWall} from './town-houses.js';
 import {townInterior,roomShell} from './interiors.js';
 import {hasIndoorStair} from '../native/side.js';
+import {stoneBridgeLayout} from '../native/stone-bridge.js';
 import {indoorPassages,townPassages} from './town-gates.js';
 import {bankApron,caveGallery,foregroundCraft,landscapeCollage,streetTrim} from './scene-dressing.js';
 import {landscapeDetails,naturalFace,palaceArchitecture,printRoom} from './room-art.js';
@@ -22,7 +23,8 @@ export function platforms(root,room,side,theme,stock){
   const palette=outdoorColors[theme];
   const top=indoor?(vault?'#aba59a':'#c6a883'):stone?'#edcf91':cave?'#9a99a2':palette?.edge??'#aaba7c';
   const hazard=room.hazards?.water,lava=stone||theme==='lava';
-  const supported=i=>!side.broken?.[i]&&(room.solid[i]||side.added?.[i]);
+  const bridgeTiles=stoneBridgeLayout(room,side)?.tiles;
+  const supported=i=>!bridgeTiles?.has(i)&&!side.broken?.[i]&&(room.solid[i]||side.added?.[i]);
   const deck=i=>supported(i)&&(theme==='town'&&room.data[i+room.width]===hazard||theme==='river'&&room.data[i]===94);
   const solid=(x,y)=>{const i=y*room.width+x;return y>=0&&y<room.height&&x>=0&&x<room.width&&supported(i)&&!deck(i);};
   if((theme==='town'||theme==='river')&&hazard>1){
@@ -130,8 +132,8 @@ export function platforms(root,room,side,theme,stock){
     }
   }
   dressBanks(g,room,solid,theme);
-  foregroundCraft(g,room,side,theme);
-  batch(g);if(stock)printRoom(g,room,side,theme,stock,front);return g;
+  foregroundCraft(g,room,side,theme,bridgeTiles);
+  batch(g);if(stock)printRoom(g,room,side,theme,stock,front,bridgeTiles);return g;
 }
 function rockFold(g,x,y,z,w,h,shadow,light){
   const rock=group(g,x,y,z);
@@ -272,7 +274,7 @@ export function roomBackdrop(root,room,theme,side,doors,stock){
   }else if(theme==='palace'){
     const outdoor=room.backgroundcolor!=='#000000';
     if(!outdoor)box(g,w/2,-105,-49,w+50,228,3,'#252529');
-    palaceArchitecture(g,room,side,stock);
+    palaceArchitecture(g,room,side,stock,stoneBridgeLayout(room,side)?.tiles);
   }else if(theme==='cave'){
     caveGallery(g,room);
     // Layered portals frame a distant, cool opening at each end of the pass.

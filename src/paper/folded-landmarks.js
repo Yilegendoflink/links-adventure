@@ -83,12 +83,13 @@ export function valance(g,left,y,width,ink){
 
 // Cornices belong to an exposed ceiling, plinths to a floor; neither crosses
 // a stair, lift shaft or open passage. Restrict ornaments to bearing points.
-export function architecturalCourses(g,room,side){
+export function architecturalCourses(g,room,side,bridgeTiles){
   const cellar=side.group.includes('town'),gold=cellar?'#a79779':'#c1af88';
   const body=cellar?'#677379':'#787578',shadow=cellar?'#454f56':'#4b4b50';
   const {width,height,solid}=room;
+  const masonry=i=>solid[i]&&!bridgeTiles?.has(i);
   for(let y=1;y<height;y++)for(const ceiling of [false,true])for(let x=0;x<width;){
-    const wall=c=>solid[y*width+c]&&(ceiling?y+1<height&&!solid[(y+1)*width+c]:!solid[(y-1)*width+c]);
+    const wall=c=>masonry(y*width+c)&&(ceiling?y+1<height&&!masonry((y+1)*width+c):!masonry((y-1)*width+c));
     if(!wall(x)){x++;continue;}
     const left=x;while(x<width&&wall(x))x++;
     const span=(x-left)*16;if(span<40)continue;
@@ -130,7 +131,7 @@ export function architecturalCourses(g,room,side){
   // edges a dressed pier and a carved capital, rather than stamping every
   // brick with an ornament. All of the masonry stays on the solid side.
   for(let x=1;x<width-1;x++)for(const sign of [-1,1])for(let y=1;y<height;){
-    const boundary=r=>solid[r*width+x]&&!solid[r*width+x+sign];
+    const boundary=r=>masonry(r*width+x)&&!masonry(r*width+x+sign);
     if(!boundary(y)){y++;continue;}
     const first=y;while(y<height&&boundary(y))y++;
     const h=(y-first)*16;if(h<40)continue;

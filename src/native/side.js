@@ -8,6 +8,7 @@ import { gainXP,levelChoices,takeItem } from './progression.js';
 import { speak,prepareTownRoom } from './side-town.js';
 import { bossDamage,bossHit } from './side-bosses.js';
 import {darkLinkSpinArea,darkLinkSpinHits} from './dark-link-combat.js';
+import {stoneBridgeLayout} from './stone-bridge.js';
 import {attackWarningVersion} from './attack-cues.js';
 export { createProfile,SPELLS,spellCost,castSpell,levelChoices,applyLevel } from './progression.js';
 
@@ -525,7 +526,11 @@ function stepHero(side,room,p,input,events){
   if(room.hazards?.water>1 && gid===room.hazards.water && !side.effects.fairy)killHero(side,events);
   if(room.hazards?.crumbling>1&&gid===room.hazards.crumbling&&!side.broken[index]&&h.grounded)
     side.timers[index]??=side.tick+20;
-  for(const [tile,end] of Object.entries(side.timers))if(side.tick>=end){side.broken[tile]=true;delete side.timers[tile];}
+  for(const [tile,end] of Object.entries(side.timers))if(side.tick>=end){
+    // A falling bridge slab retains its start time in the saved room state.
+    side.broken[tile]=stoneBridgeLayout(room,side)?.tiles.has(Number(tile))?side.tick:true;
+    delete side.timers[tile];
+  }
 }
 export function stepSide(side,room,profile,input={},visuals) {
   side.dark=isDarkRoom(room,profile);

@@ -98,7 +98,7 @@ earthPaper.onBeforeCompile=s=>{
 };
 // Print solid faces at their collision depth. Cut free-standing ink at its
 // alpha silhouette. Only outside edges get a thickness, including across tiles.
-export function printRoom(root,room,side,theme,stock,front){
+export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
   const batches=new Map(),edges=[],cells=new Array(room.data.length);
   const {w,h,tiles}=stock,tw=room.tilewidth,th=room.tileheight;
   const town=theme==='town',inside=theme==='house'||theme==='cellar',palace=theme==='palace',great=side.palaceId===7;
@@ -107,7 +107,7 @@ export function printRoom(root,room,side,theme,stock,front){
   const natural=!town&&!inside&&!palace,first=room.tilesets[0].firstgid??1;
   const passageTiles=town||inside?townPassages(room).tiles:null;
   for(let i=0;i<cells.length;i++){
-    if(side.broken[i]||passageTiles?.has(i))continue;
+    if(side.broken[i]||passageTiles?.has(i)||bridgeTiles?.has(i))continue;
     const raw=side.added?.[i]??side.decor?.[i]??room.data[i],gid=raw&0x1fffffff,id=gid-first,tile=tiles[id];
     if(!tile||!tile.count||gid===room.hazards?.water)continue;
     const solid=Number.isFinite(front[i]);
@@ -262,9 +262,9 @@ export function landscapeDetails(g,room,theme,stock){
   }
 }
 
-export function palaceArchitecture(g,room,side,stock){
+export function palaceArchitecture(g,room,side,stock,bridgeTiles){
   const great=side.palaceId===7,head=great?71:68,shaft=great?72:69,drape=great?193:208;
-  architecturalCourses(g,room,side);
+  architecturalCourses(g,room,side,bridgeTiles);
   if(great){
     const boss=room.actors.find(a=>a.id===34||a.id===35);
     if(boss)finalSanctum(g,boss.x+8,boss.id===35);

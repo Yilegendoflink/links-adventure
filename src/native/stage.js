@@ -4,6 +4,8 @@ import {ImpactBursts} from './impact-burst.js';
 import {AttackFlashes} from './attack-flashes.js';
 import {DarkLinkMist} from './dark-link-mist.js';
 import {DarkLinkEffects} from './dark-link-effects.js';
+import {FallingStoneBridge} from './stone-bridge-art.js';
+import {stoneBridgeLayout} from './stone-bridge.js';
 import {CaveContours} from './cave-contours.js';
 import {CombatPreload} from './combat-preload.js';
 import {cameraKick} from './hit-feedback.js';
@@ -33,6 +35,7 @@ export class Stage {
   constructor(canvas,library,{printed=false}={}) {
     this.lib=library;
     this.renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:printed,preserveDrawingBuffer:true});
+    this.renderer.localClippingEnabled=true;
     if(printed)this.renderer.setPixelRatio(3);
     this.renderer.setSize(W,H,false);this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0);
@@ -44,6 +47,7 @@ export class Stage {
     this.attackFlashes=new AttackFlashes(this.scene);
     this.darkLinkMist=new DarkLinkMist(this.scene);
     this.darkLinkEffects=new DarkLinkEffects(this.scene);
+    this.stoneBridge=new FallingStoneBridge(this.scene);
     this.caveContours=new CaveContours(this.scene);
     this.canvas=canvas;
     if(printed){
@@ -173,6 +177,7 @@ export class Stage {
     this.attackFlashes.draw(effectSide,state.profile);
     this.darkLinkMist.draw(effectSide);
     this.darkLinkEffects.draw(effectSide);
+    this.stoneBridge.draw(map,effectSide);
     if(this.light && this.lastSide!==side){this.light.reset();this.lastSide=side;}
     if(this.light)this.light.root.visible=Boolean(effectSide);
     for(const obj of this.objects.values())obj.visible=false;
@@ -188,7 +193,12 @@ export class Stage {
         for(const [key,id] of Object.entries(travel.modified)){
           const [r,x,y]=key.split('/');if(r===travel.region)overrides[Number(y)*map.width+Number(x)]=id+1;
         }
-      }else {Object.assign(overrides,side.decor??{},side.added??{});for(const key of Object.keys(side.broken??{}))overrides[key]=0;}
+      }else{
+        Object.assign(overrides,side.decor??{},side.added??{});
+        for(const key of Object.keys(side.broken??{}))overrides[key]=0;
+        const bridge=stoneBridgeLayout(map,side);
+        if(bridge)for(const tile of bridge.tiles.keys())overrides[tile]=0;
+      }
       const revision=JSON.stringify(overrides);
       if(!dark&&(this.lastMap!==map || this.lastRevision!==revision)){this.mapMesh(map,overrides);this.lastMap=map;this.lastRevision=revision;}
       this.scene.background.set(map.backgroundcolor??'#000000');
