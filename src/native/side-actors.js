@@ -1,4 +1,5 @@
 import rules from './side-rules.json' with { type: 'json' };
+import lockLayouts from './palace-lock-layouts.json' with { type: 'json' };
 import {hasGuardAttack,restoreAttackWarnings} from './attack-cues.js';
 import { clamp } from './side-physics.js';
 import { initializeBoss, stepBoss, updateFloatingHelmet } from './side-bosses.js';
@@ -270,6 +271,20 @@ export function makeActor(source, index, side, room, profile, visuals = {}) {
   return actor;
 }
 
+export function addPalaceLocks(side, room, profile, visuals) {
+  if (!side.palaceId) return;
+  const group = [1, 2, 5].includes(side.palaceId) ? 'palaces-1-2-5' :
+    side.palaceId === 7 ? 'great-palace' : 'palaces-3-4-6';
+  for (const [x, top] of lockLayouts[group][side.slot] ?? []) {
+    const id = 'lock-' + x + '-' + top;
+    if (side.actors.some(a => a.key === side.key + ':actor:' + id)) continue;
+    const door = makeActor({id: 2, x, y: top}, id, side, room, profile, visuals);
+    door.y = door.originY = top + 48;
+    door.height = door.feetOffset = 48;
+    side.actors.push(door);
+  }
+}
+
 // PRG7 $D603 / $DD3D: leading-edge scroll spawning & offscreen respawn.
 export function syncSpawns(side, room, profile, visuals = {}, initial = false) {
   if (!side.spawns?.length) return;
@@ -300,7 +315,7 @@ export function syncSpawns(side, room, profile, visuals = {}, initial = false) {
   const prev = initial ? cam : (side.prevCamX ?? cam);
   const delta = cam - prev;
   side.prevCamX = cam;
-  const activeCount = () => side.actors.filter((a) => !a.dead && !a.despawned && a.kind !== 'elevator').length;
+  const activeCount = () => side.actors.filter((a) => !a.dead && !a.despawned && a.kind !== 'elevator' && a.kind !== 'locked_door').length;
 
   for (const s of side.spawns) {
     if (s.active || s.permanentlyDead) continue;

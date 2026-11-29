@@ -4,6 +4,8 @@ import {Group} from 'three';
 import {Adventure} from '../src/native/adventure.js';
 import {AttackFlashes} from '../src/native/attack-flashes.js';
 import {createProfile} from '../src/native/progression.js';
+import {createSide,stepSide} from '../src/native/side.js';
+import {blocked} from '../src/native/side-physics.js';
 import {createTravel,readLocations,stepWorld,travelPosition} from '../src/native/world.js';
 import {normalizeRoom} from '../public/game-art/tiled.js';
 import {configureTownStory} from '../src/native/towns.js';
@@ -132,4 +134,55 @@ for(const [difficulty,lives] of [['easy',10],['normal',5],['master',1]]){
   assert.equal(game.state.context.castle,true,'Exhausting the lives returns to the North Castle');
   assert.equal(game.state.profile.lives,lives,difficulty+' lives on restart');
 }
-console.log(frames+' frames from a fresh profile, cave save round-trip, first palace elevator and difficulty profiles passed.');
+for(const [palaceId,expected] of [29,29,22,22,29,22,0].map((count,i)=>[i+1,count])){
+  const group=palaceId===7?'great-palace':[1,2,5].includes(palaceId)?'palaces-1-2-5':'palaces-3-4-6';
+  const fallback=createProfile('校验');
+  let locks=0;
+  for(const [slot,file] of catalog.rooms['palace-'+palaceId].entries()){
+    if(!file)continue;
+    const context={group,palaceId,slot};
+    const room=library.room(context),visuals=catalog.actors[room.style].frames;
+    const side=createSide(room,{...context,visuals},fallback);
+    for(const door of side.actors.filter(a=>a.kind==='locked_door')){
+      locks++;
+      assert.equal(door.y,176,'The lock is placed on the corridor floor');
+      assert(blocked(room,side,door.x,door.y+1),'The door ends at a solid floor');
+      assert(blocked(room,side,door.x,door.y-door.height-1),'The door starts at a solid lintel');
+    }
+  }
+  assert.equal(locks,expected,'Locked doors in Palace '+palaceId);
+}
+const lockRoomContext={group:'palaces-1-2-5',palaceId:1,slot:1,page:1,x:255};
+const lockRoom=library.room(lockRoomContext),lockVisuals=catalog.actors[lockRoom.style].frames;
+for(const [keys,magicKey,fairy,opens,spent] of [
+  [0,false,false,false,0],
+  [1,false,false,true,1],
+  [2,true,false,true,0],
+  [0,false,true,false,0]
+])for(const direction of [-1,1]){
+  const profile=createProfile('校验');
+  profile.keys=keys;profile.inventory.magicKey=magicKey;
+  const makeSide=()=>createSide(lockRoom,{...lockRoomContext,visuals:lockVisuals},profile);
+  const side=makeSide(),door=side.actors.find(a=>a.kind==='locked_door');
+  side.actors=[door];side.spawns=[];
+  side.effects.fairy=fairy;
+  Object.assign(side.hero,{x:door.x-direction*24,y:door.y-(fairy?8:0),vx:0,vy:0,grounded:!fairy});
+  const input=direction===1?{right:true}:{left:true};
+  let sounds=0;
+  for(let i=0;i<45;i++)sounds+=stepSide(side,lockRoom,profile,input,lockVisuals)
+    .filter(e=>e.type==='sound'&&e.name==='unlock').length;
+  assert.equal((side.hero.x-door.x)*direction>0,opens||fairy,'A locked door stops Link approaching from either side');
+  assert.equal(door.dead,opens);
+  assert.equal(profile.keys,keys-spent);
+  assert.equal(sounds,Number(opens));
+  assert.equal(makeSide().actors.find(a=>a.kind==='locked_door').dead,opens,'Returning to the room preserves the opened door');
+}
+await game.start();
+await game.enter(lockRoomContext);
+const oldRoom=game.snapshot();
+oldRoom.side.actors=oldRoom.side.actors.filter(a=>a.kind!=='locked_door');
+await game.restore(oldRoom);
+assert.equal(game.state.side.actors.filter(a=>a.kind==='locked_door').length,1,'A legacy room save gains its missing lock');
+await game.restore(game.snapshot());
+assert.equal(game.state.side.actors.filter(a=>a.kind==='locked_door').length,1,'Reloading does not duplicate the lock');
+console.log(frames+' frames from a fresh profile, cave save round-trip, first palace elevator, difficulty and locks passed.');

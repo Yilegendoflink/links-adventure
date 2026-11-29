@@ -3,6 +3,7 @@ import {frameStage} from './camera.js';
 import {TiltShift} from './tilt-shift.js';
 import {TitleDiorama} from './title-diorama.js';
 import {ChainLift} from './chain-lift.js';
+import {LockedPalaceDoor} from './locked-door.js';
 import {roomStock,skyInk} from './room-art.js';
 import {streetEntrances,townSkyColor} from './town-street.js';
 import {skyStrength,sunDirection} from './daylight.js';
@@ -80,10 +81,12 @@ export class CampaignStage extends Stage{
       this.stock=roomStock(this.materials.get(this.drawingRoom.atlas).map.image,this.drawingRoom);
       const backdrop=roomBackdrop(this.roomGroup,this.drawingRoom,theme,side,this.streetDoors,this.stock);
       this.lifts=side.actors.filter(a=>a.kind==='elevator').map(a=>new ChainLift(this.roomGroup,a,room));
+      this.lockedDoors=side.actors.filter(a=>a.kind==='locked_door'&&!a.dead).map(a=>new LockedPalaceDoor(this.roomGroup,a));
       this.streetWater=backdrop.userData.water;
       this.interiorLamp=backdrop.userData.lampPosition;
     }
     for(const lift of this.lifts)lift.sync();
+    for(const door of this.lockedDoors)door.sync();
     const revision=JSON.stringify([side.broken,side.added,side.decor,side.openDoors]);
     if(!this.floor||revision!==this.floorRevision){
       if(this.floor){this.roomGroup.remove(this.floor);releaseGeometry(this.floor);}

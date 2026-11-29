@@ -1,5 +1,5 @@
 import {bodyPose} from './link-poses.js';
-import {restoreActorState} from './side-actors.js';
+import {addPalaceLocks,restoreActorState} from './side-actors.js';
 import {endingLength} from './cutscenes.js';
 import { createProfile, createSide, stepSide, castSpell, recoverSpawn, isDarkRoom, addShaftPlatforms } from './side.js';
 import { createTravel, returnToMap, stepWorld } from './world.js';
@@ -205,8 +205,10 @@ export class Adventure {
       let room;
       if(s.mode==='side'){
         room=await this.roomArt(s.context,s.travel);
-        restoreActorState(s.side,this.lib.catalog.actors[room.style].frames,s.profile);
-        addShaftPlatforms(s.side,room,s.profile,this.lib.catalog.actors[room.style].frames);
+        const visuals=this.lib.catalog.actors[room.style].frames;
+        restoreActorState(s.side,visuals,s.profile);
+        addPalaceLocks(s.side,room,s.profile,visuals);
+        addShaftPlatforms(s.side,room,s.profile,visuals);
         s.side.encounter=s.context.areaSlot===-1;
         s.side.dark=isDarkRoom(room,s.profile);
         if(!s.side.ride && !s.side.dead)recoverSpawn(s.side,room);

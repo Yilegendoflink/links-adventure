@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {group,box,shape,line,disc,batch,material} from './card.js';
 import {spawnFeet} from '../native/side-physics.js';
+import {ovalIronLink} from './iron-link.js';
 
 const iron='#505761',shade='#343c47',brass='#bf925b',edge='#e4c48c',wood='#96724f';
 const radius=3.9,pitch=2.15,axleHeight=45,tackleZ=7.3;
@@ -50,14 +51,6 @@ function cage(parent){
   batch(car);return car;
 }
 
-function ovalLink(){
-  const outer=new T.Shape(),hole=new T.Path();
-  outer.absellipse(0,0,.96,1.64,0,2*Math.PI,false,0);
-  hole.absellipse(0,0,.48,1.13,0,2*Math.PI,true,0);outer.holes.push(hole);
-  const geo=new T.ExtrudeGeometry(outer,{depth:.34,curveSegments:6,bevelEnabled:false});
-  geo.translate(0,0,-.17);return geo;
-}
-
 // The chain is fastened at the headstock, wraps under the travelling sheave,
 // then over the drive wheel and down into the return well (2:1 reeving).
 export class ChainLift {
@@ -83,7 +76,7 @@ export class ChainLift {
     this.travelling=wheel(this.car,0,axleHeight,tackleZ);
     this.drive=wheel(this.root,2*radius,h,tackleZ);
     const maxLinks=Math.ceil((3*(h-low+32)+2*Math.PI*radius)/pitch)+4;
-    this.chain=new T.InstancedMesh(ovalLink(),material('#ffffff'),maxLinks);
+    this.chain=new T.InstancedMesh(ovalIronLink(),material('#ffffff'),maxLinks);
     this.chain.name='Reeved chain';this.chain.frustumCulled=false;this.chain.receiveShadow=true;
     this.chain.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const c=new T.Color();

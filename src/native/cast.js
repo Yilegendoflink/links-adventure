@@ -10,14 +10,14 @@ export function travelerSprite(travel,sheet,sprite,x,bottom){
     const f=travel.facing,step=travel.walk && (travel.walk.t&8)?1:0;
     sprite('traveler',sheet,f==='down'?3:f==='up'?2:step,x,bottom,{flip:f==='right'||((f==='up'||f==='down')&&(!travel.walk||!!step))});
 }
-export function drawSideCast(library,side,style,sprite,blueSword=false,liftCages=false,showFairy=true){
+export function drawSideCast(library,side,style,sprite,blueSword=false,roomModels=false,showFairy=true){
     const lib=library.catalog,h=side.hero;
     const animationFrame=(f,time)=>f.poses?.length?f.poses[Math.floor(time/(f.frameTicks??6))%f.poses.length]:f;
     if(side.reward){const l=library.scenes.ending.triforce;sprite("triforce-reward",{image:l.image,frameWidth:l.width,frameHeight:l.height,columns:1},0,side.reward.x,side.reward.y,{z:5});}
     if(side.heldItem)sprite('raised-item',lib.items,side.heldItem.id,h.x,h.y-32,{z:5});
     side.items?.forEach((item,i)=>{if(!item.taken&&!item.dead && lib.items?.frames[item.id])sprite('item'+i,lib.items,item.id,item.x,item.y);});
     side.actors.forEach((a,i)=>{
-      if(a.dead || a.hidden || a.invisible || (liftCages&&a.kind==='elevator'))return;
+      if(a.dead || a.hidden || a.invisible || (roomModels&&(a.kind==='elevator'||a.kind==='locked_door')))return;
       const hit=hitAppearance(side,a),x=a.x+(hit?.offset??0),white=hit?.white;
       if(a.drawHero){
         const shake=a.stance==='spinRecover'?Math.round(Math.sin(a.age*2.1)*2):0;

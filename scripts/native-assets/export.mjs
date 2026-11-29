@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { RoomCompiler } from "./room-compiler.mjs";
+import { palaceLockLayouts } from "./palace-lock-layouts.mjs";
 import { exportScenes } from "./scenes.mjs";
 import { exportEffects } from "./effects.mjs";
 import { png } from "../assets/png.mjs";
@@ -41,6 +42,8 @@ const roomGroups = read("rooms/index.json");
 const keyed = (list) => new Map(list.map((item) => [item.fileOffset, item]));
 const layouts = keyed(read("rooms/layouts.json"));
 const placements = keyed(read("rooms/placements.json"));
+writeFileSync(join(root, "src/native/palace-lock-layouts.json"),
+  JSON.stringify(palaceLockLayouts(roomGroups, layouts), null, 2) + "\n");
 const compiler = new RoomCompiler(rom);
 const groups = [
   ["west-hyrule", "west-hyrule", 0, 0, 0],

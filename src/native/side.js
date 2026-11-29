@@ -3,7 +3,7 @@ import {bladeBounds,enemyBounds,intersects,linkBounds,meleeStrike,shieldBounds,s
 import {recordHit,recordShieldBlock} from './hit-feedback.js';
 import rules from './side-rules.json' with {type:'json'};
 import { movement,clamp,approach,advanceBody,spawnFeet,tileAt,overlap,blocked,touches } from './side-physics.js';
-import { family,makeActor,syncSpawns,updateActor,shot } from './side-actors.js';
+import { family,makeActor,syncSpawns,updateActor,shot,addPalaceLocks } from './side-actors.js';
 import { gainXP,levelChoices,takeItem } from './progression.js';
 import { speak,prepareTownRoom } from './side-town.js';
 import { bossDamage,bossHit } from './side-bosses.js';
@@ -102,6 +102,7 @@ export function createSide(room,entry,profile) {
     side.actors=[];
     syncSpawns(side,room,profile,entry.visuals,true);
   }
+  addPalaceLocks(side,room,profile,entry.visuals);
   addShaftPlatforms(side,room,profile,entry.visuals);
   const arrivalDirection=entry.fromBelow?'up':entry.fromAbove?'down':null;
   const arrivalLift=entry.viaLift&&arrivalDirection&&side.actors.find(a=>
@@ -323,14 +324,6 @@ function touchObjects(side,room,p,input,events) {
       }
       continue;
     }
-    if(a.kind==='locked_door'&&near){
-      if(side.effects.fairy)continue;
-      if(p.inventory.magicKey||p.keys>0){
-        if(!p.inventory.magicKey)p.keys--;
-        a.dead=true;p.collected[a.key]=true;sound(events,'unlock');
-      }else{h.x=a.x+(h.x<a.x?-1:1)*17;h.vx=0;}
-      continue;
-    }
     if(a.kind==='barrier'&&near&&p.clearedPalaces.length<6){h.x=a.x-22;h.vx=0;continue;}
     if((a.kind==='crystal_slot'||a.kind==='crystal') && near && side.palaceId>0 && side.palaceId<7
       && !p.clearedPalaces.includes(side.palaceId)) {
@@ -460,8 +453,26 @@ function tickShots(side,room,p,events,visuals){
   }
   side.shots=side.shots.filter(s=>!s.dead);
 }
+function touchLockedDoors(side,p,previousX,events){
+  if(side.effects.fairy)return;
+  const h=side.hero;
+  for(const door of side.actors){
+    if(door.kind!=='locked_door'||door.dead||h.y<=door.y-door.height||h.y-h.height>=door.y)continue;
+    const direction=previousX<door.x?-1:1;
+    const edge=door.x+direction*(door.halfWidth+h.halfWidth);
+    if((h.x-edge)*direction>=0)continue;
+    const approaching=(h.x-previousX)*direction<0;
+    if(approaching&&(p.inventory.magicKey||p.keys>0)){
+      if(!p.inventory.magicKey)p.keys--;
+      door.dead=true;p.collected[door.key]=true;sound(events,'unlock');
+    }else{
+      h.x=edge;
+      if(approaching)h.vx=0;
+    }
+  }
+}
 function stepHero(side,room,p,input,events){
-  const h=side.hero, wasGrounded=h.grounded,oldY=h.y;
+  const h=side.hero, wasGrounded=h.grounded,oldY=h.y,oldX=h.x;
   const previousPose=h.frame;
   if(h.attack>0 && h.attack<=32 && h.strike==='forward' && !h.attackLow && (input.left || input.right || input.down || input.a || edge(input,side.previous,'b')))h.attack=0;
   if(h.invincible)h.invincible--; if(h.attack)h.attack--;if(h.recoil)h.recoil--;
@@ -499,6 +510,7 @@ function stepHero(side,room,p,input,events){
   if(h.grounded && h.strike==='down' && breakBlockAt(side,room,p,h.x,h.y+1,events)){
     h.grounded=false;h.vy=0;
   }
+  touchLockedDoors(side,p,oldX,events);
   if(h.vy>=0)for(const a of side.actors){
     if(a.kind!=='elevator'||a.dead||Math.abs(a.x-h.x)>17)continue;
     const top=a.y-8;
