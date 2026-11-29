@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createProfile, createSide, stepSide } from '../src/native/side.js';
-import { createTravel, returnToMap } from '../src/native/world.js';
+import { createTravel, returnToMap, stepWorld, isPalaceSealed } from '../src/native/world.js';
 import { takeItem } from '../src/native/progression.js';
 import { Adventure } from '../src/native/adventure.js';
 
@@ -80,4 +80,24 @@ function houseInput(x){
 }
 assert.equal(houseInput(120),undefined);
 assert.equal(houseInput(264)?.target,2);
+// NES B1_879B / B2_879B: A cleared palace stays enterable until its palace treasure is also collected.
+{
+  const palaceProfile=createProfile('QA');
+  palaceProfile.clearedPalaces.push(1);
+  const palaceMap={width:16,height:3,terrain:Array(48).fill(2),locations:[{slot:52,entrance:0,x:5,y:1,world:3,map:0}]};
+  const palaceMaps={'west-hyrule':palaceMap};
+  const manifest={terrainRules:{2:{walkable:true}},wave:{terrain:[]}};
+  assert.equal(isPalaceSealed(palaceProfile,1),false);
+  const w1=createTravel('west-hyrule',4,1);
+  w1.walk={dx:1,dy:0,t:0,duration:1};
+  const ev1=stepWorld(w1,palaceMaps,manifest,palaceProfile,{});
+  assert.equal(ev1?.type,'enter','Palace 1 remains enterable after crystal placement if Candle is not yet collected');
+  palaceProfile.inventory.candle=true;
+  assert.equal(isPalaceSealed(palaceProfile,1),true);
+  const w2=createTravel('west-hyrule',4,1);
+  w2.walk={dx:1,dy:0,t:0,duration:1};
+  const ev2=stepWorld(w2,palaceMaps,manifest,palaceProfile,{});
+  assert.equal(ev2?.type,'notice','Palace 1 seals into stone once both crystal and Candle are obtained');
+}
+
 console.log('Side exit pages, elevator direction, paired exits and invalid destinations passed.');

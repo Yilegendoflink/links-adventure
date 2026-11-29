@@ -1,5 +1,11 @@
 const headings = {right:[1,0],left:[-1,0],up:[0,-1],down:[0,1]};
 const palaces = {"west-hyrule":{52:1,53:2,54:3},"maze-island":{52:4},"east-hyrule":{52:5,53:6,54:7}};
+// NES B1_879B / B2_879B: Palaces 1-6 only turn into stone when BOTH the crystal ($078D+Y) AND the palace treasure ($0785+Y) are obtained.
+const palaceTreasures = [null, "candle", "glove", "raft", "boots", "flute", "cross"];
+export function isPalaceSealed(profile, palaceId) {
+  const treasure = palaceTreasures[palaceId];
+  return Boolean(treasure && profile.clearedPalaces.includes(palaceId) && profile.inventory[treasure]);
+}
 const towns = {"west-hyrule":{45:1,47:2,48:3,49:3,50:4,51:4},"east-hyrule":{45:5,47:6,49:7,51:8}};
 export const regionNames = {"west-hyrule":"西海拉鲁","east-hyrule":"东海拉鲁","death-mountain":"死亡之山","maze-island":"迷宫岛"};
 export function createTravel(region="west-hyrule", x=23, y=22) {
@@ -59,7 +65,7 @@ function enterLocation(w,maps,loc,profile){
   }
   const to=destination(r,loc);
   if(to.palaceId===7 && profile.clearedPalaces.length<6)return {type:"notice",text:"六座宫殿的水晶封印尚未解除。"};
-  if(to.palaceId && profile.clearedPalaces.includes(to.palaceId))return {type:"notice",text:"这座宫殿已经化为磐石。"};
+  if(to.palaceId && isPalaceSealed(profile, to.palaceId))return {type:"notice",text:"这座宫殿已经化为磐石。"};
   if(loc.through)to.fromRight=w.facing==="left" || w.facing==="up";
   w.visit=to;return {type:"enter",to};
 }
