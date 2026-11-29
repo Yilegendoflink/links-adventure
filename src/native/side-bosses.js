@@ -284,6 +284,7 @@ export function stepBoss(e, side, room, launch, events) {
           }
         }
         e.stance = 'charge';
+        e.frame = 0; // Pose 1 in palaces-3-4-6.png is the empty horse without the rider.
       } else {
         // On foot: Iron Knuckle AI with oscillating shield ($B256).
         e.onFootTick ??= side.tick;

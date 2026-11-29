@@ -886,6 +886,9 @@ for(const release of [55,72]){
   reb.facing=-1;reb.vx16=-4;reb.af=0;sd3.actors=[reb];sd3.hero.x=220;sd3.hero.y=160;sd3.tick=1;
   updateActor(reb,sd3,p3Rm,pr,p3Sh.frames);
   assert.equal(reb.af,0x1f,'Rebonack mounted triggers turnaround when Link is behind it');
+  reb.age=15;
+  updateActor(reb,sd3,p3Rm,pr,p3Sh.frames);
+  assert.equal(reb.frame,0,'Rebonack mounted stays on pose 0 (rider on horse) instead of blinking to empty-horse pose 1');
 }
 
 console.log(idsSeen.size+' actors, '+hits+' hit checks, '+poses+' poses, '+sourcesSeen.size+' sources, '+spawnVerified+' spawns, '+cpuCases.length+' CPU traces passed.');
