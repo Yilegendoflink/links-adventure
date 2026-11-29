@@ -214,6 +214,7 @@ html, body { overflow-x: clip; }
 .pause-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
 .pause-options button { min-height: 42px; white-space: nowrap; }
 .pause-options .primary { grid-column: 1 / -1; }
+.pause-options .touch-direction-option { display: none; }
 .save-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
 .save-tabs [aria-current] { border-color: var(--console-gold); color: var(--console-gold); }
 .profile-difficulty { display: grid; gap: 4px; }
@@ -280,10 +281,7 @@ html, body { overflow-x: clip; }
     white-space: nowrap;
     font-size: 12px;
   }
-  #direction-mode[aria-pressed="true"] {
-    color: var(--console-gold);
-    border-color: var(--console-gold);
-  }
+  .pause-options .touch-direction-option { display: block; grid-column: 1 / -1; }
   .console-pad .dpad {
     grid-area: direction;
     display: grid;
@@ -294,6 +292,7 @@ html, body { overflow-x: clip; }
     gap: 3px;
     border-radius: 50%;
     background: var(--pad-cap-dark);
+    touch-action: none;
   }
   .console-pad .dpad::after {
     content: "";
@@ -357,7 +356,16 @@ html, body { overflow-x: clip; }
     background: var(--pad-active);
     transition: none;
   }
-  .stick-guides, .stick-knob { pointer-events: none; }
+  .stick-direction {
+    position: absolute;
+    inset: 5%;
+    border-radius: 50%;
+    opacity: 0;
+    background: conic-gradient(from calc(var(--stick-angle,0deg) - 27deg),var(--pad-active) 0 54deg,transparent 54deg);
+    mask-image: radial-gradient(transparent 60%,black 61% 68%,transparent 69%);
+  }
+  .touch-joystick.tilted .stick-direction { opacity: 1; }
+  .stick-guides, .stick-direction, .stick-knob { pointer-events: none; }
   .console-pad .ab { grid-area: actions; display: flex; justify-self: end; align-items: center; gap: clamp(5px, 2vw, 12px); }
   .console-pad .ab button {
     width: var(--action-key);
@@ -381,12 +389,12 @@ html, body { overflow-x: clip; }
     transition: box-shadow 90ms ease, background-color 90ms ease, color 90ms ease;
   }
   .console-pad .pad-icon { display: inline-block; transition: transform 90ms ease; }
-  .console-pad button:is(.held,:active) {
+  .console-pad button.held, .console-pad :is(.touch-tools,.ab) button:active {
     background: var(--pad-active);
     color: var(--pad-active-ink);
     box-shadow: 0 1px 0 var(--console-shadow), inset 0 3px 3px var(--pad-cap-dark);
   }
-  .console-pad button:is(.held,:active) .pad-icon { transform: translateY(2px) scale(.83); transition: none; }
+  .console-pad button.held .pad-icon, .console-pad :is(.touch-tools,.ab) button:active .pad-icon { transform: translateY(2px) scale(.83); transition: none; }
 }
 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {

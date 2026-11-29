@@ -17,7 +17,7 @@ import {legacyProfiles} from './legacy.js';
 import {regionNames} from './world.js';
 import {buildLibrary} from './library.js';
 import {readSlot,changeSlot,packSave,unpackSave,download} from '../storage.js';
-import {mountTouchJoystick} from './touch-joystick.js';
+import {mountTouchJoystick,mountTouchWheel} from './touch-directions.js';
 
 const el=id=>document.getElementById(id),lib=new ArtLibrary(),audio=new NativeMusic();
 const slots=[null,null,null],held=new Map(),profileKeys=[0,1,2].map(i=>'hyrule.native.profile.'+i);
@@ -57,7 +57,7 @@ function action(label,fn,cls=''){
 }
 function clearInput(){
   held.clear();
-  touchJoystick.reset();
+  touchJoystick.reset();touchWheel.reset();
   if(game?.state.side)game.state.side.previous={};
   document.querySelectorAll('.held').forEach(x=>x.classList.remove('held'));
 }
@@ -281,6 +281,12 @@ function pauseMenu(){
   if(paperView)options.append(action(stage.closeUp?'切到全景':'角色特写',()=>{
     stage.closeUp=!stage.closeUp;game.draw();pauseMenu();
   }));
+  const directionOption=action('',()=>{
+    useJoystick=!useJoystick;showTouchDirection();
+    try{localStorage.setItem(directionSetting,useJoystick?'joystick':'dpad');}catch{}
+    labelTouchDirection(directionOption);
+  },'touch-direction-option');
+  labelTouchDirection(directionOption);options.append(directionOption);
   options.append(action('素材库',()=>{location.hash='#archive';}));
   primary.focus({preventScroll:true});
 }
@@ -677,8 +683,8 @@ window.addEventListener('keydown',e=>{
 });
 function release(name,source){key(name,source,false);if(name==='select')key('b',source,false);}
 window.addEventListener('keyup',e=>{if(keys[e.code])release(keys[e.code],e.code);});
-const stickSource=Symbol('touch joystick');
-const touchJoystick=mountTouchJoystick(el('touch-joystick'),{
+const directionSource=Symbol('touch direction');
+const directionInput={
   context(){
     if(!activeGame()||busy||libraryOpen||game.loading||scroll.open||el('game-menu').open||
        el('choice').open||worldAtlas.open)return null;
@@ -688,36 +694,28 @@ const touchJoystick=mountTouchJoystick(el('touch-joystick'),{
     if(mode==='level')levelInput(direction);
     else{
       if(!running)resume();
-      key(direction,stickSource,true);
+      key(direction,directionSource,true);
     }
   },
-  release:direction=>release(direction,stickSource)
-});
-const directionMode=el('direction-mode'),touchDpad=el('touch-dpad');
+  release:direction=>release(direction,directionSource)
+};
+const touchDpad=el('touch-dpad'),stick=el('touch-joystick');
+const touchJoystick=mountTouchJoystick(stick,directionInput),touchWheel=mountTouchWheel(touchDpad,directionInput);
 const directionSetting='hyrule.native.touch-direction';
 let useJoystick=false;
 try{useJoystick=localStorage.getItem(directionSetting)==='joystick';}catch{}
 function showTouchDirection(){
-  touchDpad.hidden=useJoystick;el('touch-joystick').hidden=!useJoystick;
-  directionMode.textContent=useJoystick?'方向：摇杆':'方向：轮盘';
-  directionMode.setAttribute('aria-pressed',String(useJoystick));
-  directionMode.title=useJoystick?'切换为八方向轮盘':'切换为虚拟摇杆';
+  touchJoystick.reset();touchWheel.reset();
+  touchDpad.hidden=useJoystick;stick.hidden=!useJoystick;
 }
-directionMode.onclick=event=>{
-  touchJoystick.reset();
-  for(const name of ['up','down','left','right']){
-    for(const source of held.get(name)??[])if(typeof source==='number')release(name,source);
-  }
-  for(const button of touchDpad.querySelectorAll('[data-pad]')){
-    button.classList.remove('held');
-  }
-  useJoystick=!useJoystick;showTouchDirection();
-  try{localStorage.setItem(directionSetting,useJoystick?'joystick':'dpad');}catch{}
-  if(running&&event.detail)el('screen').focus({preventScroll:true});
-};
+function labelTouchDirection(button){
+  button.textContent=useJoystick?'方向控制：虚拟摇杆':'方向控制：八方向轮盘';
+  button.setAttribute('aria-pressed',String(useJoystick));
+  button.title=useJoystick?'切换为八方向轮盘':'切换为虚拟摇杆';
+}
 showTouchDirection();
-for(const b of document.querySelectorAll('[data-pad]')){
-  const directions=b.dataset.pad.split('-'),name=directions[0],pointers=new Set();
+for(const b of document.querySelectorAll('.touch-tools [data-pad],.ab [data-pad]')){
+  const name=b.dataset.pad,pointers=new Set();
   b.onpointerdown=e=>{
     e.preventDefault();
     if(scroll.open){if(name==='a'||name==='b')scroll.advance();return;}
@@ -726,12 +724,12 @@ for(const b of document.querySelectorAll('[data-pad]')){
       if(!levelInput(name))return;
     }else{
       if(!running&&activeGame())resume();
-      for(const direction of directions)key(direction,e.pointerId,true);
+      key(name,e.pointerId,true);
     }
     pointers.add(e.pointerId);b.setPointerCapture(e.pointerId);b.classList.add('held');
   };
   const releasePad=e=>{
-    for(const direction of directions)release(direction,e.pointerId);
+    release(name,e.pointerId);
     pointers.delete(e.pointerId);
     if(!pointers.size)b.classList.remove('held');
   };
