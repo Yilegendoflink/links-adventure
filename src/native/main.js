@@ -9,7 +9,7 @@ import {ArtLibrary} from './art.js';
 import {Stage} from './stage.js';
 import {Adventure,nativeFormat,validateState} from './adventure.js';
 import {NativeMusic} from './music.js';
-import {createProfile,levelChoices,applyLevel,treasures,questPickups} from './progression.js';
+import {createProfile,difficultyNames,startingLives,levelChoices,applyLevel,treasures,questPickups} from './progression.js';
 import {openBackpack,updateSpellHud,inventoryName} from './backpack.js';
 import {LoadingProgress} from './loading-progress.js';
 import {linkPose} from './link-poses.js';
@@ -200,12 +200,12 @@ function tick(now){
   }catch(e){pause(false);notice('场景运行中断。'+e.message);return;}
   if(running)animation=requestAnimationFrame(tick);
 }
-async function openProfile(index,name){
+async function openProfile(index,profile){
   if(busy)return;
   pause();closePanel(false);busy=true;sync();const old=active;
   try{
     const record=records[index];
-    if(record && name===undefined)await game.restore(record.state);else await game.start(createProfile(name||'林克'));
+    if(profile)await game.start(profile);else await game.restore(record.state);
     active=index;
   }catch(e){active=old;throw e;}
   finally{busy=false;sync();}
@@ -292,15 +292,28 @@ function registerProfile(index){
   const box=showPanel('新建存档','register'),form=document.createElement('form'),input=document.createElement('input');
   para(box,'角色档案 '+(index+1)+' · 从北方神殿开始');
   input.maxLength=12;input.placeholder='角色名';input.value='林克';input.setAttribute('aria-label','角色名');
+  const field=document.createElement('div'),difficulty=document.createElement('select');
+  const label=document.createElement('label'),detail=document.createElement('small');
+  field.className='profile-difficulty';label.textContent='难度';detail.id='profile-difficulty-detail';
+  label.htmlFor=difficulty.id='profile-difficulty';
+  difficulty.setAttribute('aria-describedby',detail.id);
+  for(const [value,name] of Object.entries(difficultyNames))difficulty.add(new Option(name,value));
+  difficulty.value='normal';
+  const descriptions={easy:'林克受到的伤害减半。',normal:'标准伤害，显示高低段攻击提示。',master:'关闭敌人的高低段闪光提示。'};
+  const updateDifficulty=()=>{
+    const mode=difficulty.value;
+    detail.textContent='初始 '+startingLives[mode]+' 条命。'+descriptions[mode];
+  };
+  difficulty.onchange=updateDifficulty;updateDifficulty();field.append(label,difficulty,detail);
   const go=document.createElement('button');go.className='primary';go.textContent='开始新冒险';
-  form.append(input,go);box.append(form);controls(box,action('取消',profilePanel));
+  form.append(input,field,go);box.append(form);controls(box,action('取消',profilePanel));
   form.onsubmit=async e=>{
     e.preventDefault();if(busy||go.disabled)return;
-    const name=input.value.trim()||'林克';go.disabled=true;
+    const profile=createProfile(input.value.trim()||'林克',difficulty.value);go.disabled=true;
     try{
       if(records[index] && !await ask('替换角色「'+records[index].name+'」？','将在档案 '+(index+1)+' 从头开始，原角色的自动进度会被覆盖。'))return;
       if(localStorage.getItem(profileKeys[index])!==rawRecords[index])throw Error('此位置已在另一页面更新，请刷新后重新选择。');
-      await openProfile(index,name);
+      await openProfile(index,profile);
     }catch(err){notice(err.message);}finally{go.disabled=false;}
   };
   input.focus({preventScroll:true});input.select();
@@ -338,10 +351,12 @@ function profilePanel(){
   const box=showPanel(activeGame()?'存档管理':'选择存档','profiles'),list=document.createElement('div');list.className='choices';
   saveTabs(box,'profiles');
   box.append(list);
-  records.forEach((r,i)=>list.append(action((i+1)+'　'+(r?r.name+'　·　继续冒险':'空档案　·　登记姓名'),()=>{
-    if(r)return openProfile(i);
-    registerProfile(i);
-  })));
+  records.forEach((r,i)=>{
+    const difficulty=r?.state?.profile?.difficulty;
+    const name=Object.hasOwn(difficultyNames,difficulty)?difficultyNames[difficulty]:difficultyNames.normal;
+    const text=r?r.name+'　·　'+name+'　·　继续冒险':'空档案　·　登记姓名';
+    list.append(action((i+1)+'　'+text,()=>r?openProfile(i):registerProfile(i)));
+  });
   controls(box,action(activeGame()?'返回菜单':'返回标题',backFromSaves),action('开场故事',()=>{
     const lines=lib.scenes.intro.lines.map(s=>s.replace('{f6}','–')).filter(s=>s.trim());
     storyPages('林克的冒险',Array.from({length:Math.ceil(lines.length/4)},(_,i)=>lines.slice(i*4,i*4+4).join('\n')),profilePanel);
@@ -425,7 +440,7 @@ function onEvent(e){
   if(e.type==='ending'){
     const box=showPanel('冒险完成','ending');para(box,'海拉鲁恢复了和平。');
     controls(box,action('新的冒险',async()=>{
-      const old=game.state.profile,next=createProfile(old.name);
+      const old=game.state.profile,next=createProfile(old.name,old.difficulty);
       for(const name of ['attackLevel','magicLevel','lifeLevel','spells','techniques'])next[name]=structuredClone(old[name]);
       closePanel(false);await game.start(next);resume();
     },'primary'),action('返回角色档案',profilePanel));saveProfile();

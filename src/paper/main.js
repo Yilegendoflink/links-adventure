@@ -162,7 +162,7 @@ async function mount(){
     if(ticks>=hintUntil)by('message').hidden=true;
     const isMap=place==='map';
     const hasImpacts=impacts.draw(isMap?null:side);
-    const hasAttackFlashes=attackFlashes.draw(isMap?null:side);
+    const hasAttackFlashes=attackFlashes.draw(isMap?null:side,profile);
     cast.begin();cast.group.scale.setScalar(isMap?.73:1);shadow.scale.setScalar(isMap?.34:1);
     let targetX,targetY,targetZ,viewHeight;
     if(isMap){

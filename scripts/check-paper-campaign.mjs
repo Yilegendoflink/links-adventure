@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {Group} from 'three';
 import {Adventure} from '../src/native/adventure.js';
+import {AttackFlashes} from '../src/native/attack-flashes.js';
+import {createProfile} from '../src/native/progression.js';
 import {createTravel,readLocations,stepWorld,travelPosition} from '../src/native/world.js';
 import {normalizeRoom} from '../public/game-art/tiled.js';
 import {configureTownStory} from '../src/native/towns.js';
@@ -23,6 +26,7 @@ const game=new Adventure(library,{prepare:async()=>{},draw(){}},{play(){},sfx(){
   if(e.type==='error'||e.type==='death')throw Error(e.text??e.type);
 });
 await game.start();
+assert.equal(game.state.profile.lives,5,'Normal mode starts with five lives');
 assert.equal(battlefieldTheme(game.room,game.state.context,manifest),'north-castle');
 const biomes=['desert','grassland','forest','swamp','graveyard','road','lava'];
 for(const [i,code] of manifest.encounters['west-hyrule'].rooms.entries()){
@@ -106,4 +110,26 @@ assert.equal(upperSide.hero.y,160);
 game.tick({});
 assert(upperSide.hero.grounded);
 assert.equal(upperSide.hero.y,160);
-console.log(frames+' frames from a fresh profile, cave save round-trip, first palace elevator round-trip passed.');
+
+const saved=game.snapshot(),flashes=new AttackFlashes(new Group());
+saved.profile.lives=3;
+const windup={actors:[{kind:'iron_knuckle_blue',x:30,y:80,height:32,halfWidth:8,state81:1,waitTimer:18}]};
+for(const difficulty of ['easy','normal','master',undefined]){
+  if(difficulty===undefined)delete saved.profile.difficulty;
+  else saved.profile.difficulty=difficulty;
+  await game.restore(saved);
+  assert.equal(game.snapshot().profile.difficulty,difficulty??'normal');
+  assert.equal(game.state.profile.lives,3,'Restoring a save preserves the recorded lives');
+  assert.equal(flashes.draw(windup,game.state.profile),difficulty!=='master');
+  assert.equal(flashes.group.children.some(mesh=>mesh.visible),difficulty!=='master');
+}
+for(const [difficulty,lives] of [['easy',10],['normal',5],['master',1]]){
+  const profile=createProfile('校验',difficulty);
+  await game.start(profile);
+  assert.equal(game.state.profile.lives,lives,difficulty+' initial lives');
+  profile.lives=1;
+  await game.respawn();
+  assert.equal(game.state.context.castle,true,'Exhausting the lives returns to the North Castle');
+  assert.equal(game.state.profile.lives,lives,difficulty+' lives on restart');
+}
+console.log(frames+' frames from a fresh profile, cave save round-trip, first palace elevator and difficulty profiles passed.');

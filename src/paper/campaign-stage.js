@@ -119,7 +119,7 @@ export class CampaignStage extends Stage{
     if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
     const {mode,travel,side,context}=state;
     const dark=mode==='side'&&!state.interlude&&Boolean(side.dark);
-    const hasAttackFlashes=this.paperAttackFlashes.draw(mode==='side'&&!state.interlude&&!dark?side:null);
+    const hasAttackFlashes=this.paperAttackFlashes.draw(mode==='side'&&!state.interlude&&!dark?side:null,state.profile);
     this.paperCaveContours.draw(dark?room:null,side);
     const hasMist=this.paperDarkLinkMist.draw(mode==='side'&&!state.interlude?side:null);
     const hasDarkLink=this.paperDarkLinkEffects.draw(mode==='side'&&!state.interlude&&!dark?side:null);

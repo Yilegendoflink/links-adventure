@@ -197,7 +197,8 @@ function harm(side,p,source,events){
   if(side.tick<=24 || h.invincible || side.dead)return;
   const row=source.damage??(source.vulnerability&7);
   const value=rules.damage[Math.min(7,row)]?.[p.lifeLevel-1]??16;
-  p.hp=Math.max(0,p.hp-Math.max(1,side.effects.shield?Math.floor(value/2):value));
+  const divisor=(side.effects.shield?2:1)*(p.difficulty==='easy'?2:1);
+  p.hp=Math.max(0,p.hp-Math.max(1,Math.floor(value/divisor)));
   h.invincible=65;h.recoil=13;h.vx=(source.x<=h.x?1:-1)*2.25;h.vy=-2.4;
   recordHit(side,h,Math.sign(h.vx),source.y-source.height*.5);
   sound(events,'hurt');

@@ -36,9 +36,10 @@ export class AttackFlashes {
     mesh.renderOrder=7;mesh.layers.set(this.layer);this.group.add(mesh);
     return mesh;
   }
-  draw(side){
+  draw(side,profile){
+    const actors=profile?.difficulty==='master'?[]:side?.actors??[];
     let count=0;
-    for(const actor of side?.actors??[])for(const warning of attackWarnings(side,actor)){
+    for(const actor of actors)for(const warning of attackWarnings(side,actor)){
       const mesh=this.group.children[count++]??this.reserve();
       const elapsed=attackWarningTicks-warning.remaining;
       const pulse=Math.exp(-elapsed*.15);

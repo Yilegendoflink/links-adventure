@@ -6,12 +6,14 @@ import {hasGuardAttack} from './attack-cues.js';
 export const SPELLS = ['shield', 'jump', 'life', 'fairy', 'fire', 'reflect', 'spell', 'thunder'];
 export const treasures = ['candle','glove','raft','boots','flute','cross','hammer','magicKey'];
 export const questPickups = {19:'child',20:'trophy',21:'medicine'};
+export const difficultyNames = {easy:'简单模式',normal:'普通模式',master:'大师模式'};
+export const startingLives = {easy:10,normal:5,master:1};
 const stats = ['attack','magic','life'];
 
-export function createProfile(name) {
+export function createProfile(name, difficulty='normal') {
   return {
-    name, questPickupVersion:2, hp:128, maxHp:128, mp:128, maxMp:128, attackLevel:1, magicLevel:1, lifeLevel:1,
-    xp:0, keys:0, lives:3, selectedSpell:'shield', inventory:Object.fromEntries(treasures.map(k=>[k,false])),
+    name, difficulty, questPickupVersion:2, hp:128, maxHp:128, mp:128, maxMp:128, attackLevel:1, magicLevel:1, lifeLevel:1,
+    xp:0, keys:0, lives:startingLives[difficulty], selectedSpell:'shield', inventory:Object.fromEntries(treasures.map(k=>[k,false])),
     spells:Object.fromEntries(SPELLS.map(k=>[k,false])), clearedPalaces:[], collected:{}, quests:{},
     techniques:{downstab:false,upstab:false}, defeatedBosses:{}, levelOfferXP:0, kills:0
   };

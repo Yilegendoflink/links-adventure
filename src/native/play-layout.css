@@ -179,6 +179,7 @@ html, body { overflow-x: clip; }
 .pause-options .primary { grid-column: 1 / -1; }
 .save-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
 .save-tabs [aria-current] { border-color: var(--console-gold); color: var(--console-gold); }
+.profile-difficulty { display: grid; gap: 4px; }
 .key-guide { margin: 0; }
 .key-guide dd { white-space: nowrap; }
 

@@ -170,7 +170,7 @@ export class Stage {
     this.caveContours.draw(dark?map:null,side);
     this.cutouts?.begin();
     this.impacts.draw(effectSide);
-    this.attackFlashes.draw(effectSide);
+    this.attackFlashes.draw(effectSide,state.profile);
     this.darkLinkMist.draw(effectSide);
     this.darkLinkEffects.draw(effectSide);
     if(this.light && this.lastSide!==side){this.light.reset();this.lastSide=side;}

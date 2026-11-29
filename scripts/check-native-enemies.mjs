@@ -388,10 +388,11 @@ for(const [slot,strong] of [[29,true],[30,false]]){
 {
   const sh=catalog.actors['west-hyrule'],rm={...testRoom,group:'west-hyrule',style:'west-hyrule'};
   const runShot=(crouch,shotY,kind='rock',vx=-2,extra={})=>{
-    const prof=createProfile('校验'),sd=createSide(rm,{group:'west-hyrule',palaceId:0,townId:0,visuals:sh.frames},prof);
+    const prof=createProfile('校验',extra.difficulty),sd=createSide(rm,{group:'west-hyrule',palaceId:0,townId:0,visuals:sh.frames},prof);
     sd.tick=30;sd.hero.x=100;sd.hero.y=160;sd.hero.facing=1;sd.hero.crouch=crouch;sd.hero.grounded=true;
     Object.assign(sd.hero,extra.hero??{});
     if(extra.reflect)sd.effects.reflect=true;
+    if(extra.shield)sd.effects.shield=true;
     sd.shots.push({owner:'enemy',kind,x:110,y:shotY,vx,vy:0,damage:0,facing:-1,halfWidth:4,height:4,age:0,dead:false});
     const ev=stepSide(sd,rm,prof,{down:crouch},sh.frames);
     return {hp:prof.hp,maxHp:prof.maxHp,blocked:ev.some(e=>e.type==='sound'&&e.name==='blocked'),shots:sd.shots,
@@ -404,6 +405,11 @@ for(const [slot,strong] of [[29,true],[30,false]]){
   assert.deepEqual(standHigh.sparks.map(({x,y})=>[x,y]),[[108,136]],'high block sparks at the shield contact');
   const standLow=runShot(false,152);
   assert.ok(standLow.hp<standLow.maxHp,'standing Link is hit by low projectile below shield');
+  const normalDamage=standLow.maxHp-standLow.hp;
+  for(const [difficulty,shield,damage] of [['easy',false,normalDamage/2],['easy',true,normalDamage/4],['master',false,normalDamage]]){
+    const result=runShot(false,152,'rock',-2,{difficulty,shield});
+    assert.equal(result.maxHp-result.hp,damage,difficulty+' incoming damage');
+  }
 
   // Crouching blocks low (y=152 -> [148,152] inside [145,157]), gets hit by high (y=138 -> [134,138] above crouch shield).
   const crouchLow=runShot(true,152);
@@ -557,6 +563,7 @@ for(const release of [55,72]){
     const effect=new AttackFlashes(new Group(),layer);
     assert(effect.draw(side,{difficulty:'normal'}));
     assert.equal(effect.group.children[0].material.uniforms.ink.value.getHex(),0x159bff);
+    assert.equal(effect.draw(side,{difficulty:'master'}),false);
   }
   actor.waitTimer--;
   restoreAttackWarnings(side);

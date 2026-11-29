@@ -3,7 +3,7 @@ import {restoreActorState} from './side-actors.js';
 import {endingLength} from './cutscenes.js';
 import { createProfile, createSide, stepSide, castSpell, recoverSpawn, isDarkRoom, addShaftPlatforms } from './side.js';
 import { createTravel, returnToMap, stepWorld } from './world.js';
-import { questPickups } from './progression.js';
+import { difficultyNames, startingLives, questPickups } from './progression.js';
 
 const home=()=>({group:'west-hyrule',slot:0,page:2,fromRight:true,castle:true,areaSlot:0,townId:0,palaceId:0});
 const object = value => value && typeof value==='object' && !Array.isArray(value);
@@ -16,6 +16,7 @@ export function validateState(s,lib) {
   const p=s.profile,w=s.travel;
   if(!object(p)||typeof p.name!=='string'||p.name.length>32 || !['hp','mp','maxHp','maxMp','xp','keys','lives','attackLevel','magicLevel','lifeLevel'].every(k=>finite(p[k])) ||
     !object(p.inventory)||!object(p.spells)||!object(p.collected)||!object(p.quests)||!object(p.techniques)||!object(p.defeatedBosses)||!Array.isArray(p.clearedPalaces)) throw Error('角色记录不完整。');
+  if(p.difficulty!==undefined&&(typeof p.difficulty!=='string'||!Object.hasOwn(difficultyNames,p.difficulty)))throw Error('存档难度无效。');
   const map=lib.maps[w?.region];
   if(!map || !finite(w.x)||!finite(w.y)||w.x<0||w.x>=map.width||w.y<0||w.y>=map.height||!object(w.modified)||!Array.isArray(w.demons))throw Error('大地图坐标无效。');
   if(s.mode==='side'){
@@ -171,7 +172,7 @@ export class Adventure {
   }
   async respawn() {
     const s=this.state,p=s.profile;s.interlude="revive";s.reviveTime=this.lib.scenes.revive.durationFrames;
-    if(--p.lives<=0){p.lives=3;p.xp=0;s.travel=createTravel();p.hp=p.maxHp;p.mp=p.maxMp;return this.enter(home());}
+    if(--p.lives<=0){p.lives=startingLives[p.difficulty??'normal'];p.xp=0;s.travel=createTravel();p.hp=p.maxHp;p.mp=p.maxMp;return this.enter(home());}
     p.hp=p.maxHp;p.mp=p.maxMp;return this.enter(s.context??home());
   }
   snapshot(){const s=this.state;if(this.loading || s.mode==='title')throw Error('进入游戏后可以存档。');return structuredClone(s);}
@@ -197,6 +198,7 @@ export class Adventure {
   async restore(data,advance){
     const read=async step=>{
       validateState(data,this.lib);const s=structuredClone(data);
+      s.profile.difficulty??='normal';
       step('存档数据已校验');
       await this.restoreQuestPickups(s.profile);
       step('角色状态已读取');
