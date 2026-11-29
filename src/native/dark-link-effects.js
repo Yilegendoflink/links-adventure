@@ -1,6 +1,5 @@
 import * as T from 'three';
-import {attackWarningTicks} from './attack-cues.js';
-import {darkLinkSpinArea} from './dark-link-combat.js';
+import {darkLinkSpecialWarningTicks,darkLinkSpinArea} from './dark-link-combat.js';
 import {hitAppearance} from './hit-feedback.js';
 import {linkPose} from './link-poses.js';
 import {createShieldCage,poseShieldCage} from './shield-cage.js';
@@ -99,7 +98,7 @@ export class DarkLinkEffects {
       }
       if(this.eye.visible){
         const [dx,dy]=darkLinkEyeOffset(actor.frame);
-        const elapsed=special?attackWarningTicks-(warning.releaseAge-actor.age):0;
+        const elapsed=special?darkLinkSpecialWarningTicks-(warning.releaseAge-actor.age):0;
         const pulse=special?Math.exp(-elapsed*.24):0;
         this.eye.position.set(x+actor.facing*dx,y+dy,7.3);
         this.eye.scale.set(special?8+16*pulse:5,special?6+9*pulse:3.8,1);

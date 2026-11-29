@@ -11,7 +11,8 @@ import {getNesY,setNesY} from '../src/native/enemies/shared.js';
 import {bossHit} from '../src/native/side-bosses.js';
 import {darkLinkSpinArea,darkLinkSpinHits} from '../src/native/dark-link-combat.js';
 import {DarkLinkEffects} from '../src/native/dark-link-effects.js';
-import {attackWarnings,attackWarningTicks,rebonackCanFire} from '../src/native/attack-cues.js';
+import {attackWarnings,attackWarningTicks,beginEnemyWindup,rebonackCanFire,restoreAttackWarnings} from '../src/native/attack-cues.js';
+import {AttackFlashes} from '../src/native/attack-flashes.js';
 import {roomHits} from '../src/native/hit-feedback.js';
 import {castSpell} from '../src/native/progression.js';
 import {stepWorld,travelPosition} from '../src/native/world.js';
@@ -195,7 +196,21 @@ const cpuCases=[
   {name:'iron_knuckle_blue',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:26,x:140,nesY:160,vx16:-8,ticks:24},
   {name:'guma',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:30,x:140,nesY:160,vx16:-8,ticks:24},
   {name:'stalfos',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:31,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'horsehead',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:32,x:140,nesY:160,vx16:0,ticks:24},
+  {name:'helmethead',bank:4,region:0,world:3,palaceCode:2,group:'palaces-1-2-5',style:'palace-2',palaceId:2,id:33,x:140,nesY:160,vx16:0,ticks:24},
+  {name:'carock',bank:4,region:0,world:4,palaceCode:4,group:'palaces-3-4-6',style:'palace-4',palaceId:4,id:34,x:140,nesY:160,vx16:0,ticks:24},
+  {name:'lowder',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:28,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'daira_red',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:24,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'goriya_red',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:26,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'goriya_blue',bank:1,region:0,world:0,palaceCode:0,group:'west-hyrule',style:'west-hyrule',palaceId:0,id:27,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'rope',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:17,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'mago',bank:4,region:0,world:3,palaceCode:1,group:'palaces-1-2-5',style:'palace-1',palaceId:1,id:29,x:140,nesY:160,vx16:0,ticks:24},
+  {name:'doomknocker',bank:4,region:0,world:4,palaceCode:3,group:'palaces-3-4-6',style:'palace-3',palaceId:3,id:30,x:140,nesY:160,vx16:-8,ticks:24},
   {name:'fokka',bank:5,region:0,world:5,palaceCode:7,group:'great-palace',style:'palace-7',palaceId:7,id:24,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'fokka_red',bank:5,region:0,world:5,palaceCode:7,group:'great-palace',style:'palace-7',palaceId:7,id:25,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'fokka_blue',bank:5,region:0,world:5,palaceCode:7,group:'great-palace',style:'palace-7',palaceId:7,id:26,x:140,nesY:160,vx16:-8,ticks:24},
+  {name:'fokkeru',bank:5,region:0,world:5,palaceCode:7,group:'great-palace',style:'palace-7',palaceId:7,id:29,x:140,nesY:160,vx16:0,ticks:24},
+  {name:'giant_bot',bank:5,region:0,world:5,palaceCode:7,group:'great-palace',style:'palace-7',palaceId:7,id:30,x:140,nesY:160,vx16:-8,ticks:24},
 ];
 for(const c of cpuCases){
   cpu.init({bank:c.bank,region:c.region,world:c.world,palaceCode:c.palaceCode});
@@ -212,7 +227,7 @@ for(const c of cpuCases){
   for(let page=0;page<4;page++)mem.fill(83,0x6000+page*208+160,0x6000+(page+1)*208);
   mem[0x4e]=c.x-8;mem[0x2a]=c.nesY;mem[0x71]=act.vx16&0xff;mem[0x057e]=(act.vy16??0)&0xff;
   mem[0x60]=act.facing>0?1:2;mem[0xa1]=c.id;mem[0xc2]=act.hp&0xff;
-  mem[0xb6]=mem[0xb5]=mem[0x1a]=mem[0x19]=1;mem[0x91]=0x30;mem[0x480]=248;mem[0x4d]=side.hero.x-8;mem[0x29]=160;
+  mem[0xb6]=mem[0xb5]=mem[0x1a]=mem[0x19]=1;mem[0x91]=0x30;mem[0x480]=248;mem[0x4d]=side.hero.x-16;mem[0x29]=160;
   mem[0xaf]=act.af??0;mem[0x81]=act.state81??0;mem[0x0504]=act.waitTimer??0;
   for(let tick=1;tick<=c.ticks;tick++){
     mem[0x12]=side.tick=tick;mem[0xcd]=mem[0x4e];mem[0x10]=cpu.cpu.REG_X=0;
@@ -455,34 +470,49 @@ for(const [palaceId,id] of [[1,26],[7,26],[7,35],[3,32]]){
   }
 }
 
-// Dual-height attacks retain the warned height until the first active frame.
-for(const [style,group,palaceId,id,lowState,projectile] of [
-  ['west-hyrule','west-hyrule',0,21,3],
-  ...[25,26,27].map(id=>['west-hyrule','west-hyrule',0,id,1,'boomerang']),
-  ['east-hyrule','east-hyrule',0,27,4],
-  ...[24,25,26].map(id=>['palace-1','palaces-1-2-5',1,id,3]),
-  ...[25,26].map(id=>['palace-7','great-palace',7,id,3]),
-])for(const low of [false,true]){
+// Each high/low phase releases on its scheduled tick, even after Link retreats.
+for(const [style,group,palaceId,id,highState,lowState,projectile] of [
+  ['west-hyrule','west-hyrule',0,21,1,3],
+  ['west-hyrule','west-hyrule',0,22,1],
+  ...[25,26,27].map(id=>['west-hyrule','west-hyrule',0,id,3,1,'boomerang']),
+  ['east-hyrule','east-hyrule',0,26,1],
+  ['east-hyrule','east-hyrule',0,27,1,4],
+  ...[24,25].map(id=>['palace-1','palaces-1-2-5',1,id,1,3]),
+  ['palace-1','palaces-1-2-5',1,26,1,3,'swordbolt'],
+  ['palace-1','palaces-1-2-5',1,31,1],
+  ['palace-3','palaces-3-4-6',3,10,1,3,'swordbolt'],
+  ...[24,25,26].map(id=>['palace-7','great-palace',7,id,1,3,'swordbolt']),
+])for(const low of lowState===undefined?[false]:[false,true]){
   const room={...testRoom,group,style},visuals=catalog.actors[style].frames;
   const profile=createProfile('校验'),side=createSide(room,{group,palaceId,visuals},profile);
   const enemy=makeActor({id,x:124,y:128},0,side,room,profile,visuals);
-  Object.assign(enemy,{state81:low?lowState:projectile?3:1,waitTimer:24,vx16:0,vy16:0});
+  Object.assign(enemy,{vx16:0,vy16:0,spawnIndex:0});
+  beginEnemyWindup(enemy,low?lowState:highState,15);
   setNesY(enemy,160);side.actors=[enemy];side.hero.x=100;side.hero.y=160;
-  let warned;
-  for(let tick=1;tick<=24;tick++){
-    side.tick=tick;updateActor(enemy,side,room,profile,visuals);
+  const capped=Array.from({length:6},()=>({owner:'enemy',kind:'fixture'}));
+  side.shots=capped.slice();
+  for(let tick=0;tick<=30;tick++){
+    if(tick===6){
+      side.hero.x=451;side.hero.y=120;side.cameraX=320;
+      enemy.hit=35;
+    }
+    side.tick=tick;
+    if(tick)updateActor(enemy,side,room,profile,visuals);
     const warning=attackWarnings(side,enemy)[0];
-    if(warning){warned??=tick;assert.equal(warning.low,low,enemy.kind+' warning height');}
-    if(tick<24){
+    if(tick<30){
+      assert.equal(warning?.remaining,30-tick,enemy.kind+' warns for half a second');
+      assert.equal(warning.low,low,enemy.kind+' warning height');
       drawSideCast(library,side,style,(key)=>{
         assert(!/^(strike|warning-weapon)/.test(key),enemy.kind+' windup adds no weapon sprite');
       });
+      assert(!meleeStrike(enemy),enemy.kind+' windup is safe');
+      assert.equal(side.shots.length,6);
+    }else{
+      assert.equal(warning,undefined);
     }
-    if(tick<24)assert.equal(Boolean(meleeStrike(enemy)||side.shots.length),false,enemy.kind+' windup is safe');
   }
-  assert.equal(24-warned,attackWarningTicks,enemy.kind+' warning is 0.3 seconds');
-  if(projectile)assert.equal(side.shots[0]?.kind,projectile);
-  else assert(meleeStrike(enemy),enemy.kind+' performs warned thrust');
+  if(projectile)assert.equal(side.shots[6]?.kind,projectile,enemy.kind+' fires through a full projectile pool');
+  else assert(meleeStrike(enemy),enemy.kind+' completes the warned thrust outside the camera');
 }
 
 for(const release of [55,72]){
@@ -492,6 +522,67 @@ for(const release of [55,72]){
   assert.equal(rebonackCanFire(actor,release),true);
   actor.onFootTick=release-4;
   assert.equal(rebonackCanFire(actor,release),false,'Dismount waits for a full warning');
+}
+
+// The full pair of Rebonack sword waves still fire when Link leaves the camera.
+{
+  const group='palaces-3-4-6',style='palace-3',room={...testRoom,group,style};
+  const profile=createProfile('校验'),visuals=catalog.actors[style].frames;
+  const side=createSide(room,{group,palaceId:3,visuals},profile);
+  const boss=makeActor({id:32,x:148,y:128},0,side,room,profile,visuals);
+  boss.hp=36;bossHit(boss,side);
+  setNesY(boss,160);side.actors=[boss];
+  const shots=[];
+  for(let tick=1;tick<=72;tick++){
+    side.tick=tick;
+    if(tick===26){side.hero.x=455;side.hero.y=110;side.cameraX=325;}
+    updateActor(boss,side,room,profile,visuals);
+    if(tick===25||tick===42){
+      const warning=attackWarnings(side,boss).find(item=>item.remaining===30);
+      assert.equal(warning?.low,tick===42);
+    }
+    if(side.shots.length>shots.length)shots.push(tick);
+  }
+  assert.deepEqual(shots,[55,72]);
+  assert(side.shots.every(s=>s.kind==='swordbolt'));
+}
+
+// Existing room saves get a full warning once and retain that countdown on future restores.
+{
+  const actor={kind:'iron_knuckle_blue',state81:3,waitTimer:12,x:30,y:70,height:32,halfWidth:8};
+  const side={actors:[actor],tick:90};
+  restoreAttackWarnings(side);
+  assert.deepEqual(attackWarnings(side,actor),[{low:true,remaining:30}]);
+  for(const layer of [0,2]){
+    const effect=new AttackFlashes(new Group(),layer);
+    assert(effect.draw(side,{difficulty:'normal'}));
+    assert.equal(effect.group.children[0].material.uniforms.ink.value.getHex(),0x159bff);
+  }
+  actor.waitTimer--;
+  restoreAttackWarnings(side);
+  assert.equal(attackWarnings(side,actor)[0].remaining,29);
+}
+
+// A committed Dark Link slash survives both a retreat and the phase-two shield hit.
+{
+  const group='great-palace',style='palace-7',room={...testRoom,group,style};
+  const profile=createProfile('校验'),visuals=catalog.actors[style].frames;
+  const side=createSide(room,{group,palaceId:7,visuals},profile);
+  const boss=makeActor({id:35,x:148,y:128},0,side,room,profile,visuals);
+  Object.assign(boss,{stage:'duel',hidden:false,hp:5,grounded:true});
+  setNesY(boss,176);
+  side.actors=[boss];side.hero.x=125;side.hero.y=160;side.random.fill(0);
+  updateActor(boss,side,room,profile,visuals);
+  const first=attackWarnings(side,boss)[0];
+  assert.equal(first?.remaining,30);
+  side.hero.x=430;side.hero.y=100;side.cameraX=320;
+  boss.hp=4;bossHit(boss,side,[]);
+  assert.equal(boss.shieldSince,boss.age);
+  for(let i=1;i<=30;i++){
+    side.tick++;updateActor(boss,side,room,profile,visuals);
+    if(i<30){assert.equal(attackWarnings(side,boss)[0]?.low,first.low);assert.equal(side.shots.length,0);}
+  }
+  assert.equal(side.shots[0]?.kind,'slash','Dark Link releases through the shield transition');
 }
 
 // The second strike in Orange Lizalfos's high-to-low combo gets a full warning too.
@@ -633,6 +724,161 @@ for(const release of [55,72]){
     assert.equal(oldBoss.y,boss.y,'Legacy Dark Link restores at the correct floor height');
     assert.equal(getNesY(oldBoss),savedNesY,'Legacy restore preserves the simulated vertical position');
   }
+}
+
+// Regression 8: Palace shielded enemies (Iron Knuckle cadence & same-floor shield, Rebonack on foot, Red Fokka swordbolt).
+{
+  const p1Sh=catalog.actors['palace-1'],p1Rm={...testRoom,group:'palaces-1-2-5',style:'palace-1'};
+  const pIk=createProfile('校验'),sIk=createSide(p1Rm,{group:'palaces-1-2-5',palaceId:1,townId:0,visuals:p1Sh.frames},pIk);
+  const ik=makeActor({id:24,x:132,y:128},0,sIk,p1Rm,pIk,p1Sh.frames);
+  sIk.actors=[ik];sIk.hero.x=120;sIk.hero.y=160;sIk.hero.invincible=999;
+  let thrusts=0;
+  for(let t=0;t<120;t++){
+    sIk.hero.invincible=999;
+    stepSide(sIk,p1Rm,pIk,{},p1Sh.frames);
+    if(meleeStrike(ik)?.kind==='sword')thrusts++;
+    assert.equal(sIk.shots.length,0,'orange iron knuckle must not shoot swordbolts');
+  }
+  assert.ok(thrusts>0&&thrusts<=40,'orange iron knuckle performs timed melee sword thrusts');
+  ik.armorLow=false;sIk.hero.y=160;sIk.hero.attack=43;sIk.hero.crouch=false;
+  updateActor(ik,sIk,p1Rm,pIk,p1Sh.frames);
+  assert.equal(ik.armorLow,false,'iron knuckle keeps high shield on same floor when Link does not crouch-stab');
+
+  for(const [style,group,palaceId,id] of [
+    ['palace-1','palaces-1-2-5',1,26],
+    ['palace-3','palaces-3-4-6',3,10],
+    ['palace-7','great-palace',7,25],
+  ]){
+    const sh2=catalog.actors[style],rm2={...testRoom,group,style};
+    const pr2=createProfile('校验'),sd2=createSide(rm2,{group,palaceId,townId:0,visuals:sh2.frames},pr2);
+    const e2=makeActor({id,x:150,y:128},0,sd2,rm2,pr2,sh2.frames);
+    sd2.actors=[e2];sd2.hero.x=100;sd2.hero.y=160;
+    let sawBolt=false;
+    for(let t=0;t<140&&!sawBolt;t++){
+      sd2.hero.invincible=999;
+      stepSide(sd2,rm2,pr2,{},sh2.frames);
+      sawBolt=sd2.shots.some(s=>s.kind==='swordbolt');
+    }
+    assert.ok(sawBolt,style+'/'+id+' shoots swordbolt');
+  }
+}
+
+// Regression 9: Symmetric left/right engage distance matches NES B7_DC91 and stays within standing sword reach.
+{
+  const cases=[
+    ['west-hyrule','west-hyrule',0,21,'moblin_red'],
+    ['east-hyrule','east-hyrule',0,27,'lizalfos'],
+    ['palace-1','palaces-1-2-5',1,24,'iron_knuckle'],
+  ];
+  for(const [style,group,palaceId,id,label] of cases){
+    const sh=catalog.actors[style],rm={...testRoom,group,style};
+    const dists=[];
+    for(const sideSign of [-1,1]){
+      const pr=createProfile('校验'),sd=createSide(rm,{group,palaceId,townId:0,visuals:sh.frames},pr);
+      sd.hero.x=160;sd.hero.y=160;sd.hero.facing=sideSign;sd.hero.attack=43;sd.hero.frame='link-attack';
+      const e=makeActor({id,x:160+sideSign*64-8,y:128},0,sd,rm,pr,sh.frames);
+      e.vx16=0;e.waitTimer=0;sd.actors=[e];
+      let engageDist=Infinity;
+      for(let t=0;t<140;t++){
+        sd.tick=t+1;
+        updateActor(e,sd,rm,pr,sh.frames);
+        if(t>5&&Math.abs(e.vx16)<16){
+          engageDist=Math.abs(e.x-sd.hero.x);
+          break;
+        }
+      }
+      dists.push(engageDist);
+      const blade=bladeBounds(sd.hero),eb=enemyBounds(e,family(group),palaceId);
+      assert.ok(intersects(blade,eb),label+' approaching from '+(sideSign>0?'right':'left')+' stops inside Link standing sword reach (dist='+engageDist+')');
+    }
+    assert.ok(Math.abs(dists[0]-dists[1])<=2,label+' engage distance is symmetric left vs right ('+dists.join(' vs ')+')');
+  }
+}
+
+// Regression 10: Tall grounded palace bosses (Horsehead, Helmethead, Gooma) stand flush on the room floor without sinking.
+{
+  for(const [style,group,palaceId,slot,kind] of [
+    ['palace-1','palaces-1-2-5',1,13,'horsehead'],
+    ['palace-2','palaces-1-2-5',2,41,'helmethead'],
+    ['palace-5','palaces-1-2-5',5,41,'gooma'],
+  ]){
+    const file=catalog.rooms[style]?.[slot];
+    const rm=normalizeRoom(read(file));
+    const sh=catalog.actors[style];
+    const pr=createProfile('校验'),sd=createSide(rm,{group,palaceId,townId:0,visuals:sh.frames},pr);
+    const boss=sd.actors.find(a=>a.kind===kind);
+    assert.ok(boss,kind+' exists in '+style+'/s'+slot);
+    sd.hero.x=Math.max(32,boss.x-64);sd.hero.y=176;
+    for(let t=1;t<=60;t++){
+      sd.tick=t;
+      updateActor(boss,sd,rm,pr,sh.frames);
+    }
+    assert.equal(boss.grounded,true,kind+' is grounded after settling');
+    assert.equal(boss.y,176,kind+' feet stand flush on floor y=176 (no sinking under floor)');
+    if(kind==='horsehead'){
+      const legacy=structuredClone(sd),oldBoss=legacy.actors.find(a=>a.kind==='horsehead');
+      oldBoss.feetOffset=48;oldBoss.y=192;
+      restoreActorState(legacy,sh.frames,pr);
+      assert.equal(oldBoss.feetOffset,32,'legacy Horsehead restores feetOffset=32');
+      assert.equal(oldBoss.y,176,'legacy Horsehead restores flush on floor y=176');
+    }
+  }
+}
+
+// Regression 11: PRG1 $9664 Goriya boomerang decays vy toward 0, curves back horizontally, and is caught by Goriya.
+{
+  const wSh=catalog.actors['west-hyrule'],wRm={...testRoom,group:'west-hyrule',style:'west-hyrule'};
+  const pr=createProfile('校验'),sd=createSide(wRm,{group:'west-hyrule',palaceId:0,townId:0,visuals:wSh.frames},pr);
+  const g=makeActor({id:25,x:200,y:128},0,sd,wRm,pr,wSh.frames);
+  sd.actors=[g];sd.hero.x=40;sd.hero.y=160;sd.hero.invincible=999;
+  g.state81=2;g.waitTimer=0; // high throw (half=1, initial vy16=-16)
+  stepSide(sd,wRm,pr,{},wSh.frames);
+  const boom=sd.shots.find(s=>s.kind==='boomerang');
+  assert.ok(boom,'Goriya throws boomerang');
+  const startY=boom.y;
+  let minY=boom.y,sawFlatOut=false,sawReturn=false;
+  for(let t=0;t<140&&!boom.dead;t++){
+    sd.hero.invincible=999;
+    stepSide(sd,wRm,pr,{},wSh.frames);
+    if(boom.y<minY)minY=boom.y;
+    if(boom.boomerangTimer>0&&boom.vy===0)sawFlatOut=true;
+    if(boom.boomerangTimer===-1&&boom.vx>0)sawReturn=true;
+  }
+  assert.ok(startY-minY<=22,'boomerang outward arc stays bounded near ~16px instead of flying diagonally off-screen (rise='+(startY-minY)+')');
+  assert.ok(sawFlatOut,'boomerang vy decays to 0 during outward flight');
+  assert.ok(sawReturn,'boomerang reverses horizontally back toward Goriya');
+  assert.equal(boom.dead,true,'Goriya catches returning boomerang');
+}
+
+// Regression 12: Boss AI parity (Horsehead melee club + retreat-bit clear + facing lock, Helmethead orb height, Rebonack turnaround).
+{
+  const p1Sh=catalog.actors['palace-1'],p1Rm={...testRoom,group:'palaces-1-2-5',style:'palace-1'};
+  const pr=createProfile('校验'),sd=createSide(p1Rm,{group:'palaces-1-2-5',palaceId:1,townId:0,visuals:p1Sh.frames},pr);
+  const hh=makeActor({id:32,x:172,y:128},0,sd,p1Rm,pr,p1Sh.frames);
+  hh.af=0x90;hh.facing=-1;sd.actors=[hh];sd.hero.x=60;sd.hero.y=160;
+  sd.tick=1;
+  updateActor(hh,sd,p1Rm,pr,p1Sh.frames);
+  assert.equal(hh.af&0x80,0,'Horsehead clears retreat bit when far from Link (B4_BBBE AND #$7F)');
+  hh.state81=1;hh.waitTimer=0;hh.facing=-1;sd.hero.x=250;sd.tick=32;
+  updateActor(hh,sd,p1Rm,pr,p1Sh.frames);
+  assert.equal(hh.facing,-1,'Horsehead does not flip facing mid-swing');
+  assert.equal(meleeStrike(hh)?.kind,'club','Horsehead swings melee club during state81=2');
+  assert.equal(sd.shots.length,0,'Horsehead does not fire a flying club projectile');
+
+  const p2Sh=catalog.actors['palace-2'],p2Rm={...testRoom,group:'palaces-1-2-5',style:'palace-2'};
+  const sd2=createSide(p2Rm,{group:'palaces-1-2-5',palaceId:2,townId:0,visuals:p2Sh.frames},pr);
+  const helm=makeActor({id:33,x:160,y:144},0,sd2,p2Rm,pr,p2Sh.frames);
+  sd2.actors=[helm];sd2.hero.x=80;sd2.hero.y=176;sd2.tick=128;
+  updateActor(helm,sd2,p2Rm,pr,p2Sh.frames);
+  const orb=sd2.shots.find(s=>s.kind==='orb');
+  assert.ok(orb&&orb.y>=138&&orb.y<=146,'Helmethead fires orb from head height (B4_BAF0 SBC #$08), got y='+orb?.y);
+
+  const p3Sh=catalog.actors['palace-3'],p3Rm={...testRoom,group:'palaces-3-4-6',style:'palace-3'};
+  const sd3=createSide(p3Rm,{group:'palaces-3-4-6',palaceId:3,townId:0,visuals:p3Sh.frames},pr);
+  const reb=makeActor({id:32,x:140,y:112},0,sd3,p3Rm,pr,p3Sh.frames);
+  reb.facing=-1;reb.vx16=-4;reb.af=0;sd3.actors=[reb];sd3.hero.x=220;sd3.hero.y=160;sd3.tick=1;
+  updateActor(reb,sd3,p3Rm,pr,p3Sh.frames);
+  assert.equal(reb.af,0x1f,'Rebonack mounted triggers turnaround when Link is behind it');
 }
 
 console.log(idsSeen.size+' actors, '+hits+' hit checks, '+poses+' poses, '+sourcesSeen.size+' sources, '+spawnVerified+' spawns, '+cpuCases.length+' CPU traces passed.');

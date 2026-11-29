@@ -7,6 +7,7 @@ import {
   nesGravity,
   nesMoveX,
   nesMoveY,
+  nesPeekLink,
   nesProbeTiles,
   nesRand,
   nesSnapFloor,
@@ -132,7 +133,7 @@ export function bossHit(e, side, events) {
 }
 
 function stepKnightWalk(e, side, room, launch, rand, reachFar = 0x60, reachMid = 0x20, isGooma = false) {
-  const { dirIdx, dxByte } = nesFaceLink(e, side);
+  const { dirIdx, dxByte } = nesPeekLink(e, side);
   const absDx = (() => {
     const s = toInt8(dxByte);
     return s < 0 ? (~s & 0xff) : s;
@@ -154,10 +155,10 @@ function stepKnightWalk(e, side, room, launch, rand, reachFar = 0x60, reachMid =
   e.vx16 = vx16;
 
   if (absDx >= reachFar) {
-    e.af = (e.af & 0x80) | 0x10;
+    e.af = (e.af & 0x7f) | 0x10;
   } else if (absDx >= reachMid) {
     if ((side.tick & 0x3f) === 0 && (rand & 3) !== 0) {
-      e.af = (e.af & 0x80) | 0x10;
+      e.af = (e.af & 0x7f) | 0x10;
     }
   } else {
     if (!e.state81 && !(isGooma && (e.waitTimer ?? 0) > 0) && (rand & 7) === 0) {
@@ -177,7 +178,7 @@ function stepKnightWalk(e, side, room, launch, rand, reachFar = 0x60, reachMid =
       }
     }
     if ((e.af & 0x7f) === 0 && (rand & 7) === 0) {
-      e.af = ((e.af & 0x80) | 0x10) ^ (rand & 0x80);
+      e.af = (rand & 0x80) | 0x10;
     }
   }
 
@@ -203,15 +204,12 @@ export function stepBoss(e, side, room, launch, events) {
 
   switch (e.kind) {
     case 'horsehead': {
-      // PRG4 $BB5F.
+      // PRG4 $BB5F: melee mace swing (state81 1=windup, 2=extended club via meleeStrike); never shoots a projectile.
       if (e.state81 && (e.waitTimer ?? 0) === 0) {
         if (e.state81 === 2) {
           e.state81 = 0;
         } else {
           e.state81++;
-          if (e.state81 === 2) {
-            launch(side, 'enemy', 'club', e.x + 12 * e.facing, e.y - 21, e.facing * 1.2, 0, e.vulnerability & 7);
-          }
         }
         e.waitTimer = 0x0f;
       }
@@ -226,8 +224,8 @@ export function stepBoss(e, side, room, launch, events) {
       if (e.helmetCool > 0 && (side.tick & 3) === 0) e.helmetCool--;
       stepKnightWalk(e, side, room, launch, rand, 0x60, 0x20, false);
       if ((side.tick & 0x7f) === 0) {
-        const { dirIdx } = nesFaceLink(e, side);
-        nesSpawnShot(side, e, 'orb', [16, -16][dirIdx], 2, dirIdx === 0 ? 10 : -10, -e.height + 9);
+        const { dirIdx } = nesPeekLink(e, side);
+        nesSpawnShot(side, e, 'orb', [16, -16][dirIdx], 2, dirIdx === 0 ? 10 : -10, -8);
       }
       e.frame = (side.tick >> 3) & 1;
       break;
@@ -256,14 +254,24 @@ export function stepBoss(e, side, room, launch, events) {
         if ((side.tick & 3) === 0) {
           setNesY(e, getNesY(e) + ((side.tick & 0x10) ? -1 : 1));
         }
-        const { dirIdx } = nesFaceLink(e, side);
-        const targetDir = e.facing === 1 ? 0 : 1;
-        if (dirIdx !== targetDir && Math.abs(toInt8(e.vx16 ?? 0)) <= 8 && (e.af ?? 0) === 0) {
-          e.af = 0x1f;
+        nesMoveX(e);
+        if (e.x <= low && e.vx16 < 0) {
+          e.x = low;
+          e.vx16 = 0;
+          e.facing = 1;
+        } else if (e.x >= high && e.vx16 > 0) {
+          e.x = high;
+          e.vx16 = 0;
+          e.facing = -1;
         }
         if ((e.af ?? 0) > 0) {
           e.af--;
           if (e.af === 0x10) nesFaceLink(e, side);
+        }
+        const { dirIdx } = nesPeekLink(e, side);
+        const targetDir = e.facing === 1 ? 0 : 1;
+        if (dirIdx !== targetDir && Math.abs(toInt8(e.vx16 ?? 0)) <= 8 && (e.af ?? 0) === 0) {
+          e.af = 0x1f;
         }
         if ((e.waitTimer ?? 0) > 0) {
           e.vx16 = (side.tick & 0x04) ? 4 : -4;
@@ -274,16 +282,6 @@ export function stepBoss(e, side, room, launch, events) {
             e.vx16 = toInt8((e.vx16 ?? 0) + step);
             if (e.vx16 === 0) e.waitTimer = 0x53;
           }
-        }
-        nesMoveX(e);
-        if (e.x <= low && e.vx16 < 0) {
-          e.x = low;
-          e.vx16 = 0;
-          e.facing = 1;
-        } else if (e.x >= high && e.vx16 > 0) {
-          e.x = high;
-          e.vx16 = 0;
-          e.facing = -1;
         }
         e.stance = 'charge';
       } else {

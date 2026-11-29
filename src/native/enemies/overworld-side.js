@@ -5,6 +5,7 @@ import {
   nesMoveX,
   nesMoveY,
   nesOffscreenDespawn,
+  nesPeekLink,
   nesProbeTiles,
   nesRand,
   nesReverseX,
@@ -18,7 +19,7 @@ import {
   u8,
 } from './shared.js';
 import { blocked } from '../side-physics.js';
-import { attackWarningTicks } from '../attack-cues.js';
+import { beginEnemyWindup } from '../attack-cues.js';
 
 // PRG7 $D19B / $DECE: integer pixel vertical motion with fractional acceleration.
 function nesApplyPixelGravityMotion(e, accel, maxVy) {
@@ -108,12 +109,15 @@ export function updateWestFighter(e, side, room) {
             vy16,
             0,
             GORIYA_SHOT_Y[half] ?? 0,
+            null,
+            true,
           );
           if (s) {
             s.boomerang = true;
             s.boomerangDir = dirIdx;
             s.boomerangPhase = half;
             s.boomerangTimer = 0x20;
+            s.ownerKey = e.key;
           }
           e.state81 = 0;
         } else {
@@ -149,7 +153,7 @@ export function updateWestFighter(e, side, room) {
   if (distU8 < reach * 2) {
     // In attack range.
     e.af = ((e.af ?? 0) + 1) & 0xff;
-    const lockedWindup = e.state81 && (e.id === 21 || e.id >= 25);
+    const lockedWindup = e.state81 && (e.id === 21 || e.id === 22 || e.id >= 25);
     if ((e.af & WEST_MASK[i]) === 0 && !lockedWindup) {
       if ((rand & WEST_DELAY_MASK[i]) === 0) e.af = 0xe0;
       let nextState = 1;
@@ -157,8 +161,7 @@ export function updateWestFighter(e, side, room) {
       else if (isDaira) nextState = 1;
       else if (rand & 1) nextState = side.hero.crouch ? 3 : 1;
       else nextState = 1 + (rand & 2);
-      e.state81 = nextState;
-      e.waitTimer = 0x18;
+      beginEnemyWindup(e,nextState,0x18);
     }
     // Strafe / pace in melee range.
     const heroVx16 = Math.round((side.hero.vx ?? 0) * 16);
@@ -177,8 +180,7 @@ export function updateWestFighter(e, side, room) {
         else if (isDaira) nextState = 1;
         else if (rand & 1) nextState = side.hero.crouch ? 3 : 1;
         else nextState = 1 + (rand & 2);
-        e.state81 = nextState;
-        e.waitTimer = 0x18;
+        beginEnemyWindup(e,nextState,0x18);
       }
       nesFaceLink(e, side);
     }
@@ -192,7 +194,7 @@ export function updateLowder(e, side, room) {
   if (nesStopWhenHit(e)) return;
   nesStepPhysicsAndDespawn(e, room, side);
   const savedVx = e.vx16 ?? 0;
-  const { dirIdx } = nesFaceLink(e, side);
+  const { dirIdx } = nesPeekLink(e, side);
   const towardDir = dirIdx === 0 ? 1 : -1;
   if (towardDir === e.facing) {
     e.vx16 = toInt8(savedVx << 1);
@@ -537,7 +539,7 @@ export function updateLizalfos(e, side, room) {
         const { dirIdx } = nesFaceLink(e, side);
         nesSpawnShot(side, e, 'mace', dirIdx === 0 ? 0x20 : -0x20, 0);
       }
-      e.waitTimer = isOrange && e.state81 === 4 ? attackWarningTicks : 0x0c;
+      beginEnemyWindup(e,e.state81,0x0c);
     }
   }
 
@@ -566,8 +568,7 @@ export function updateLizalfos(e, side, room) {
         if (isOrange) {
           st = (rand & 1) ? 4 : (side.hero.crouch ? 4 : 1);
         }
-        e.state81 = st;
-        e.waitTimer = 0x18;
+        beginEnemyWindup(e,st,0x18);
       }
     }
     const pace = side.hero.wall ? 0 : Math.round((side.hero.vx ?? 0) * 16) || ((side.tick & 0x40) ? 4 : -4);
@@ -575,8 +576,7 @@ export function updateLizalfos(e, side, room) {
   } else {
     if (u8(dxByte + 0x50) < 0xa0) {
       if (!e.state81) {
-        e.state81 = 1;
-        e.waitTimer = 0x18;
+        beginEnemyWindup(e,1,0x18);
       }
       nesFaceLink(e, side);
     }

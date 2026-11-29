@@ -35,15 +35,15 @@ export function shieldBounds(h){
   return rect(h.x+(h.facing<0?-9:6),h.y-32+(h.crouch?17:2),5,12);
 }
 export function meleeStrike(a){
-  if(a.dead||a.hidden||a.intangible||a.hit||!a.state81)return null;
+  if(a.dead||a.despawned||a.hidden||a.invisible||a.intangible||!a.state81)return null;
   const st=a.state81,d=a.facing<0?-1:1;
   if((a.kind==='moblin_red'&&(st===2||st===4))||(a.kind==='moblin_blue'&&st===2)){
     return {kind:'spear',x:a.x+d*16,y:a.y-(st===4?10:20),halfWidth:8,height:4,unblockable:false};
   }
-  if(a.kind==='daira'&&st===2){
+  if(a.kind==='daira'&&st===2&&!a.hit){
     return {kind:'axe',x:a.x+d*12,y:a.y-16,halfWidth:7,height:10,unblockable:true};
   }
-  if(/^(iron_knuckle|fokka)/.test(a.kind)&&(st===2||st===4)){
+  if(/^(iron_knuckle|fokka|rebonack_foot)/.test(a.kind)&&(st===2||st===4)){
     return {kind:'sword',x:a.x+d*13,y:a.y-(st===4?10:20),halfWidth:7,height:4,unblockable:false};
   }
   if(a.kind==='stalfos'&&st===2){
@@ -51,6 +51,9 @@ export function meleeStrike(a){
   }
   if((a.kind==='lizalfos'&&(st===2||st===5))||(a.kind==='lizalfos_red'&&st===2)){
     return {kind:'mace',x:a.x+d*13,y:a.y-(st===5?10:20),halfWidth:7,height:6,unblockable:false};
+  }
+  if(a.kind==='horsehead'&&st===2&&!a.hit){
+    return {kind:'club',x:a.x+d*18,y:a.y-20,halfWidth:9,height:10,unblockable:true};
   }
   return null;
 }

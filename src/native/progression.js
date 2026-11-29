@@ -1,5 +1,6 @@
 import rules from './side-rules.json' with { type: 'json' };
 import {recordHit} from './hit-feedback.js';
+import {hasGuardAttack} from './attack-cues.js';
 
 // Values come from PRG0 $8D7B (magic) and $9659/$9671 (level thresholds).
 export const SPELLS = ['shield', 'jump', 'life', 'fairy', 'fire', 'reflect', 'spell', 'thunder'];
@@ -79,7 +80,7 @@ export function castSpell(side,p,name=p.selectedSpell) {
   } else {
     side.effects[name]=true;
     if(name==='spell'){
-      for(const e of side.actors)if(e.hostile && !e.boss && Math.abs(e.x-side.cameraX-128)<145 && !(e.vulnerability&16)){
+      for(const e of side.actors)if(e.hostile && !e.boss && Math.abs(e.x-side.cameraX-128)<145 && !(e.vulnerability&16)&&!hasGuardAttack(e)){
         if(!e.dead)targets.push({x:e.x,y:e.y,height:e.height});
         e.kind='bot';e.behavior='hop';e.id=4;e.hp=e.maxHp=1;e.height=16;e.halfWidth=6;
         e.hidden=e.intangible=e.invisible=false;e.vulnerable=true;e.phase=0;

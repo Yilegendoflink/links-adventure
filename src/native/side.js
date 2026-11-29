@@ -8,6 +8,7 @@ import { gainXP,levelChoices,takeItem } from './progression.js';
 import { speak,prepareTownRoom } from './side-town.js';
 import { bossDamage,bossHit } from './side-bosses.js';
 import {darkLinkSpinArea,darkLinkSpinHits} from './dark-link-combat.js';
+import {attackWarningVersion} from './attack-cues.js';
 export { createProfile,SPELLS,spellCost,castSpell,levelChoices,applyLevel } from './progression.js';
 
 const sound=(events,name)=>events.push({type:'sound',name});
@@ -74,7 +75,7 @@ export function createSide(room,entry,profile) {
   const key=[group,palaceId,townId,slot].join('/');
   const side={group,slot,key,townId,palaceId,entryPage:page, widthPx:room.widthPx,tick:0,hero:null,actors:[],items:[],shots:[],cameraX:0,
     previous:{},effects:{},broken:{},added:{},openDoors:[],timers:{},flash:0,dead:false,transition:false,
-    townReturn:entry.townReturn??null,entryLock:10,spawnSerial:0};
+    townReturn:entry.townReturn??null,entryLock:10,spawnSerial:0,attackWarningVersion};
   const physicalPage=isSharedHouse(side)?page%Math.max(1,Math.ceil(room.widthPx/256)):page;
   const x=clamp(entry.x??(entry.fromAbove||entry.fromBelow ? physicalPage*256+128 : castle ? room.widthPx/2 :
     physicalPage*256+(fromRight?239:16)),9,room.widthPx-9);
@@ -217,25 +218,48 @@ function extendSword(side,p,events){
       3.7*h.facing,0,rules.attack[p.attackLevel-1]);
   }
 }
+function bounceDownstab(hero,events){
+  if(hero.strike!=='down')return false;
+  hero.vy=-2.3;hero.grounded=false;hero.attack=13;hero.swing++;
+  sound(events,'blocked');
+  return true;
+}
+function breakBlockAt(side,room,p,x,y,events){
+  const gid=room.hazards?.breakable;
+  if(!(gid>1 && p.inventory.glove))return false;
+  const i=tileAt(room,x,y);
+  if(i>=0 && (room.data??room.layers[0].data)[i]===gid && !side.broken[i]){
+    side.broken[i]=true;sound(events,'break');return true;
+  }
+  return false;
+}
 function hurtEnemy(e,damage,side,p,events,kind,box){
-  if(e.hit||e.hidden||e.intangible||!e.vulnerable)return;
-  if(e.behavior==='helmet' || !bossDamage(e,side,kind,box))return;
-  if(e.kind==='carock_mage'&&kind!=='reflection')return;
+  if(e.hit||e.hidden||e.intangible)return false;
+  const hero=side.hero;
+  if(!e.vulnerable||e.behavior==='helmet'||!bossDamage(e,side,kind,box)){
+    return kind==='sword'&&bounceDownstab(hero,events);
+  }
+  if(e.kind==='carock_mage'&&kind!=='reflection'){
+    return kind==='sword'&&bounceDownstab(hero,events);
+  }
   // $E6AE-$E6E8: the melee-immunity bit covers both Tektites and Zoras.
   // Fire can bypass it, whereas a full-health flying blade cannot.
   const fireOnly=(rules[family(side.group)].attributes[e.id]&0x20)!==0;
-  if(fireOnly&&(kind==='sword'||kind==='beam'))return;
-  if((kind==='fire'||kind==='beam')&&(e.vulnerability&0x20))return;
-  const hero=side.hero;
+  if(fireOnly&&(kind==='sword'||kind==='beam')){
+    return kind==='sword'&&bounceDownstab(hero,events);
+  }
+  if((kind==='fire'||kind==='beam')&&(e.vulnerability&0x20))return false;
   if(kind==='sword'&&e.behavior==='guard'&&e.facing!==hero.facing &&
-    hero.strike==='forward'&&e.armorLow===hero.crouch) { sound(events,'blocked');return; }
+    hero.strike==='forward'&&e.armorLow===hero.crouch) { sound(events,'blocked');return false; }
   e.hp-=e.kind==='dark_link'?(e.shieldSince===undefined?1:.5):damage;e.hit=0x30;
   if((e.otherAttr&0x80)===0&&!e.boss)e.recoil16=(box?.vx>0||hero.facing>0)?12:-12;
   if(e.boss)bossHit(e,side,events);
   recordHit(side,e,Math.sign(box?.vx)||Math.sign(e.x-hero.x)||hero.facing,box && box.y-box.height*.5);
-  if(hero.strike==='down' && kind==='sword')hero.vy=-2.3;
+  if(hero.strike==='down' && kind==='sword'){hero.vy=-2.3;hero.grounded=false;hero.attack=13;hero.swing++;}
+  if(hero.strike==='up' && kind==='sword' && hero.vy<0)hero.vy=0;
   sound(events,'hit');
   if(e.hp<=0)dieEnemy(e,side,p,events);
+  return true;
 }
 function drop(side,id,x,y,key=null) {
   side.items.push({id,x,y,key,dead:false,falling:true,vx:0,vy:-1,halfWidth:5,height:15});
@@ -316,16 +340,19 @@ function touchObjects(side,room,p,input,events) {
     }
     if(!a.hostile||a.hidden||a.intangible)continue;
     const target=enemyBounds(a,table,side.palaceId);
+    let bounced=false;
     if(swingActive && a.lastSwing!==h.swing && intersects(attackBox,target)){
-      a.lastSwing=h.swing;hurtEnemy(a,rules.attack[p.attackLevel-1],side,p,events,'sword',attackBox);
+      a.lastSwing=h.swing;bounced=hurtEnemy(a,rules.attack[p.attackLevel-1],side,p,events,'sword',attackBox);
     }
     if(a.kind==='geldarm'&&a.af){
       const body={x:a.x,y:a.y,halfWidth:4,height:a.height-8};
       if(swingActive&&a.lastSwing!==h.swing&&intersects(attackBox,body)){
-        a.af=0;a.waitTimer=0;a.geldarmDir=1;a.lastSwing=h.swing;sound(events,'blocked');
+        a.af=0;a.waitTimer=0;a.geldarmDir=1;a.lastSwing=h.swing;
+        if(!bounceDownstab(h,events))sound(events,'blocked');
+        else bounced=true;
       }else if(intersects(player,body))harm(side,p,a,events);
     }
-    if(!a.dead&&!a.hit&&intersects(player,target))harm(side,p,a,events);
+    if(!bounced&&!a.dead&&!a.hit&&intersects(player,target))harm(side,p,a,events);
     const spin=darkLinkSpinArea(a);
     if(spin&&darkLinkSpinHits(spin,player))harm(side,p,a,events);
     const shieldActive=!hasBlade(h.frame)&&!side.effects.fairy;
@@ -340,7 +367,7 @@ function touchObjects(side,room,p,input,events) {
     }
     const strike=meleeStrike(a);
     if(!strike)a.blockedState=0;
-    else if(!a.hit){
+    else{
       if(!strike.unblockable&&shield&&a.facing!==h.facing&&intersects(shield,strike)){
         if(a.blockedState!==a.state81){
           a.blockedState=a.state81;
@@ -359,10 +386,9 @@ function touchObjects(side,room,p,input,events) {
       item.dead=true;if(item.key)p.collected[item.key]=true;takeItem(p,item.id,events);
     }
   }
-  const gid=room.hazards?.breakable;
-  if(gid>1 && p.inventory.glove && swingActive){
-    const i=tileAt(room,attackBox.x,attackBox.y-3);
-    if(i>=0 && (room.data??room.layers[0].data)[i]===gid && !side.broken[i]){side.broken[i]=true;sound(events,'break');}
+  if(swingActive){
+    const probeY=h.strike==='up'?attackBox.y-attackBox.height:h.strike==='down'?attackBox.y+1:attackBox.y-3;
+    if(breakBlockAt(side,room,p,attackBox.x,probeY,events)&&h.strike!=='forward')h.vy=0;
   }
 }
 function tickShots(side,room,p,events,visuals){
@@ -379,16 +405,29 @@ function tickShots(side,room,p,events,visuals){
     if(s.bubbleWave)s.vx=(s.age&16)?-0.25:0.25;
     if(s.reverseAt&&s.age===s.reverseAt){s.vx=-s.vx;s.facing=-s.facing;}
     if(s.boomerang){
+      // PRG1 $9664: every odd tick decay vy16 ($0584) toward 0; during turnaround ($044C===0) curve back via $9662 ($FC/$04).
+      s.vy16=s.vy16??Math.round(s.vy*16);
+      if(side.tick&1){
+        if(s.vy16<0)s.vy16++;
+        else if(s.vy16>0)s.vy16--;
+        s.vy=s.vy16/16;
+      }
       if(s.boomerangTimer>0)s.boomerangTimer--;
       else if(s.boomerangTimer===0){
+        s.vy16=s.boomerangPhase?4:-4;
+        s.vy=s.vy16/16;
         const step=s.boomerangDir===0?-1:1;
         s.vx16=(s.vx16??Math.round(s.vx*16))+step;
         s.vx=s.vx16/16;
         s.facing=s.vx<0?-1:1;
         if((s.vx16&0x3f)===0x20)s.boomerangTimer=-1;
       }
+      if(s.boomerangTimer<=0&&s.ownerKey){
+        const owner=side.actors.find(a=>a.key===s.ownerKey&&!a.dead&&!a.despawned);
+        if(owner&&intersects(s,enemyBounds(owner,table,side.palaceId))){s.dead=true;continue;}
+      }
     }else if(s.kind==='boomerang'&&s.age===35)s.vx*=-1;
-    const hitTile=s.kind!=='chain'&&blocked(room,side,s.x,s.y-2);
+    const hitTile=s.kind!=='chain'&&s.kind!=='boomerang'&&blocked(room,side,s.x,s.y-2);
     if(s.x<side.cameraX-20||s.x>side.cameraX+276||s.y>room.heightPx+8||
        s.age>(s.kind==='sword'?18:s.kind==='slash'||s.kind==='club'?12:s.kind==='dark_link_wave'?60:150) || hitTile){
       // PRG4 $98F8: dripping column drop spawns a hopping Bot on floor impact.
@@ -449,7 +488,16 @@ function stepHero(side,room,p,input,events){
     if(edge(input,side.previous,'b') || (h.strike!=='forward' && h.attack===0))beginAttack(side);
   }
   const gravity=side.effects.fairy?0:(h.jumpHeld&&h.vy<0?movement.riseGravity:movement.gravity);
+  // PRG7 $E1E6: Upstab and Downstab break breakable blocks with the Handy Glove before landing/bonking cancels them.
+  if(h.attack && h.strike==='down' && h.vy>=0 && breakBlockAt(side,room,p,h.x,h.y+4,events)){
+    h.vy=0;h.grounded=false;
+  }else if(h.attack && h.strike==='up' && h.vy<0 && breakBlockAt(side,room,p,h.x,h.y-36,events)){
+    h.vy=0;
+  }
   advanceBody(room,side,h,gravity);
+  if(h.grounded && h.strike==='down' && breakBlockAt(side,room,p,h.x,h.y+1,events)){
+    h.grounded=false;h.vy=0;
+  }
   if(h.vy>=0)for(const a of side.actors){
     if(a.kind!=='elevator'||a.dead||Math.abs(a.x-h.x)>17)continue;
     const top=a.y-8;

@@ -1,4 +1,5 @@
 import { blocked } from '../side-physics.js';
+import {hasGuardAttack} from '../attack-cues.js';
 
 export const toInt8 = (v) => (v << 24) >> 24;
 export const u8 = (v) => v & 0xff;
@@ -17,12 +18,18 @@ export function nesRand(side, e, offset = 0) {
   return r[idx] ?? r[0] ?? 0;
 }
 
-export function nesFaceLink(e, side) {
-  const nesX = Math.floor(e.x - 8);
-  const diff = Math.floor(side.hero.x) - nesX;
+export function nesPeekLink(e, side) {
+  // NES B7_DC91 without mutating $60,X (LDA $60,X; PHA; JSR $DC91; PLA; STA $60,X).
+  const diff = Math.floor(side.hero.x) - Math.floor(e.x) - 1;
   const dirIdx = diff >= 0 ? 0 : 1;
-  e.facing = dirIdx === 0 ? 1 : -1;
   return { dirIdx, dxByte: u8(diff), dx: diff };
+}
+
+export function nesFaceLink(e, side) {
+  // NES B7_DC91: ($4D + 8) - $4E,X - 1 (LDA $3B; ADC #$00 always clears C before SBC $4E,X).
+  const res = nesPeekLink(e, side);
+  e.facing = res.dirIdx === 0 ? 1 : -1;
+  return res;
 }
 
 export function nesReverseX(e) {
@@ -137,7 +144,7 @@ export function nesScreenFlags(e, side) {
 
 // PRG7 $DE6C: despawn when outside [cameraX - 96, cameraX + 352].
 export function nesOffscreenDespawn(e, side) {
-  if (e.id === 19 || e.id < 3) return false;
+  if (e.id === 19 || e.id < 3 || hasGuardAttack(e)) return false;
   const nesX = e.x - 8;
   if (nesX < side.cameraX - 96 || nesX >= side.cameraX + 352) {
     e.despawned = true;
@@ -158,8 +165,8 @@ export function nesStopWhenHit(e) {
 }
 
 // PRG7 $DBCE: spawn enemy projectile with speed in 1/16 px/tick.
-export function nesSpawnShot(side, e, kind, vx16, vy16 = 0, xOffset = 0, yOffset = 0, damage = null) {
-  if (side.shots.filter((s) => !s.dead && s.owner === 'enemy').length >= 6) return null;
+export function nesSpawnShot(side, e, kind, vx16, vy16 = 0, xOffset = 0, yOffset = 0, damage = null, committed = false) {
+  if (!committed && side.shots.filter((s) => !s.dead && s.owner === 'enemy').length >= 6) return null;
   const nesY = getNesY(e) + yOffset;
   const roomY = nesY - 32 + 6;
   const x = e.x + xOffset;
@@ -184,11 +191,11 @@ export function nesSpawnShot(side, e, kind, vx16, vy16 = 0, xOffset = 0, yOffset
   return s;
 }
 
-export function nesSpawnSwordStrike(side, e, kind, vx16, xOffset, low) {
+export function nesSpawnSwordStrike(side, e, kind, vx16, xOffset, low, damage = null) {
   const floorProbe = 0x14 + ((e.otherAttr ?? 0) & 0x0f);
   // Place the strike bottom 22 or 10 pixels above the enemy's floor reference.
   const yOffset = (PROBE_DY[floorProbe] ?? 0) + (low ? 16 : 4);
-  return nesSpawnShot(side, e, kind, vx16, 0, xOffset, yOffset);
+  return nesSpawnShot(side, e, kind, vx16, 0, xOffset, yOffset, damage, true);
 }
 
 // PRG1 $9625 / PRG2 $961B: Deeler init.
@@ -236,7 +243,7 @@ export function updateDeeler(e, side, room) {
   const ny = getNesY(e);
 
   if (af === 0) {
-    const absDx = Math.abs(dx + 8);
+    const absDx = Math.abs(dx);
     if (absDx < 64 && (nesRand(side, e) & 0x1f) === 0 && nesScreenFlags(e, side) === 0) {
       e.af = 1;
       e.phase = 1;
@@ -449,7 +456,7 @@ export function updateBago0(e, side, room) {
     if (dy < 0x11) {
       e.waitTimer = 0x70;
       if ((nesRand(side, e) & 0x80) === 0) {
-        const { dirIdx } = nesFaceLink(e, side);
+        const { dirIdx } = nesPeekLink(e, side);
         if ((dirIdx === 0 ? 1 : -1) === e.facing) {
           nesSpawnShot(side, e, e.kind === 'fire_bago' ? 'fire' : 'rock', [0x20, -0x20][dirIdx], 0);
         }
@@ -486,7 +493,7 @@ export function updateOctorok(e, side, room) {
   if ((e.nesFlags ?? 0) & 4) {
     nesSnapFloor(e);
   } else if (e.vy16 === 0) {
-    const { dirIdx } = nesFaceLink(e, side);
+    const { dirIdx } = nesPeekLink(e, side);
     if ((dirIdx === 0 ? 1 : -1) === e.facing) {
       nesSpawnShot(side, e, e.kind?.includes('fire') ? 'fire' : 'rock', [0x20, -0x20][dirIdx], 0);
     }
@@ -500,7 +507,7 @@ export function updateOctorok(e, side, room) {
   if ((e.waitTimer ?? 0) === 0) {
     e.waitTimer = (nesRand(side, e) & 0x7f) | 0x80;
     if ((e.nesFlags ?? 0) & 4) {
-      const { dirIdx } = nesFaceLink(e, side);
+      const { dirIdx } = nesPeekLink(e, side);
       if ((dirIdx === 0 ? 1 : -1) === e.facing) {
         nesSpawnShot(side, e, e.kind?.includes('fire') ? 'fire' : 'rock', [0x20, -0x20][dirIdx], 0);
       }

@@ -57,9 +57,13 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,liftCages
           const leftArt=['spear','sword','arrow','bolt'].includes(strike.kind);
           const wy=strike.kind==='spear'?strike.y+3:strike.y+4;
           if(wsheet&&wf)sprite('strike'+i,wsheet,wf,strike.x,wy,{flip:leftArt?a.facing>0:a.facing<0,z:4});
-        }else if(!a.hit&&(a.kind==='moblin'||a.kind==='moblin_blue')&&(a.state81===1||a.state81===3)){
+        }else if(!a.hit&&(a.kind==='moblin'&&(a.state81===1||a.state81===3)||a.kind==='moblin_blue'&&a.state81===3)){
           const spear=lib.projectiles?.frames.spear;
           if(spear)sprite('strike'+i,lib.projectiles,animationFrame(spear,side.tick),x+d*6,a.y-(a.state81===3?7:17),{flip:a.facing>0,z:4});
+        }else if(!a.hit&&a.kind==='horsehead'&&a.state81===1){
+          const club=lib.weapons?.frames.club??lib.projectiles?.frames.club;
+          const csheet=lib.weapons?.frames.club?lib.weapons:lib.projectiles;
+          if(csheet&&club)sprite('strike'+i,csheet,club,x+d*4,a.y-38,{flip:a.facing<0,z:4});
         }
       }
     });
@@ -74,7 +78,7 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,liftCages
         if(anchor && lib.projectiles){const x=anchor.x,y=anchor.y-23,steps=Math.floor(Math.hypot(s.x-x,s.y-y)/7);
           for(let j=1;j<steps;j++)sprite("chain-"+i+"-"+j,lib.projectiles,"chainLink",x+(s.x-x)*j/steps,y+(s.y-y)*j/steps,{z:4,effect:true});}
       }
-      const aliases={ember:"fire",reflection:"magic",energy:"orb",hammer:"mace",sword:"beam"};
+      const aliases={ember:"fire",reflection:"magic",energy:"orb",hammer:"mace",sword:"beam",swordbolt:"bolt"};
       const id=aliases[s.kind]??s.kind;
       const sheet=lib.projectiles?.frames[id]?lib.projectiles:lib.weapons;
       const f=sheet?.frames[id]??lib.weapons?.frames.beam;

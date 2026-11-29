@@ -1,4 +1,4 @@
-import {attackWarningTicks} from './attack-cues.js';
+import {attackWarningTicks,darkLinkHasGuardWindup} from './attack-cues.js';
 import {linkPose} from './link-poses.js';
 import {clamp} from './side-physics.js';
 import {
@@ -12,6 +12,7 @@ const spinRecoveryTicks=90;
 const volleyGap=8;
 const volleyRange=64;
 const spinChanceByte=Math.round(.30*256);
+export const darkLinkSpecialWarningTicks=18;
 
 export function darkLinkSpinArea(actor){
   if(actor?.kind!=='dark_link'||actor.stance!=='spin'||actor.dead||actor.hidden||
@@ -27,19 +28,21 @@ export function darkLinkSpinHits(area,target){
 
 function activateShield(e,events){
   if(e.hp>4||e.hp<=0||e.shieldSince!==undefined)return;
-  delete e.attackWindup;
+  const committed=darkLinkHasGuardWindup(e);
+  if(!committed)delete e.attackWindup;
   delete e.specialAttack;
   e.shieldSince=e.age;
-  e.stance='ward';
-  e.frame=linkPose.liftPalace;
-  e.vx=e.vx16=0;
+  if(!committed){
+    e.stance='ward';e.frame=linkPose.liftPalace;
+    e.vx=e.vx16=0;
+  }
   events?.push({type:'sound',name:'magic'});
 }
 
 export function hitDarkLink(e,events){
   e.hit=56;
   activateShield(e,events);
-  if(e.stance==='ward'||e.specialAttack)return;
+  if(e.stance==='ward'||e.specialAttack||darkLinkHasGuardWindup(e))return;
   delete e.attackWindup;
   e.stance='recoil';
   e.vy16=-0x30;
@@ -57,7 +60,8 @@ function move(e,side,room){
 
 function windup(e,kind){
   e.stance='windup';
-  e.attackWindup={kind,releaseAge:e.age+attackWarningTicks,low:e.armorLow,facing:e.facing};
+  const ticks=kind==='slash'?attackWarningTicks:darkLinkSpecialWarningTicks;
+  e.attackWindup={kind,releaseAge:e.age+ticks,low:e.armorLow,facing:e.facing};
 }
 
 function stepSpecial(e,side,room,rand){
@@ -101,13 +105,14 @@ export function stepDarkLink(e,side,room,rand,events){
 
   activateShield(e,events);
   const shielded=e.shieldSince!==undefined;
-  if(shielded&&t-e.shieldSince<shieldCastTicks){
+  const committed=darkLinkHasGuardWindup(e);
+  if(shielded&&t-e.shieldSince<shieldCastTicks&&!committed){
     e.stance='ward';e.frame=linkPose.liftPalace;
     move(e,side,room);
     return;
   }
   if(e.specialAttack&&stepSpecial(e,side,room,rand))return;
-  if(e.hit>20){
+  if(e.hit>20&&!committed){
     delete e.attackWindup;
     e.stance='recoil';
     e.vx*=.91;e.vx16=Math.round(e.vx*16);

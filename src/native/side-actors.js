@@ -1,4 +1,5 @@
 import rules from './side-rules.json' with { type: 'json' };
+import {hasGuardAttack,restoreAttackWarnings} from './attack-cues.js';
 import { clamp } from './side-physics.js';
 import { initializeBoss, stepBoss, updateFloatingHelmet } from './side-bosses.js';
 import {
@@ -139,12 +140,13 @@ function bodySize(kind, behavior, sprite, table, id) {
   else if (table === 'town' && id === 16) feetOffset = 32;
   else if ((table === 'palaceA' || table === 'palaceB') && id === 12) feetOffset = 33;
   else if ((table === 'palaceA' || table === 'palaceB') && id === 13) feetOffset = 30;
-  else if (table === 'palaceA' && id === 33) feetOffset = 32;
+  else if (table === 'palaceA' && (id === 32 || id === 33)) feetOffset = 32;
   else if (kind === 'dark_link') feetOffset = darkLinkFeetOffset;
   return { height, halfWidth, feetOffset };
 }
 
 export function restoreActorState(side, visuals, profile) {
+  restoreAttackWarnings(side);
   for (const e of side.actors) {
     if (e.kind === 'moblin_small' && e.behavior === 'shoot') e.behavior = 'rush';
     if (e.kind === 'daira' || e.kind === 'daira_red') e.behavior = 'shoot';
@@ -163,6 +165,11 @@ export function restoreActorState(side, visuals, profile) {
     if (e.kind === 'dark_link' && e.feetOffset !== darkLinkFeetOffset) {
       const nesY = getNesY(e);
       e.feetOffset = darkLinkFeetOffset;
+      setNesY(e, nesY);
+    }
+    if (e.kind === 'horsehead' && e.feetOffset !== 32) {
+      const nesY = getNesY(e);
+      e.feetOffset = 32;
       setNesY(e, nesY);
     }
     e.vx16 ??= Math.round((e.vx ?? 0) * 16);
@@ -350,6 +357,7 @@ export function updateActor(e, side, room, profile, visuals, events) {
 
   const isPersistent =
     e.behavior === 'rush' ||
+    hasGuardAttack(e) ||
     e.boss ||
     e.kind === 'elevator' ||
     e.kind === 'locked_door' ||

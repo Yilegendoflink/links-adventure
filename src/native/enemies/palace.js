@@ -1,4 +1,5 @@
 import { tileAt } from '../side-physics.js';
+import { beginEnemyWindup } from '../attack-cues.js';
 import {
   getNesY,
   nesFaceLink,
@@ -274,30 +275,32 @@ export function updateShooter(e, side) {
   nesSpawnShot(side, e, 'orb', vx, vy, 4, 5);
 }
 
-// PRG4 $9C8C & PRG5 $9D2C: Iron Knuckle (24-26) and Fokka (24-26 in Great Palace).
-const KNUCKLE_MASK = { 24: 0x0f, 25: 0x07, 26: 0x03 };
-const KNUCKLE_DELAY_MASK = { 24: 1, 25: 3, 26: 3 };
+// PRG4 $9C8C & PRG5 $9D2C: Iron Knuckle (24-26), Rebonack on foot (palaceB 10), and Fokka (24-26 in Great Palace).
+const KNUCKLE_DELAY_MASK = { 10: 3, 24: 1, 25: 3, 26: 3 };
 
 export function updateKnight(e, side, room, isFokka = false) {
-  const isBlue = e.id === 26;
+  const isBlue = e.id === 26 || e.kind === 'rebonack_foot';
+  const shootsBeam = isBlue || isFokka;
+  const attackMask = isFokka ? (e.id === 26 ? 0x1f : 0x3f) : 0x3f;
   const rand = nesRand(side, e);
 
-  if (e.state81) {
-    if ((e.state81 & 1) === 0 && isBlue && e.shotState !== e.state81) {
-      e.shotState = e.state81;
-      const low = (e.state81 & 2) === 0;
-      const { dirIdx } = nesFaceLink(e, side);
-      nesSpawnSwordStrike(side, e, 'swordbolt', dirIdx === 0 ? 0x20 : -0x20, 0, low);
+  if (shootsBeam && e.state81 && e.shotState === e.state81) {
+    e.state81 = 0;
+    e.shotState = 0;
+  }
+  if (e.state81 && (e.waitTimer ?? 0) === 0) {
+    e.state81++;
+    if (e.state81 === 3 || e.state81 >= 5) {
+      e.state81 = 0;
+      e.shotState = 0;
+    } else {
+      e.waitTimer = 0x10;
     }
-    if ((e.waitTimer ?? 0) === 0) {
-      e.state81++;
-      if (e.state81 === 3 || e.state81 >= 5) {
-        e.state81 = 0;
-        e.shotState = 0;
-      } else {
-        e.waitTimer = 0x10;
-      }
-    }
+  }
+  if (shootsBeam && (e.state81 === 2 || e.state81 === 4)) {
+    e.shotState = e.state81;
+    const { dirIdx } = nesFaceLink(e, side);
+    nesSpawnSwordStrike(side, e, 'swordbolt', dirIdx === 0 ? 0x20 : -0x20, 0, e.state81 === 4, 3);
   }
 
   if (e.recoil16) {
@@ -315,9 +318,21 @@ export function updateKnight(e, side, room, isFokka = false) {
   nesStepPhysicsAndDespawn(e, room, side);
   if ((e.nesFlags ?? 0) & 4) nesSnapFloor(e);
 
-  // Shield adaptation on stab start or vertical offset.
-  if ((side.hero.attack === 51 || side.hero.attack === 13) && (rand & (KNUCKLE_DELAY_MASK[e.id] ?? 1)) !== 0) {
+  // PRG4 $9D27: after being hit, Iron Knuckle queues 4-7 immediate counter-attacks.
+  if (!isFokka && e.hit === 2) {
+    e.counterQueue = (rand & 3) | 4;
+  }
+
+  // PRG4 $9D52 / PRG5 $9DC6: shield adaptation on stab start.
+  if ((side.hero.attack === 51 || side.hero.attack === 13) && (isFokka || (rand & (KNUCKLE_DELAY_MASK[e.id] ?? 1)) !== 0)) {
     e.armorLow = Boolean(side.hero.crouch);
+  }
+  // PRG4 $9D67 / PRG5 $9DD2: vertical shield override ONLY when Link is not on the same Y level.
+  if (Math.floor(side.hero.y) !== Math.floor(getNesY(e))) {
+    const yThresh = isFokka ? 5 : 10;
+    if (!isFokka || side.hero.attack) {
+      e.armorLow = !(side.hero.y + yThresh < getNesY(e));
+    }
   }
 
   const { dirIdx, dxByte } = nesFaceLink(e, side);
@@ -331,17 +346,23 @@ export function updateKnight(e, side, room, isFokka = false) {
     const verticalClose = isFokka || u8(Math.floor(getNesY(e)) - Math.floor(side.hero.y)) < 0x2a;
     if (verticalClose && inReach) {
       if (!e.state81) {
-        if ((e.af & 1) === 0 && side.hero.attack) {
-          e.armorLow = !(side.hero.y + 10 < getNesY(e));
+        let trigger = false;
+        if (!isFokka && (e.counterQueue ?? 0) > 0) {
+          e.counterQueue--;
+          trigger = true;
+        } else {
+          e.af = ((e.af ?? 0) + 1) & 0xff;
+          if ((e.af & attackMask) === 0) {
+            if (!isFokka && (rand & 0x0f) === 0) e.af = 0xe0;
+            trigger = true;
+          }
         }
-        e.af = ((e.af ?? 0) + 1) & 0xff;
-        if ((e.af & (KNUCKLE_MASK[e.id] ?? 0x0f)) === 0) {
-          if ((rand & 0x0f) === 0) e.af = 0xe0;
+        if (trigger) {
           let st = 1;
-          if (rand & 1) st = side.hero.crouch ? 3 : 1;
+          if (isFokka) st = 1 + (rand & 2);
+          else if (rand & 1) st = side.hero.crouch ? 3 : 1;
           else st = 1 + (rand & 2);
-          e.state81 = st;
-          e.waitTimer = 0x18;
+          beginEnemyWindup(e,st,0x18);
         }
       }
       const pace = side.hero.wall ? 0 : Math.round((side.hero.vx ?? 0) * 16) || ((side.tick & 0x40) ? 8 : -8);
@@ -496,7 +517,7 @@ export function updateGumaOrDoomknocker(e, side, room) {
 // PRG4 $965A: Stalfos (31, 35).
 export function updateStalfos(e, side, room) {
   if (!e.af) {
-    if (nesScreenFlags(e, side) !== 0) {
+    if (!e.state81 && nesScreenFlags(e, side) !== 0) {
       setNesY(e, 0x40);
       e.vx16 = 0;
       return;
@@ -525,9 +546,7 @@ export function updateStalfos(e, side, room) {
         e.vy16 = -0x33; // $CD
         e.vx16 = [10, -14][dirIdx];
       } else {
-        if (r === 3) e.state81 = 0xff;
-        e.state81 = ((e.state81 ?? 0) + 1) & 0xff;
-        e.waitTimer = 0x0f;
+        beginEnemyWindup(e,r===3?0:1,0x0f);
       }
     }
   } else if (!(flags & 3)) {

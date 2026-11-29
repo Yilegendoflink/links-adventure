@@ -80,6 +80,7 @@ function houseInput(x){
 }
 assert.equal(houseInput(120),undefined);
 assert.equal(houseInput(264)?.target,2);
+
 // NES B1_879B / B2_879B: A cleared palace stays enterable until its palace treasure is also collected.
 {
   const palaceProfile=createProfile('QA');
@@ -100,4 +101,49 @@ assert.equal(houseInput(264)?.target,2);
   assert.equal(ev2?.type,'notice','Palace 1 seals into stone once both crystal and Candle are obtained');
 }
 
+// PRG7 $E1E6 & $E65E: Downstab/Upstab break blocks with Handy Glove and Downstab pogo-bounces off armored enemies.
+{
+  const brickGid=77;
+  const brRoom={...room,data:[...room.data],solid:[...room.solid],hazards:{breakable:brickGid}};
+  // Place a breakable floor brick at row 12 col 10 (x=160..176, y=192..208) and a ceiling brick at row 6 col 10 (y=96..112).
+  const floorIdx=12*width+10, ceilIdx=6*width+10;
+  brRoom.data[floorIdx]=brickGid; brRoom.solid[floorIdx]=1;
+  brRoom.data[ceilIdx]=brickGid; brRoom.solid[ceilIdx]=1;
+
+  // Without Handy Glove, Downstab must NOT break the brick.
+  const pNoGlove=createProfile('QA');
+  pNoGlove.techniques.downstab=true;
+  const sNo=createSide(brRoom,{x:168},pNoGlove);
+  Object.assign(sNo.hero,{x:168,y:186,vy:2,grounded:false,strike:'down',attack:13});
+  stepSide(sNo,brRoom,pNoGlove,{down:true});
+  assert.equal(Boolean(sNo.broken[floorIdx]),false,'Downstab does not break bricks without Handy Glove');
+
+  // With Handy Glove, Downstab breaks the brick beneath Link and keeps Link falling (vy=0, grounded=false).
+  const pGlove=createProfile('QA');
+  pGlove.inventory.glove=true; pGlove.techniques.downstab=true; pGlove.techniques.upstab=true;
+  const sDown=createSide(brRoom,{x:168},pGlove);
+  Object.assign(sDown.hero,{x:168,y:189,vy:2,grounded:false,strike:'down',attack:13});
+  stepSide(sDown,brRoom,pGlove,{down:true});
+  assert.equal(sDown.broken[floorIdx],true,'Downstab breaks breakable floor brick with Handy Glove');
+  assert.equal(sDown.hero.grounded,false,'Link does not get stuck grounded after breaking floor brick with Downstab');
+
+  // With Handy Glove, Upstab breaks the ceiling brick above Link and zeroes upward velocity.
+  const sUp=createSide(brRoom,{x:168},pGlove);
+  Object.assign(sUp.hero,{x:168,y:146,vy:-3,grounded:false,strike:'up',attack:13});
+  stepSide(sUp,brRoom,pGlove,{up:true});
+  assert.equal(sUp.broken[ceilIdx],true,'Upstab breaks breakable ceiling brick with Handy Glove');
+
+  // Downstab pogo-bounces off an armored/melee-immune enemy (e.g. Bubble / Tektite) without hurting Link.
+  const pBounce=createProfile('QA');
+  pBounce.techniques.downstab=true;
+  const bRoom={...room,group:'east-hyrule',solid:Array(width*10).fill(0).concat(Array(width*3).fill(1))};
+  const sB=createSide(bRoom,{group:'east-hyrule',x:168},pBounce);
+  sB.actors=[{id:20,key:'tek',kind:'tektite',behavior:'hop',x:168,y:160,height:16,halfWidth:8,feetOffset:16,hp:10,maxHp:10,
+    vulnerability:0,experience:0,facing:-1,hostile:true,vulnerable:true,dead:false,hidden:false,intangible:false,hit:0}];
+  const startHp=pBounce.hp;
+  Object.assign(sB.hero,{x:168,y:134,vy:2,grounded:false,strike:'down',attack:13,frame:9});
+  stepSide(sB,bRoom,pBounce,{down:true});
+  assert.ok(sB.hero.vy<0,'Downstab bounces Link upward off melee-immune Tektite');
+  assert.equal(pBounce.hp,startHp,'Link takes no contact damage on Downstab bounce');
+}
 console.log('Side exit pages, elevator direction, paired exits and invalid destinations passed.');
