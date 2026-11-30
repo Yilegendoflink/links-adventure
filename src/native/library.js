@@ -31,10 +31,11 @@ export function buildLibrary(container,lib){
   images.append(sheet,img,file,link('帧矩形配置','catalog.json'));
   sheet.onchange=()=>{const e=entries[sheet.value];img.src=file.href=artUrl(e.image);img.alt=groupName(sheet.value)+'图集';};sheet.onchange();
   const scenes=card('横版房间'),group=select(Object.keys(lib.catalog.rooms).map(k=>[k,groupName(k)])),room=document.createElement('select');
+  const atlas=document.createElement('a');atlas.className='asset-link';atlas.href='./palace-map.html';atlas.textContent='海拉鲁宫殿地图';
   group.setAttribute('aria-label','横版场景组');room.setAttribute('aria-label','房间');
   const roomFile=link('打开地图文件',lib.catalog.rooms['west-hyrule'][0]);const note=document.createElement('p');note.className='helper';
   note.textContent='在 Tiled 中可分别编辑场景、碰撞、敌人、物品和出口。';
-  scenes.append(group,room,roomFile,note);
+  scenes.append(atlas,group,room,roomFile,note);
   group.onchange=()=>{room.replaceChildren(...lib.catalog.rooms[group.value].flatMap((file,id)=>file?[new Option('房间 '+id,file)]:[]));room.onchange();};
   room.onchange=()=>{roomFile.href=artUrl(room.value);};group.onchange();
   const scores=card('分轨乐谱');scores.append(link('音乐与音效目录','audio/index.json'),link('大地图乐谱','audio/overworld.json'));

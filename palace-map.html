@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ebedf0">
+  <title>海拉鲁宫殿地图</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div>
+        <a class="back" href="./#archive">‹ 返回素材库</a>
+        <h1 id="page-title">海拉鲁宫殿地图</h1>
+      </div>
+      <div class="page-nav">
+        <div class="palace-picker">
+          <label for="palace">切换宫殿</label>
+          <select id="palace"></select>
+          <a href="#geography">地理位置表</a>
+        </div>
+        <p id="summary" role="status">正在读取宫殿数据…</p>
+      </div>
+    </header>
+    <div class="workspace" id="workspace" hidden>
+      <section class="atlas" aria-label="宫殿结构图">
+        <div class="toolbar">
+          <div class="zoom-tools" aria-label="缩放控制">
+            <button id="zoom-out" aria-label="缩小">−</button>
+            <output id="zoom-level" aria-label="缩放比例">100%</output>
+            <button id="zoom-in" aria-label="放大">+</button>
+            <button id="fit">全图</button>
+          </div>
+          <div class="layers" aria-label="地图图层">
+            <label><input type="checkbox" value="enemy" checked><span class="dot enemy"></span>敌人</label>
+            <label><input type="checkbox" value="spawn" checked><span class="dot spawn"></span>生成</label>
+            <label><input type="checkbox" value="item" checked><span class="dot item"></span>道具 / 掉落</label>
+            <label><input type="checkbox" value="fixture" checked><span class="dot fixture"></span>机关</label>
+          </div>
+        </div>
+        <div id="viewport">
+          <canvas id="map" tabindex="0" aria-label="房间地图。滚轮缩放，拖动平移，点击地图块查询坐标。聚焦后用方向键移动选区。"></canvas>
+          <div class="map-key">
+            <span><i class="line"></i>横向通道</span>
+            <span><i class="line lift"></i>升降连接</span>
+            <span><i class="line shaft"></i>其他竖向连接</span>
+            <span><i class="dot lava"></i>熔岩</span>
+            <span><i class="dot bridge"></i>坠落石块</span>
+            <span><i class="drop-ring"></i>掉落来源</span>
+          </div>
+        </div>
+        <footer class="map-footer">
+          <span id="position">点击地图块查看坐标</span>
+          <span id="render-status" role="status"></span>
+          <span>拖动平移 · 滚轮或双指缩放</span>
+        </footer>
+      </section>
+      <aside aria-label="地图详情">
+        <section class="inspection">
+          <label class="small-label" for="room">定位房间</label>
+          <select id="room"></select>
+          <div class="heading-row">
+            <h2>地图块</h2>
+            <a id="room-file" download>下载 TMJ</a>
+          </div>
+          <dl id="coordinates" aria-live="polite"></dl>
+          <p class="small-note">房间左上角为原点。图块坐标从 0 开始。</p>
+          <button type="button" id="game-camera" disabled>查看游戏镜头</button>
+        </section>
+        <section class="inspection">
+          <div class="heading-row"><h2>视觉锚点</h2><span id="anchor-count"></span></div>
+          <form id="anchor-form">
+            <label class="small-label" for="anchor-label">名称</label>
+            <div class="anchor-input">
+              <input id="anchor-label" maxlength="48" placeholder="例如 入口浮雕">
+              <input id="anchor-color" type="color" value="#ef82d3" aria-label="锚点颜色">
+            </div>
+            <div class="anchor-actions">
+              <button type="submit" class="primary" id="save-anchor">保存锚点</button>
+              <button type="button" id="remove-anchor" hidden>删除</button>
+            </div>
+          </form>
+          <select id="anchors" aria-label="定位已保存的锚点" hidden></select>
+          <div class="anchor-actions">
+            <button id="export-anchors">导出 JSON</button>
+            <button id="import-anchors">导入 JSON</button>
+            <input type="file" id="anchor-file" accept=".json,application/json" hidden>
+          </div>
+          <p id="anchor-status" class="small-note" role="status">锚点以房间和图块坐标保存在当前浏览器。</p>
+        </section>
+        <section class="inspection contents">
+          <h2>房间内容</h2>
+          <div id="entities"></div>
+          <h3>出口</h3>
+          <div id="exits"></div>
+        </section>
+      </aside>
+    </div>
+    <section id="geography" hidden>
+      <h2>各宫殿的地理位置</h2>
+      <p class="small-note">入口坐标以各区域大地图的左上角为原点，向右为 X，向下为 Y。</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">宫殿</th><th scope="col">区域 / 入口</th><th scope="col">地理背景</th><th scope="col">关键道具</th></tr></thead>
+          <tbody id="geography-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <dialog id="game-shot" aria-labelledby="game-shot-title">
+    <header class="shot-header">
+      <h2 id="game-shot-title"></h2>
+      <form method="dialog"><button autofocus>关闭</button></form>
+    </header>
+    <canvas id="shot-canvas" aria-label="目标位置的 3D 游戏画面"></canvas>
+    <p id="shot-status" role="status" hidden></p>
+  </dialog>
+  <script type="module" src="/src/palace-map/main.js"></script>
+</body>
+</html>

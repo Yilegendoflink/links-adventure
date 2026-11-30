@@ -5,7 +5,7 @@ export default defineConfig(({mode})=>{
   return {
     base:'./',
     publicDir:classic?false:'public',
-    build:{outDir,license:true,rolldownOptions:{input:classic?'classic.html':{game:'index.html',palace:'palace.html'}}},
+    build:{outDir,license:true,rolldownOptions:{input:classic?'classic.html':{game:'index.html',palace:'palace.html',palaceMap:'palace-map.html'}}},
     server:{host:'127.0.0.1',port:4177,strictPort:true},
     preview:{host:'127.0.0.1',port:4176,strictPort:true}
   };
