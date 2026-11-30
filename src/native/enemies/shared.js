@@ -93,13 +93,23 @@ const PROBE_BIT = [
   1, 2, 1, 2, 4, 8, 1, 2, 1, 2, 4, 8, 1, 2, 1, 2,
 ];
 
+function blockedByLockedDoor(side, x, y) {
+  for (const door of side.actors) {
+    if (door.kind !== 'locked_door' || door.dead) continue;
+    if (x >= door.x - door.halfWidth && x < door.x + door.halfWidth && y >= door.y - door.height && y < door.y) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function probeTile(room, side, nesX, nesY, idx) {
   const px = nesX + (PROBE_DX[idx] ?? 0);
   const py = nesY + (PROBE_DY[idx] ?? 0);
   if (px < 0 || px >= room.widthPx) return false;
   const rowY = py & 0xf0;
   if (rowY >= 0xd0 || rowY < 0) return false;
-  return blocked(room, side, px, rowY);
+  return blocked(room, side, px, rowY) || blockedByLockedDoor(side, px, rowY);
 }
 
 // PRG7 $EA32: fills e.nesFlags ($A8,X) bits 0..3 (right wall, left wall, floor, ceiling).

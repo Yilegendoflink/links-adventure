@@ -5,6 +5,7 @@ import {Adventure} from '../src/native/adventure.js';
 import {AttackFlashes} from '../src/native/attack-flashes.js';
 import {createProfile} from '../src/native/progression.js';
 import {createSide,stepSide} from '../src/native/side.js';
+import {doorOpeningTicks} from '../src/native/door-opening.js';
 import {blocked} from '../src/native/side-physics.js';
 import {bridgeStonePose,stoneBridgeLayout} from '../src/native/stone-bridge.js';
 import {createTravel,readLocations,stepWorld,travelPosition} from '../src/native/world.js';
@@ -75,6 +76,19 @@ for(const [held,count] of keys){
 assert(restored);
 for(const stop of ['map 23,22','west-hyrule/7','map 48,11','palace-1/0','palace-1/4'])assert(transitions.includes(stop),stop);
 assert.equal(game.state.context.palaceId,1);assert.equal(game.state.context.slot,4);
+const palaceSnapshot=JSON.parse(JSON.stringify(game.snapshot()));
+await game.restore(palaceSnapshot);
+assert.deepEqual(game.snapshot(),palaceSnapshot,'First palace saves still use the original routing group');
+const firstPalacePath=new Set([0]);
+for(const slot of firstPalacePath){
+  const file=catalog.rooms['palace-1'][slot];
+  assert.match(file,/\/palace-1-\d\d\.tmj$/);
+  assert(!catalog.rooms['palaces-1-2-5'][slot]);
+  assert.notEqual(file,catalog.rooms['palace-2'][slot]);
+  assert.notEqual(file,catalog.rooms['palace-5'][slot]);
+  for(const exit of normalizeRoom(read(file)).exits)if(exit>0&&exit<252)firstPalacePath.add(exit>>>2);
+}
+assert.equal(firstPalacePath.size,14);
 const lowerSide=game.state.side;
 const lift=lowerSide.actors.find(a=>a.kind==='elevator');
 assert.equal(lowerSide.ride?.liftKey,lift.key,'Link enters the lower room on its elevator');
@@ -199,7 +213,7 @@ for(const [keys,magicKey,fairy,opens,spent] of [
   Object.assign(side.hero,{x:door.x-direction*24,y:door.y-(fairy?8:0),vx:0,vy:0,grounded:!fairy});
   const input=direction===1?{right:true}:{left:true};
   let sounds=0;
-  for(let i=0;i<45;i++)sounds+=stepSide(side,lockRoom,profile,input,lockVisuals)
+  for(let i=0;i<45+doorOpeningTicks;i++)sounds+=stepSide(side,lockRoom,profile,input,lockVisuals)
     .filter(e=>e.type==='sound'&&e.name==='unlock').length;
   assert.equal((side.hero.x-door.x)*direction>0,opens||fairy,'A locked door stops Link approaching from either side');
   assert.equal(door.dead,opens);

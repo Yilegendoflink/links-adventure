@@ -7,6 +7,7 @@ import {DarkLinkEffects} from './dark-link-effects.js';
 import {FallingStoneBridge} from './stone-bridge-art.js';
 import {stoneBridgeLayout} from './stone-bridge.js';
 import {CaveContours} from './cave-contours.js';
+import {PixelPalaceDoors} from './pixel-door.js';
 import {CombatPreload} from './combat-preload.js';
 import {cameraKick} from './hit-feedback.js';
 import {PrintedCast} from '../paper/printed-cast.js';
@@ -43,6 +44,7 @@ export class Stage {
     this.tiles=new THREE.Group();this.tiles.name='Terrain';
     this.people=new THREE.Group();this.people.name='Actors and pickups';
     this.scene.add(this.tiles,this.people);this.frames=new Map();this.materials=new Map();this.tints=new Map();this.objects=new Map();
+    if(!printed)this.pixelDoors=new PixelPalaceDoors(this.scene,file=>file&&this.materials.get(artUrl(file))?.map.image);
     this.impacts=new ImpactBursts(this.scene);
     this.attackFlashes=new AttackFlashes(this.scene);
     this.darkLinkMist=new DarkLinkMist(this.scene);
@@ -181,6 +183,7 @@ export class Stage {
     if(this.light && this.lastSide!==side){this.light.reset();this.lastSide=side;}
     if(this.light)this.light.root.visible=Boolean(effectSide);
     for(const obj of this.objects.values())obj.visible=false;
+    if(this.pixelDoors)this.pixelDoors.root.visible=false;
     this.tiles.visible=mode!=='title' && mode!=='ending';
     if(mode==='ending' || state.interlude){drawSequence(this,state);}
     else if(mode==='title'){
@@ -231,6 +234,7 @@ export class Stage {
     drawSideCast(this.lib,side,map.style,(key,...args)=>{
       if(!dark||key==='link'||key==='fairy-link')this.sprite(key,...args);
     },Boolean(this.light));
+    if(!dark)this.pixelDoors?.draw(side,lib.actors[map.style]);
     if(!dark)this.light?.draw(side.shots,side.tick,0,0);
   }
   thumbnail(){

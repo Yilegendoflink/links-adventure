@@ -1,15 +1,31 @@
 import * as T from 'three';
 import {batch,box,disc,group,material,mesh,shape} from './card.js';
 import {ovalIronLink} from './iron-link.js';
+import {doorChains,doorChainLink,doorLockPose,doorPanelRise} from '../native/door-opening.js';
 
 const shadow='#35383d',iron='#60676b',edge='#929898',rivet='#aaa69a';
+const panelMaterials=new Map();
+
+function clipPanel(panel,ceiling){
+  for(const piece of panel.children){
+    const base=piece.material,key=base.id+'/'+ceiling;
+    if(!panelMaterials.has(key)){
+      const clipped=base.clone();
+      clipped.onBeforeCompile=base.onBeforeCompile;
+      clipped.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),ceiling)];
+      clipped.clipShadows=true;
+      panelMaterials.set(key,clipped);
+    }
+    piece.material=panelMaterials.get(key);
+  }
+}
 
 export class LockedPalaceDoor {
   constructor(parent,actor){
     this.actor=actor;
     this.root=group(parent,actor.x,-actor.y,0);
     this.root.name='Chained palace door';
-    const shell=group(this.root);
+    const shell=this.panel=group(this.root);
     box(shell,0,24,-2,19,48,12,'#4c4b4e');
     box(shell,0,24,4.11,17,44,.48,'#686b6c');
     for(const x of [-5.5,0,5.5]){
@@ -24,42 +40,71 @@ export class LockedPalaceDoor {
       box(shell,0,y,4.92,20,2.3,1.55,iron);
       box(shell,0,y+.64,5.77,18.4,.42,.26,edge);
     }
-
-    const runs=[];
-    for(const sign of [-1,1])for(const top of [false,true]){
-      const corner={x:sign*8.65,y:top?44:4,z:6.0};
-      const lock={x:sign*3.6,y:top?25.9:21.1,z:8.0};
-      const dx=lock.x-corner.x,dy=lock.y-corner.y,dz=lock.z-corner.z;
-      runs.push({corner,dx,dy,dz,count:Math.ceil(Math.hypot(dx,dy)/2.12)});
-      box(shell,corner.x,corner.y,5.4,3.1,3.6,.84,shadow);
-      disc(shell,corner.x,corner.y,6.17,.78,rivet,8);
-    }
-    const shackle=new T.TorusGeometry(3.3,.76,8,20,Math.PI);
-    mesh(shell,shackle,'#a3aaa8',0,27.0,8.83);
-    box(shell,0,23.6,8.8,10.3,9.4,2.5,shadow);
-    shape(shell,[[-4.2,19.7],[4.2,19.7],[4.8,20.4],[4.8,26.8],[4.05,27.55],
-      [-4.05,27.55],[-4.8,26.8],[-4.8,20.4]],'#929991',10.09,.38);
-    box(shell,0,26.9,10.6,7.55,.52,.23,'#b9c0b7');
-    disc(shell,0,24.05,10.66,1.03,'#32373b',12);
-    shape(shell,[[-.38,23.8],[.37,23.8],[.73,21.65],[-.73,21.65]],'#32373b',10.71,.09);
     batch(shell);
+    clipPanel(shell,48-actor.y);
 
-    const count=runs.reduce((n,run)=>n+run.count,0);
-    const links=new T.InstancedMesh(ovalIronLink(),material('#ffffff'),count);
-    const marker=new T.Object3D(),color=new T.Color();let i=0;
-    for(const {corner,dx,dy,dz,count} of runs)for(let j=0;j<count;j++){
-      const t=(j+.44)/count;
-      marker.position.set(corner.x+dx*t,corner.y+dy*t,corner.z+dz*t);
-      marker.rotation.set(0,j%2?1.05:.12,Math.atan2(-dx,dy),'ZXY');
-      marker.updateMatrix();links.setMatrixAt(i,marker.matrix);
-      links.setColorAt(i++,color.set(j%2?'#858c8f':'#b7b9ae'));
+    const anchors=group(this.root);
+    for(const {x,y} of doorChains){
+      box(anchors,x,y,5.4,3.1,3.6,.84,shadow);
+      disc(anchors,x,y,6.17,.78,rivet,8);
     }
+    batch(anchors);
+    this.lock=group(this.root,0,24,0);
+    const badge=group(this.lock,0,-24,0);
+    const shackle=new T.TorusGeometry(3.3,.76,8,20,Math.PI);
+    mesh(badge,shackle,'#a3aaa8',0,27.0,8.83);
+    box(badge,0,23.6,8.8,10.3,9.4,2.5,shadow);
+    shape(badge,[[-4.2,19.7],[4.2,19.7],[4.8,20.4],[4.8,26.8],[4.05,27.55],
+      [-4.05,27.55],[-4.8,26.8],[-4.8,20.4]],'#929991',10.09,.38);
+    box(badge,0,26.9,10.6,7.55,.52,.23,'#b9c0b7');
+    disc(badge,0,24.05,10.66,1.03,'#32373b',12);
+    shape(badge,[[-.38,23.8],[.37,23.8],[.73,21.65],[-.73,21.65]],'#32373b',10.71,.09);
+    batch(this.lock);
+    for(const piece of this.lock.children){
+      const base=piece.material;
+      piece.material=base.clone();
+      piece.material.onBeforeCompile=base.onBeforeCompile;
+      piece.material.transparent=true;
+    }
+
+    const count=doorChains.reduce((n,run)=>n+run.count,0);
+    const links=this.links=new T.InstancedMesh(ovalIronLink(),material('#ffffff'),count);
+    this.marker=new T.Object3D();
+    const color=new T.Color();let i=0;
+    for(const run of doorChains)for(let j=0;j<run.count;j++)links.setColorAt(i++,color.set(j%2?'#858c8f':'#b7b9ae'));
     links.name='Four anchored iron chains';
     links.castShadow=links.receiveShadow=true;
-    this.root.add(links);this.sync();
+    links.frustumCulled=false;
+    links.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.root.add(links);
   }
 
-  sync(){
-    this.root.visible=!this.actor.dead&&!this.actor.hidden;
+  dispose(){
+    for(const piece of this.lock.children)piece.material.dispose();
+  }
+
+  sync(progress){
+    this.root.visible=!this.actor.hidden;
+    if(progress===this.progress)return;
+    this.progress=progress;
+    const rise=doorPanelRise(progress);
+    this.panel.position.y=rise;
+    this.panel.visible=rise<48;
+    const lock=doorLockPose(progress);
+    this.lock.position.set(lock.x,lock.y,lock.z);
+    this.lock.rotation.z=lock.angle;
+    this.lock.visible=lock.opacity>0;
+    if(this.lock.visible)for(const {material} of this.lock.children){
+      material.opacity=lock.opacity;
+      material.depthWrite=lock.opacity===1;
+    }
+    const {marker,links}=this;let i=0;
+    for(const run of doorChains)for(let j=0;j<run.count;j++){
+      const {x,y,z,angle}=doorChainLink(run,j,progress);
+      marker.position.set(x,y,z);
+      marker.rotation.set(0,j%2?1.05:.12,angle,'ZXY');
+      marker.updateMatrix();links.setMatrixAt(i++,marker.matrix);
+    }
+    links.instanceMatrix.needsUpdate=true;
   }
 }

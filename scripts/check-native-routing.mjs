@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { createProfile, createSide, stepSide } from '../src/native/side.js';
 import { createTravel, returnToMap, stepWorld, terrainAt, isPalaceSealed } from '../src/native/world.js';
-import { takeItem } from '../src/native/progression.js';
+import { keyDisplay, palaceKeyCount, takeItem } from '../src/native/progression.js';
 import { Adventure } from '../src/native/adventure.js';
+import {doorLockPose,doorOpeningTicks,doorProgress} from '../src/native/door-opening.js';
 
 const width=32;
 const room={group:'cave',slot:0,width,height:13,widthPx:width*16,heightPx:208,
@@ -166,5 +167,70 @@ assert.equal(houseInput(264)?.target,2);
   stepSide(sB,bRoom,pBounce,{down:true});
   assert.ok(sB.hero.vy<0,'Downstab bounces Link upward off melee-immune Tektite');
   assert.equal(pBounce.hp,startHp,'Link takes no contact damage on Downstab bounce');
+}
+
+// Per-palace key tracking, HUD key display ('-' on overworld / non-palace), and enemies blocked by locked doors.
+{
+  const kp=createProfile('QA');
+  assert.equal(keyDisplay({mode:'world',profile:kp}),'-');
+  assert.equal(keyDisplay({mode:'side',context:{palaceId:0},profile:kp}),'-');
+  assert.equal(keyDisplay({mode:'side',context:{palaceId:1},profile:kp}),'0');
+  takeItem(kp,8,[],1);
+  takeItem(kp,8,[],1);
+  takeItem(kp,8,[],2);
+  assert.equal(palaceKeyCount(kp,1),2);
+  assert.equal(palaceKeyCount(kp,2),1);
+  assert.equal(palaceKeyCount(kp,3),0);
+  assert.equal(keyDisplay({mode:'world',profile:kp}),'-');
+  assert.equal(keyDisplay({mode:'side',context:{palaceId:1},profile:kp}),'2');
+  assert.equal(keyDisplay({mode:'side',context:{palaceId:2},profile:kp}),'1');
+
+  const pRoom={...room,group:'palaces-1-2-5',slot:5,
+    solid:Array(width*11).fill(0).concat(Array(width*2).fill(1))};
+  const ps=createSide(pRoom,{group:'palaces-1-2-5',slot:5,palaceId:1,x:240},kp);
+  const door=ps.actors.find(a=>a.kind==='locked_door');
+  assert.ok(door,'Palace 1 Room 5 has a locked door');
+  // Add both a ground enemy (iron_knuckle) and a flying enemy (bubble) on the right side of the locked door moving left.
+  const knight={id:24,key:'test-knight',kind:'iron_knuckle',behavior:'knight',x:door.x+24,y:176,originX:door.x+24,originY:176,
+    height:32,halfWidth:6,feetOffset:32,hp:24,maxHp:24,vulnerability:0,experience:50,facing:-1,otherAttr:0,
+    vx:-1,vx16:-16,vy:0,vy16:0,hostile:true,vulnerable:true,dead:false,hidden:false,intangible:false,hit:0,age:0};
+  const bubble={id:6,key:'test-bubble',kind:'bubble',behavior:'bounce',x:door.x+20,y:160,originX:door.x+20,originY:160,
+    height:16,halfWidth:7,feetOffset:16,hp:255,maxHp:255,vulnerability:0,experience:0,facing:-1,otherAttr:0,
+    vx:-1,vx16:-16,vy:0,vy16:0,hostile:true,vulnerable:true,dead:false,hidden:false,intangible:false,hit:0,age:0};
+  ps.actors.push(knight,bubble);
+  for(let i=0;i<30;i++)stepSide(ps,pRoom,kp,{});
+  assert.ok(knight.x>=door.x+door.halfWidth+knight.halfWidth,'Ground enemy cannot pass through an active locked door');
+  assert.ok(bubble.x>=door.x+door.halfWidth+bubble.halfWidth,'Flying enemy cannot pass through an active locked door');
+  // Link walks right into the locked door in Palace 1 and spends 1 Palace 1 key.
+  ps.hero.x=door.x-door.halfWidth-ps.hero.halfWidth-2;
+  ps.hero.y=176;
+  let unlockSounds=0;
+  for(let i=0;i<10&&!ps.doorOpening;i++)unlockSounds+=stepSide(ps,pRoom,kp,{right:true})
+    .filter(e=>e.type==='sound'&&e.name==='unlock').length;
+  assert.equal(unlockSounds,1,'The opening plays the lock sound once');
+  assert.deepEqual(ps.doorOpening,{key:door.key,ticks:0});
+  assert.equal(palaceKeyCount(kp,1),1,'Unlocking consumes only current palace key');
+  assert.equal(palaceKeyCount(kp,2),1,'Other palace key count is unaffected');
+  const gameplay=()=>({tick:ps.tick,hero:ps.hero,knight,bubble,shots:ps.shots,random:ps.random});
+  const frozen=structuredClone(gameplay());
+  for(let i=1;i<doorOpeningTicks;i++){
+    assert.deepEqual(stepSide(ps,pRoom,kp,{right:true,b:true}),[]);
+    assert.equal(door.dead,false,'The door stays solid during the opening');
+  }
+  assert.deepEqual(gameplay(),frozen,'Only the opening animation advances');
+  stepSide(ps,pRoom,kp,{right:true,b:true});
+  assert.deepEqual(gameplay(),frozen);
+  assert.equal(ps.doorOpening,undefined);
+  assert.equal(door.dead,true,'The door opens after one second');
+  assert.equal(kp.collected[door.key],true,'The opened door is persisted');
+  assert.equal(doorLockPose(.72).opacity,1,'The lock is opaque until it settles');
+  const opacity=()=>doorLockPose(doorProgress(ps,door)).opacity;
+  const opacityAtOpening=opacity();
+  assert.ok(opacityAtOpening>0&&opacityAtOpening<1,'The fallen lock is still fading when the door opens');
+  stepSide(ps,pRoom,kp,{right:true});
+  assert.ok(ps.hero.x>frozen.hero.x,'Movement resumes on the next tick');
+  assert.ok(opacity()<opacityAtOpening,'The fade continues after movement resumes');
+  assert.equal(doorLockPose(doorProgress({tick:door.openedAt+30},door)).opacity,0);
+  assert.equal(doorLockPose(doorProgress(ps,{dead:true})).opacity,0,'Previously opened doors have no fallen lock');
 }
 console.log('Side exit pages, elevator direction, paired exits and invalid destinations passed.');

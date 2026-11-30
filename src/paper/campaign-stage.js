@@ -4,6 +4,7 @@ import {TiltShift} from './tilt-shift.js';
 import {TitleDiorama} from './title-diorama.js';
 import {ChainLift} from './chain-lift.js';
 import {LockedPalaceDoor} from './locked-door.js';
+import {doorProgress} from '../native/door-opening.js';
 import {roomStock,skyInk} from './room-art.js';
 import {streetEntrances,townSkyColor} from './town-street.js';
 import {skyStrength,sunDirection} from './daylight.js';
@@ -79,17 +80,18 @@ export class CampaignStage extends Stage{
     if(room!==this.roomAsset || theme!==this.theme || side!==this.backdropSide || doorsChanged){
       this.backdropSide=side;this.doorCount=side.openDoors.length;
       this.streetDoors=theme==='town'?streetEntrances(room,side,this.lib.townRules.towns[side.townId]):[];
+      for(const door of this.lockedDoors??[])door.dispose();
       releaseGeometry(this.roomGroup);this.roomAsset=room;this.theme=theme;this.floor=null;this.floorRevision=null;
       this.drawingRoom=this.encounterArt.get(room)?.get(theme)??room;
       this.stock=roomStock(this.materials.get(this.drawingRoom.atlas).map.image,this.drawingRoom);
       const backdrop=roomBackdrop(this.roomGroup,this.drawingRoom,theme,side,this.streetDoors,this.stock);
       this.lifts=side.actors.filter(a=>a.kind==='elevator').map(a=>new ChainLift(this.roomGroup,a,room));
-      this.lockedDoors=side.actors.filter(a=>a.kind==='locked_door'&&!a.dead).map(a=>new LockedPalaceDoor(this.roomGroup,a));
+      this.lockedDoors=side.actors.filter(a=>a.kind==='locked_door').map(a=>new LockedPalaceDoor(this.roomGroup,a));
       this.streetWater=backdrop.userData.water;
       this.interiorLamp=backdrop.userData.lampPosition;
     }
     for(const lift of this.lifts)lift.sync();
-    for(const door of this.lockedDoors)door.sync();
+    for(const door of this.lockedDoors)door.sync(doorProgress(side,door.actor));
     const bridgeTiles=stoneBridgeLayout(room,side)?.tiles;
     const broken=bridgeTiles?Object.keys(side.broken).filter(i=>!bridgeTiles.has(Number(i))):side.broken;
     const revision=JSON.stringify([broken,side.added,side.decor,side.openDoors]);
@@ -121,9 +123,10 @@ export class CampaignStage extends Stage{
   spellCast(side,event){
     this.spellEffects.cast(side,event);
   }
-  draw(state,room){
-    this.frameState=state;this.frameMap=room;
-    const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
+  draw(state,room,capture){
+    if(!capture){this.frameState=state;this.frameMap=room;}
+    const w=capture?.width??Math.max(1,this.canvas.clientWidth);
+    const h=capture?.height??Math.max(1,this.canvas.clientHeight);
     if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
     const {mode,travel,side,context}=state;
     const dark=mode==='side'&&!state.interlude&&Boolean(side.dark);
@@ -213,15 +216,21 @@ export class CampaignStage extends Stage{
           if(f)this.figures.sprite('furnishing'+i,sheet,f.poses?.[Math.floor(side.tick/(f.frameTicks??6))%f.poses.length]??f,d.x+f.width/2,-d.y-f.height,{z:-1});
         }
         drawSideCast(this.lib,side,room.style,
-          (key,s,f,px,bottom,options)=>this.figures.sprite(key,s,f,px,-bottom,options),true,!hall,
+          (key,s,f,px,bottom,options)=>{
+            if(key!=='link'||capture?.showHero!==false)this.figures.sprite(key,s,f,px,-bottom,options);
+          },true,!hall,
           this.spellEffects.fairyReady(side));
         this.beams.draw(side.shots,side.tick,0,0,!dark);
       }else if(!ending)this.figures.sprite('link',this.lib.catalog.hero,3,384,-176,{z:2});
       viewH=hall?Math.min(204,Math.max(126,256/aspect)):Math.min(208,Math.max(154,room.widthPx/aspect));
       if(this.closeUp)viewH*=.72;
       const half=Math.min(room?.widthPx/2||384,viewH*aspect/2);
-      x=T.MathUtils.clamp(side?.hero.x??384,half,(room?.widthPx??768)-half)+cameraKick(side);
+      x=T.MathUtils.clamp(capture?.focusX??side?.hero.x??384,half,(room?.widthPx??768)-half)+cameraKick(side);
       y=-T.MathUtils.clamp((side?.hero.y??176)-34,viewH/2,208-viewH/2);z=-2;
+    }
+    if(capture?.atlas){
+      this.drawAtlasRoom(room);
+      return;
     }
     const lens=this.lens;
     const distance=frameStage(lens,x,y,z,viewH,aspect,world);
@@ -238,8 +247,34 @@ export class CampaignStage extends Stage{
       if(warm)this.spellEffects.warm(render);
       else render();
     };
-    if(world||ending)draw();
+    if(world||ending||capture)draw();
     else this.paperCombat.render(this.renderer,lens,side,room?.style,hall?'hall':side?.dark?'dark':'day',draw);
+  }
+  drawAtlasRoom(room){
+    const width=room.widthPx,height=room.heightPx;
+    const lens=this.atlasLens??=new T.OrthographicCamera(0,1,0,-1,.5,1000);
+    const cameraZ=400;
+    lens.right=width;lens.bottom=-height;lens.position.z=cameraZ;lens.updateProjectionMatrix();
+    // Show the thickness of the paper from above while leaving the collision
+    // plane (z=0) aligned pixel-for-pixel with the atlas hit grid.
+    const projection=lens.projectionMatrix.elements;
+    projection[8]=.14*2/width;projection[9]=-.20*2/height;
+    projection[12]+=projection[8]*cameraZ;projection[13]+=projection[9]*cameraZ;
+    lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert();
+    const fog=this.theatre.fog,shadow=this.key.shadow.camera;
+    const oldFrustum={left:shadow.left,right:shadow.right,top:shadow.top,bottom:shadow.bottom,far:shadow.far};
+    this.theatre.fog=null;
+    this.practical.intensity=0;
+    const span=width/2+70;
+    Object.assign(shadow,{left:-span,right:span,top:span,bottom:-span,far:1200});
+    shadow.updateProjectionMatrix();
+    this.key.target.position.set(width/2,-height/2,0);
+    this.key.position.copy(this.key.target.position).add(new T.Vector3(-225,400,390));
+    try{this.renderer.render(this.theatre,lens);}
+    finally{
+      this.theatre.fog=fog;
+      Object.assign(shadow,oldFrustum);shadow.updateProjectionMatrix();
+    }
   }
   drawEnding(t){
     const c=this.lib.scenes.ending;

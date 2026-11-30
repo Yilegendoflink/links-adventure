@@ -4,8 +4,9 @@ import {recordHit,recordShieldBlock} from './hit-feedback.js';
 import rules from './side-rules.json' with {type:'json'};
 import { movement,clamp,approach,advanceBody,spawnFeet,tileAt,overlap,blocked,touches } from './side-physics.js';
 import { family,makeActor,syncSpawns,updateActor,shot,addPalaceLocks } from './side-actors.js';
-import { gainXP,levelChoices,takeItem } from './progression.js';
+import { gainXP,levelChoices,palaceKeyCount,spendPalaceKey,takeItem } from './progression.js';
 import { speak,prepareTownRoom } from './side-town.js';
+import {doorOpeningTicks} from './door-opening.js';
 import { bossDamage,bossHit } from './side-bosses.js';
 import {darkLinkSpinArea,darkLinkSpinHits} from './dark-link-combat.js';
 import {stoneBridgeLayout} from './stone-bridge.js';
@@ -267,6 +268,10 @@ function hurtEnemy(e,damage,side,p,events,kind,box){
 function drop(side,id,x,y,key=null) {
   side.items.push({id,x,y,key,dead:false,falling:true,vx:0,vy:-1,halfWidth:5,height:15});
 }
+export function enemyDropItems(group) {
+  if (group === 2) return [17,12,17,12,12,17,12,17];
+  return group ? [16,16,10,16,16,16,16,16] : [];
+}
 function dieEnemy(e,side,p,events){
   if(e.dead)return;
   e.dead=true;
@@ -290,7 +295,7 @@ function dieEnemy(e,side,p,events){
       p.dropCounters??=[0,0,0,0];
       if(++p.dropCounters[group]>=6){
         p.dropCounters[group]=0;
-        const drops=group===2?[17,12,17,12,12,17,12,17]:[16,16,10,16,16,16,16,16];
+        const drops=enemyDropItems(group);
         drop(side,drops[side.random[1+(e.id%8)]&7],e.x,e.y);
       }
     }
@@ -378,7 +383,7 @@ function touchObjects(side,room,p,input,events) {
     if(item.dead)continue;
     if(item.falling){advanceBody(room,side,item);if(item.grounded)item.falling=false;}
     if(overlap(h,item)||(swingActive&&overlap(attackBox,item))){
-      item.dead=true;if(item.key)p.collected[item.key]=true;takeItem(p,item.id,events);
+      item.dead=true;if(item.key)p.collected[item.key]=true;takeItem(p,item.id,events,side.palaceId);
     }
   }
   if(swingActive){
@@ -454,6 +459,22 @@ function tickShots(side,room,p,events,visuals){
   }
   side.shots=side.shots.filter(s=>!s.dead);
 }
+function blockEnemyAtLockedDoors(side,e,previousX){
+  if(!e.hostile||e.dead||e.despawned||e.kind==='locked_door')return;
+  for(const door of side.actors){
+    if(door.kind!=='locked_door'||door.dead||e.y<=door.y-door.height||e.y-e.height>=door.y)continue;
+    const direction=previousX<door.x?-1:1;
+    const edge=door.x+direction*(door.halfWidth+e.halfWidth);
+    if((e.x-edge)*direction>=0)continue;
+    e.x=edge;
+    e.wall=true;
+    if(((e.vx16??0)*direction<0)||((e.vx??0)*direction<0)){
+      e.vx16=-(e.vx16??0);
+      e.vx=-(e.vx??0);
+      if(e.facing)e.facing=direction;
+    }
+  }
+}
 function touchLockedDoors(side,p,previousX,events){
   if(side.effects.fairy)return;
   const h=side.hero;
@@ -463,9 +484,12 @@ function touchLockedDoors(side,p,previousX,events){
     const edge=door.x+direction*(door.halfWidth+h.halfWidth);
     if((h.x-edge)*direction>=0)continue;
     const approaching=(h.x-previousX)*direction<0;
-    if(approaching&&(p.inventory.magicKey||p.keys>0)){
-      if(!p.inventory.magicKey)p.keys--;
-      door.dead=true;p.collected[door.key]=true;sound(events,'unlock');
+    if(approaching&&(p.inventory.magicKey||palaceKeyCount(p,side.palaceId)>0)){
+      if(!p.inventory.magicKey)spendPalaceKey(p,side.palaceId);
+      h.x=edge;h.vx=0;
+      side.doorOpening={key:door.key,ticks:0};
+      sound(events,'unlock');
+      return;
     }else{
       h.x=edge;
       if(approaching)h.vx=0;
@@ -512,6 +536,7 @@ function stepHero(side,room,p,input,events){
     h.grounded=false;h.vy=0;
   }
   touchLockedDoors(side,p,oldX,events);
+  if(side.doorOpening)return;
   if(h.vy>=0)for(const a of side.actors){
     if(a.kind!=='elevator'||a.dead||Math.abs(a.x-h.x)>17)continue;
     const top=a.y-8;
@@ -535,6 +560,16 @@ function stepHero(side,room,p,input,events){
 export function stepSide(side,room,profile,input={},visuals) {
   side.dark=isDarkRoom(room,profile);
   if(side.dead||side.transition)return [];
+  if(side.doorOpening){
+    const opening=side.doorOpening;
+    if(++opening.ticks>=doorOpeningTicks){
+      const door=side.actors.find(a=>a.key===opening.key);
+      if(door){door.dead=true;door.openedAt=side.tick;profile.collected[door.key]=true;}
+      delete side.doorOpening;
+    }
+    side.previous={...input};
+    return [];
+  }
   const events=[];
   // Nine-byte shift register from PRG7 $C185–$C1A0.
   let carry=(side.random[0]^side.random[1])&2?128:0;
@@ -580,9 +615,13 @@ export function stepSide(side,room,profile,input={},visuals) {
     side.ride=null;
   }
   stepHero(side,room,profile,input,events);
-  if(!side.dead){
+  if(!side.dead&&!side.doorOpening){
     const currentCount=side.actors.length;
-    for(let i=0;i<currentCount;i++)updateActor(side.actors[i],side,room,profile,visuals,events);
+    for(let i=0;i<currentCount;i++){
+      const actor=side.actors[i],oldX=actor.x;
+      updateActor(actor,side,room,profile,visuals,events);
+      blockEnemyAtLockedDoors(side,actor,oldX);
+    }
     syncSpawns(side,room,profile,visuals,false);
     if(!side.bossEngaged)side.bossEngaged=side.actors.some(e=>e.boss&&!e.dead&&Math.abs(e.x-side.hero.x)<150);
     touchObjects(side,room,profile,input,events);
