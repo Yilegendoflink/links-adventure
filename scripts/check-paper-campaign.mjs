@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {Group} from 'three';
 import {Adventure} from '../src/native/adventure.js';
 import {AttackFlashes} from '../src/native/attack-flashes.js';
-import {createProfile} from '../src/native/progression.js';
+import {addPalaceKey,createProfile} from '../src/native/progression.js';
 import {createSide,stepSide} from '../src/native/side.js';
 import {doorOpeningTicks} from '../src/native/door-opening.js';
 import {blocked} from '../src/native/side-physics.js';
@@ -178,7 +178,7 @@ for(const slot of [9,38]){
   assert.equal(side.dead,false,'Normal movement can cross the collapsing stones');
   assert.equal(stoneBridgeLayout(room,{...side,palaceId:2}),null,'The change is limited to the first palace');
 }
-for(const [palaceId,expected] of [29,29,22,22,29,22,0].map((count,i)=>[i+1,count])){
+for(const [palaceId,expected] of [15,15,20,20,15,20,0].map((count,i)=>[i+1,count])){
   const group=palaceId===7?'great-palace':[1,2,5].includes(palaceId)?'palaces-1-2-5':'palaces-3-4-6';
   const fallback=createProfile('校验');
   let locks=0;
@@ -196,7 +196,7 @@ for(const [palaceId,expected] of [29,29,22,22,29,22,0].map((count,i)=>[i+1,count
   }
   assert.equal(locks,expected,'Locked doors in Palace '+palaceId);
 }
-const lockRoomContext={group:'palaces-1-2-5',palaceId:1,slot:1,page:1,x:255};
+const lockRoomContext={group:'palaces-1-2-5',palaceId:1,slot:5,page:1,x:255};
 const lockRoom=library.room(lockRoomContext),lockVisuals=catalog.actors[lockRoom.style].frames;
 for(const [keys,magicKey,fairy,opens,spent] of [
   [0,false,false,false,0],
@@ -205,7 +205,8 @@ for(const [keys,magicKey,fairy,opens,spent] of [
   [0,false,true,false,0]
 ])for(const direction of [-1,1]){
   const profile=createProfile('校验');
-  profile.keys=keys;profile.inventory.magicKey=magicKey;
+  for(let i=0;i<keys;i++)addPalaceKey(profile,lockRoomContext.palaceId);
+  profile.inventory.magicKey=magicKey;
   const makeSide=()=>createSide(lockRoom,{...lockRoomContext,visuals:lockVisuals},profile);
   const side=makeSide(),door=side.actors.find(a=>a.kind==='locked_door');
   side.actors=[door];side.spawns=[];

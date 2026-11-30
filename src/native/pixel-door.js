@@ -74,4 +74,3 @@ export class PixelPalaceDoors {
     for(let i=count;i<this.meshes.length;i++)this.meshes[i].visible=false;
   }
 }
-

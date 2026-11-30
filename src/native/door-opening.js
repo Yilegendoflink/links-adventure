@@ -46,4 +46,3 @@ export function doorChainLink(run,j,t){
     angle:slack>0?-run.sign*Math.PI/2:angle-Math.PI
   };
 }
-
