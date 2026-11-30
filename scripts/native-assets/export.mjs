@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { RoomCompiler } from "./room-compiler.mjs";
-import { palaceLockLayouts } from "./palace-lock-layouts.mjs";
+import { palaceLockLayouts, hasPalaceItemPresence } from "./palace-lock-layouts.mjs";
 import { exportScenes } from "./scenes.mjs";
 import { exportEffects } from "./effects.mjs";
 import { png } from "../assets/png.mjs";
@@ -43,7 +43,7 @@ const keyed = (list) => new Map(list.map((item) => [item.fileOffset, item]));
 const layouts = keyed(read("rooms/layouts.json"));
 const placements = keyed(read("rooms/placements.json"));
 writeFileSync(join(root, "src/native/palace-lock-layouts.json"),
-  JSON.stringify(palaceLockLayouts(roomGroups, layouts), null, 2) + "\n");
+  JSON.stringify(palaceLockLayouts(roomGroups, layouts, rom), null, 2) + "\n");
 const compiler = new RoomCompiler(rom);
 const groups = [
   ["west-hyrule", "west-hyrule", 0, 0, 0],
@@ -198,22 +198,33 @@ function getDoors(slot, tiles, width, bank) {
   }
   return doors;
 }
+const firstPalaceSource = "palaces-1-2-5";
+const firstPalaceSlots = new Set([0]);
+for (const slot of firstPalaceSlots) {
+  for (const exit of roomGroups[firstPalaceSource].rooms[slot].exits) {
+    if (exit > 0 && exit < 252) firstPalaceSlots.add(exit >>> 2);
+  }
+}
+
 function exportGroup(config) {
   const [group, source, world, region, palaceCode, previous] = config;
   const { bank, rooms } = roomGroups[source];
   compiler.init({ bank, world, region, palaceCode, previous });
   const urls = [];
+  const firstPalaceUrls = [];
   let spritePalette;
   for (const slot of rooms) {
     const layout = layouts.get(slot.layoutOffset);
     if (!layout || layout.shortRecord) {
       urls.push(null);
+      firstPalaceUrls.push(null);
       continue;
     }
     const { tiles, width, palette } = compiler.decode(slot.slot, layout);
     spritePalette ||= palette.slice(16);
     const tileset = makeTileset(group, palette);
-    const name = group + "-" + String(slot.slot).padStart(2, "0");
+    const firstPalace = group === firstPalaceSource && firstPalaceSlots.has(slot.slot);
+    const name = (firstPalace ? "palace-1" : group) + "-" + String(slot.slot).padStart(2, "0");
     const path = "rooms/" + name + ".tmj";
     const room = {
       type: "map",
@@ -236,7 +247,7 @@ function exportGroup(config) {
       actors: actorCoords(slot.placementOffset),
       strongActors: actorCoords(slot.strongEncounterOffset),
       items: layout.commands
-        .filter((c) => c.kind === "item")
+        .filter((c) => c.kind === "item" && hasPalaceItemPresence(rom, source, slot.slot, c.x >> 4))
         .map((c) => ({ id: c.item, x: c.x * 16, y: c.row * 16 })),
       doors: getDoors(slot.slot, tiles, width, bank),
       solid: tiles.map((t) => compiler.collision[t]),
@@ -287,9 +298,12 @@ function exportGroup(config) {
     room.nextlayerid = 4;
     room.nextobjectid = room.layers[1].objects.length + 1;
     json(path, room);
-    urls.push(resource(path));
+    urls.push(firstPalace ? null : resource(path));
+    firstPalaceUrls.push(resource(path));
   }
   catalog.rooms[group] = urls;
+  // Keep legacy and test routes to off-path rooms available in the palace style.
+  if (group === firstPalaceSource) catalog.rooms["palace-1"] = firstPalaceUrls;
   return spritePalette;
 }
 
@@ -456,6 +470,8 @@ for (let id = 0; id < 22; id++) {
   };
 }
 write("sprites/items.png", png(128, 48, iconColors, icons, true));
+// Atlas slots 19 and 21 contain the medicine and child artwork respectively.
+[itemFrames[19], itemFrames[21]] = [itemFrames[21], itemFrames[19]];
 catalog.items = {
   image: resource("sprites/items.png"),
   frameWidth: 16,
@@ -500,13 +516,13 @@ catalog.weapons = {
 const hero = linkSprites(rom,ntsc);
 write("sprites/link.png",hero.image);
 for (const [alias, group] of [
-  ["palace-1", "palaces-1-2-5"],
   ["palace-3", "palaces-3-4-6"],
   ["palace-7", "great-palace"],
 ]) {
   catalog.rooms[alias] = catalog.rooms[group];
   catalog.actors[alias] = catalog.actors[group];
 }
+catalog.actors["palace-1"] = catalog.actors[firstPalaceSource];
 exportScenes({
   hero,
   rom,
