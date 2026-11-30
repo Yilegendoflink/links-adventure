@@ -15,13 +15,13 @@ export function validateState(s,lib) {
   if(s?.format!==nativeFormat || !['side','world','ending'].includes(s.mode))throw Error('文件不是本重制版的游戏存档。');
   const p=s.profile,w=s.travel;
   if(!object(p)||typeof p.name!=='string'||p.name.length>32 || !['hp','mp','maxHp','maxMp','xp','keys','lives','attackLevel','magicLevel','lifeLevel'].every(k=>finite(p[k])) ||
-    !object(p.inventory)||!object(p.spells)||!object(p.collected)||!object(p.quests)||!object(p.techniques)||!object(p.defeatedBosses)||!Array.isArray(p.clearedPalaces)) throw Error('角色记录不完整。');
+    !object(p.inventory)||!object(p.spells)||!object(p.collected)||!object(p.quests)||!object(p.techniques)||!object(p.defeatedBosses)||!Array.isArray(p.clearedPalaces)||(p.palaceKeys!==undefined&&!object(p.palaceKeys))) throw Error('角色记录不完整。');
   if(p.difficulty!==undefined&&(typeof p.difficulty!=='string'||!Object.hasOwn(difficultyNames,p.difficulty)))throw Error('存档难度无效。');
   const map=lib.maps[w?.region];
   if(!map || !finite(w.x)||!finite(w.y)||w.x<0||w.x>=map.width||w.y<0||w.y>=map.height||!object(w.modified)||!Array.isArray(w.demons))throw Error('大地图坐标无效。');
   if(s.mode==='side'){
     const side=s.side,ctx=s.context;
-    if(!lib.catalog.rooms[ctx?.group]?.[ctx.slot] || !object(side?.hero) || !finite(side.hero.x) || !finite(side.hero.y) ||
+    if(!lib.catalog.rooms[ctx?.group] || !lib.hasRoom(ctx) || !object(side?.hero) || !finite(side.hero.x) || !finite(side.hero.y) ||
       !Array.isArray(side.actors)||!Array.isArray(side.items)||!Array.isArray(side.shots)||!object(side.effects)||!object(side.broken))throw Error('横版房间记录不完整。');
   }
 }
@@ -167,7 +167,7 @@ export class Adventure {
     }
   }
   cast() {
-    const s=this.state;if(s.mode!=='side'||this.loading)return;
+    const s=this.state;if(s.mode!=='side'||this.loading||s.side.doorOpening)return;
     for(const event of castSpell(s.side,s.profile,s.profile.selectedSpell))this.handle(event);
   }
   async respawn() {

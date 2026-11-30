@@ -9,7 +9,7 @@ import {ArtLibrary} from './art.js';
 import {Stage} from './stage.js';
 import {Adventure,nativeFormat,validateState} from './adventure.js';
 import {NativeMusic} from './music.js';
-import {createProfile,difficultyNames,startingLives,levelChoices,applyLevel,treasures,questPickups} from './progression.js';
+import {createProfile,difficultyNames,startingLives,levelChoices,applyLevel,treasures,questPickups,keyDisplay} from './progression.js';
 import {openBackpack,updateSpellHud,inventoryName} from './backpack.js';
 import {LoadingProgress} from './loading-progress.js';
 import {linkPose} from './link-poses.js';
@@ -80,7 +80,8 @@ function hud(){
   if(node.hidden)return;
   const where=s.mode==='world'?regionNames[s.travel.region]:s.mode==='ending'?'海拉鲁':s.context?.castle?'北方神殿':s.context?.palaceId?'宫殿 '+s.context.palaceId:s.context?.group==='towns'?'城镇':regionNames[s.travel.region];
   const location=s.side?.dark?where+' · 黑暗洞穴（需要蜡烛）':where;
-  const signature=[p.name,location,p.hp,p.maxHp,p.mp,p.maxMp,p.keys,p.xp,p.attackLevel,p.lifeLevel,p.magicLevel].join("|");
+  const keyText=keyDisplay(s);
+  const signature=[p.name,location,p.hp,p.maxHp,p.mp,p.maxMp,keyText,p.xp,p.attackLevel,p.lifeLevel,p.magicLevel].join("|");
   if(node.dataset.key===signature)return;
   node.dataset.key=signature;
   function text(value){const span=document.createElement("span");span.textContent=value;return span;}
@@ -93,7 +94,7 @@ function hud(){
     bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",maximum);bar.title=value+" / "+maximum;
     wrapper.append(bar);return wrapper;
   }
-  node.replaceChildren(text(p.name+" · "+location),meter("生命",p.hp,p.maxHp,p.lifeLevel,"life"),meter("魔力",p.mp,p.maxMp,p.magicLevel,"magic"),text("剑 "+p.attackLevel+"　钥匙 "+p.keys),text("经验 "+p.xp));
+  node.replaceChildren(text(p.name+" · "+location),meter("生命",p.hp,p.maxHp,p.lifeLevel,"life"),meter("魔力",p.mp,p.maxMp,p.magicLevel,"magic"),text("剑 "+p.attackLevel+"　钥匙 "+keyText),text("经验 "+p.xp));
 }
 function sync(){
   const playing=Boolean(activeGame());

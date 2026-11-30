@@ -13,10 +13,40 @@ const stats = ['attack','magic','life'];
 export function createProfile(name, difficulty='normal') {
   return {
     name, difficulty, questPickupVersion:2, hp:128, maxHp:128, mp:128, maxMp:128, attackLevel:1, magicLevel:1, lifeLevel:1,
-    xp:0, keys:0, lives:startingLives[difficulty], selectedSpell:'shield', inventory:Object.fromEntries(treasures.map(k=>[k,false])),
+    xp:0, keys:0, palaceKeys:{}, lives:startingLives[difficulty], selectedSpell:'shield', inventory:Object.fromEntries(treasures.map(k=>[k,false])),
     spells:Object.fromEntries(SPELLS.map(k=>[k,false])), clearedPalaces:[], collected:{}, quests:{},
     techniques:{downstab:false,upstab:false}, defeatedBosses:{}, levelOfferXP:0, kills:0
   };
+}
+function syncTotalKeys(p) {
+  p.keys = Object.values(p.palaceKeys).reduce((sum, n) => sum + Math.max(0, Number(n) || 0), 0);
+}
+export function palaceKeyCount(p, palaceId) {
+  if (!palaceId) return 0;
+  if (!p.palaceKeys) return Math.max(0, Number(p.keys) || 0);
+  return Math.max(0, Number(p.palaceKeys[palaceId]) || 0);
+}
+export function addPalaceKey(p, palaceId) {
+  if (!palaceId) { p.keys++; return; }
+  if (!p.palaceKeys) {
+    p.palaceKeys = {};
+    if (p.keys > 0) p.palaceKeys[palaceId] = p.keys;
+  }
+  p.palaceKeys[palaceId] = (Number(p.palaceKeys[palaceId]) || 0) + 1;
+  syncTotalKeys(p);
+}
+export function spendPalaceKey(p, palaceId) {
+  if (!palaceId) { p.keys = Math.max(0, p.keys - 1); return; }
+  if (!p.palaceKeys) {
+    p.palaceKeys = {};
+    if (p.keys > 0) p.palaceKeys[palaceId] = p.keys;
+  }
+  p.palaceKeys[palaceId] = Math.max(0, (Number(p.palaceKeys[palaceId]) || 0) - 1);
+  syncTotalKeys(p);
+}
+export function keyDisplay(state) {
+  const palaceId = state?.mode === 'side' ? (state.context?.palaceId || state.side?.palaceId || 0) : 0;
+  return palaceId > 0 ? String(palaceKeyCount(state.profile, palaceId)) : '-';
 }
 export function spellCost(profile, name) {
   return rules.spells[SPELLS.indexOf(name)]?.[profile.magicLevel-1] ?? Infinity;
@@ -49,9 +79,9 @@ export function gainXP(p,value,events) {
   }
 }
 const bagValue=[50,100,200,500];
-export function takeItem(p,id,events) {
+export function takeItem(p,id,events,palaceId=0) {
   if (id>=0 && id<8) p.inventory[treasures[id]]=true;
-  else if (id===8) p.keys++;
+  else if (id===8) addPalaceKey(p,palaceId);
   else if (id>=10 && id<=13) gainXP(p,bagValue[id-10],events);
   else if (id===14) { p.maxMp=Math.min(256,p.maxMp+32); p.mp=p.maxMp; }
   else if (id===15) { p.maxHp=Math.min(256,p.maxHp+32); p.hp=p.maxHp; }

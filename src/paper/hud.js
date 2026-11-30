@@ -1,4 +1,4 @@
-import {levelChoices} from '../native/progression.js';
+import {keyDisplay,levelChoices} from '../native/progression.js';
 const label=(tag,txt,cls)=>{const n=document.createElement(tag);n.textContent=txt;if(cls)n.className=cls;return n;};
 function gauge(title,value,max,kind,level){
   const row=label('div','','vital '+kind);
@@ -32,13 +32,14 @@ export function campaignHud(node,s,lib){
   const guide=document.getElementById('route-guide');
   if(guide.textContent!==hint)guide.textContent=hint;
   guide.hidden=!hint;
-  const key=[p.attackLevel,p.lifeLevel,p.magicLevel,p.hp,p.maxHp,p.mp,p.maxMp,p.xp,threshold,p.keys].join('|');
+  const keyText=keyDisplay(s);
+  const key=[p.attackLevel,p.lifeLevel,p.magicLevel,p.hp,p.maxHp,p.mp,p.maxMp,p.xp,threshold,keyText].join('|');
   if(node.dataset.key===key)return;
   node.dataset.key=key;
   const level=label('div','','hud-level');
   level.append(label('small','攻击等级'),label('b',p.attackLevel+'级'));
   const keys=label('div','','hud-keys');
-  keys.append(label('small','钥匙'),label('b',String(p.keys)));
+  keys.append(label('small','钥匙'),label('b',keyText));
   node.replaceChildren(level,gauge('生命',p.hp,p.maxHp,'hp',p.lifeLevel),
     gauge('魔力',p.mp,p.maxMp,'mp',p.magicLevel),gauge('经验',p.xp,threshold,'xp'),keys);
 }
