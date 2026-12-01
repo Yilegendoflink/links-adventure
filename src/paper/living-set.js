@@ -136,7 +136,12 @@ export function livingSet(parent,room,theme){
     else if(['desert','cave','lava'].includes(theme))hoodoo(a,theme,seed+i);
     else if(theme==='graveyard')stoneArch(a);
     else if(theme==='town'&&room.doors?.some(d=>Math.abs(x-d.x)<28))continue;
-    else coppice(a,seed+i,theme==='town'||theme==='road');
+    else{
+      coppice(a,seed+i,theme==='town'||theme==='road');
+      if(theme==='forest'){
+        (parent.userData.crownEdges??=[]).push({x:x+12*a.scale.x,y:a.position.y+46*a.scale.y});
+      }
+    }
   }
   batch(staticArt);
   return t=>{for(const {hub,phase} of rotors)hub.rotation.z=phase+t*.30;};
