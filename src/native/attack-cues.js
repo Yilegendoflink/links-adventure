@@ -8,7 +8,7 @@ export function rebonackCanFire(actor,tick){
   return tick>=actor.onFootTick+attackWarningTicks&&rebonackPhases.includes(tick%rebonackCycle);
 }
 
-function guardWindupLow(actor,state=actor.state81){
+export function guardWindupLow(actor,state=actor.state81){
   if(actor.kind==='lizalfos')return state===1?false:state===4?true:undefined;
   if(['moblin_blue','lizalfos_red','stalfos'].includes(actor.kind))return state===1?false:undefined;
   if(state!==1&&state!==3)return;

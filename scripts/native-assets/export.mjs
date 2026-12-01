@@ -323,10 +323,11 @@ function drawActors(config, spritePalette) {
     count = 64;
   const poseHeight = h * (count / columns);
   const hasRunner=roomGroups[source].bank===1;
+  const westWindupIds=hasRunner?[20,21,22,25,26,27]:[];
   const shieldedIds=roomGroups[source].bank===2?[26,27,28]:
     roomGroups[source].bank===4?(source==='palaces-3-4-6'?[10,24,25,26]:[24,25,26]):
     roomGroups[source].bank===5?[24,25,26]:[];
-  const extraRows=(hasRunner?1:0)+shieldedIds.length;
+  const extraRows=(hasRunner?2:0)+shieldedIds.length;
   const sheetHeight=poseHeight*2+extraRows*32;
   const pixels = Buffer.alloc(w * columns * sheetHeight);
   // Reserve palette index 0 for transparent pixels, then the 64 display colors.
@@ -340,11 +341,18 @@ function drawActors(config, spritePalette) {
     if (dispatch < 0x8000) continue;
     const poses = [];
     const runner=hasRunner&&id===34;
+    const westIdx=westWindupIds.indexOf(id);
     const shieldIdx=shieldedIds.indexOf(id);
     const shielded=shieldIdx>=0;
-    const samples=runner?[[0,0],[8,0],[16,0],[24,0]]:
-      shielded?[[0,1],[8,1],[0,0],[8,0]]:[[0,0],[8,0]];
-    for (const [phase,shield] of samples) {
+    const lowState=roomGroups[source].bank===2?4:3;
+    // Shielded high/low attackers export 6 NES poses:
+    // 0: high-shield idle, 1: high-shield high-windup, 2: low-shield idle,
+    // 3: low-shield high-windup, 4: high-shield low-windup, 5: low-shield low-windup.
+    // West high/low attackers (Moblin/Goriya) export 3 poses: 0: idle, 1: state81=1, 2: state81=3.
+    const samples=runner?[[0,0,0],[8,1,0],[16,1,0],[24,1,0]]:
+      shielded?[[0,0,1],[8,1,1],[0,0,0],[8,1,0],[0,lowState,1],[0,lowState,0]]:
+      westIdx>=0?[[0,0,0],[8,1,0],[0,3,0]]:[[0,0,0],[8,1,0]];
+    for (const [phase,state81,shield] of samples) {
       m.set(compiler.base);
       const cx = 112,
         cy = 110;
@@ -360,7 +368,7 @@ function drawActors(config, spritePalette) {
       m[0x2a] = cy;
       m[0xcd] = cx;
       m[0x91] = 0x30;
-      m[0x81] = phase ? 1 : 0;
+      m[0x81] = state81;
       m[0x0444] = shield;
       m[0x1a] = 1;
       m[0xb6] = 1;
@@ -389,8 +397,8 @@ function drawActors(config, spritePalette) {
         yMax = Math.max(...cells.map((c) => c.y + 16));
       const width = Math.min(w, xMax - xMin),
         height = Math.min(h, yMax - yMin);
-      const extraRow=runner?0:(hasRunner?1:0)+shieldIdx;
-      const left = pose>=2?(pose-2)*w:(id%columns)*w,
+      const extraRow=runner?0:westIdx>=0?1:(hasRunner?2:0)+shieldIdx;
+      const left = pose>=2?(westIdx>=0?westIdx:pose-2)*w:(id%columns)*w,
         top = pose>=2?poseHeight*2+extraRow*32:(id>>3)*h+pose*poseHeight;
       for (const c of cells.reverse()) {
         for (let y = 0; y < 16; y++)

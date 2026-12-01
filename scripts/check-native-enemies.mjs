@@ -999,18 +999,22 @@ for(const release of [55,72]){
   stepSide(sd,p2Rm,pr,{},p2Sh.frames);
   assert.ok(stalfos.hp<hpAfterFirst,'second sword swing hits immediately during hit-stun instead of waiting 48 frames');
 
-  // 2) High/low shield sprites differ and cast.js selects pose 0/1 (high) vs pose 2/3 (low).
+  // 2) High/low shield and high/low windup sprites differ and cast.js selects exact NES poses.
   const ik=makeActor({id:24,x:140,y:144},1,sd,p2Rm,pr,p2Sh.frames);
   ik.facing=-1;ik.frame=0;sd.actors=[ik];
-  assert.equal(p2Sh.frames[24].poses.length,4,'Iron Knuckle exports 4 poses (high + low shield)');
-  const drawnPose=armorLow=>{
-    ik.armorLow=armorLow;
+  assert.equal(p2Sh.frames[24].poses.length,6,'Iron Knuckle exports 6 poses (high/low shield x idle/high-windup/low-windup)');
+  const drawnPose=(armorLow,state81=0)=>{
+    ik.armorLow=armorLow;ik.state81=state81;
     let chosen=null;
     drawSideCast(library,sd,'palace-2',(key,sheet,frame)=>{if(key==='actor0')chosen=frame;});
     return chosen;
   };
-  assert.deepEqual(drawnPose(false),p2Sh.frames[24].poses[0],'high shield renders pose 0');
-  assert.deepEqual(drawnPose(true),p2Sh.frames[24].poses[2],'low shield renders pose 2');
+  assert.deepEqual(drawnPose(false,0),p2Sh.frames[24].poses[0],'high shield idle renders pose 0');
+  assert.deepEqual(drawnPose(true,0),p2Sh.frames[24].poses[2],'low shield idle renders pose 2');
+  assert.deepEqual(drawnPose(false,1),p2Sh.frames[24].poses[1],'high shield high windup renders pose 1');
+  assert.deepEqual(drawnPose(true,1),p2Sh.frames[24].poses[3],'low shield high windup renders pose 3');
+  assert.deepEqual(drawnPose(false,3),p2Sh.frames[24].poses[4],'high shield low windup renders pose 4');
+  assert.deepEqual(drawnPose(true,3),p2Sh.frames[24].poses[5],'low shield low windup renders pose 5');
 
   // 3) Horsehead windup and swing draw mace sprite instead of missing club/Link sword.
   const hh=makeActor({id:32,x:140,y:128},2,sd,p2Rm,pr,p2Sh.frames);
@@ -1037,13 +1041,18 @@ for(const release of [55,72]){
   }
   assert.ok(sawDown&&sawUp,'Mau oscillates vertically both down and up');
 
-  // 5) East Hyrule: Lizalfos Rock throws rock; all 3 Lizalfos colors have 4 shield poses & guard behavior.
+  // 5) East Hyrule: Lizalfos Rock throws rock; all 3 Lizalfos colors have 6 shield+windup poses & guard behavior.
   const eSh=catalog.actors['east-hyrule'],eRm={...testRoom,group:'east-hyrule',style:'east-hyrule'};
   const sdE=createSide(eRm,{group:'east-hyrule',palaceId:0,townId:0,visuals:eSh.frames},pr);
   for(const id of [26,27,28]){
-    assert.equal(eSh.frames[id].poses.length,4,'Lizalfos id='+id+' exports 4 shield poses');
+    assert.equal(eSh.frames[id].poses.length,6,'Lizalfos id='+id+' exports 6 shield+windup poses');
     assert.equal(makeActor({id,x:140,y:144},0,sdE,eRm,pr,eSh.frames).behavior,'guard','Lizalfos id='+id+' is a guard');
   }
+  const lizOrg=makeActor({id:27,x:140,y:144},0,sdE,eRm,pr,eSh.frames);
+  lizOrg.armorLow=false;lizOrg.state81=4;sdE.actors=[lizOrg];
+  let lizLowFrame=null;
+  drawSideCast(library,sdE,'east-hyrule',(key,sheet,frame)=>{if(key==='actor0')lizLowFrame=frame;});
+  assert.deepEqual(lizLowFrame,eSh.frames[27].poses[4],'Orange Lizalfos low windup (state81=4) renders pose 4');
   const lr=makeActor({id:29,x:160,y:64},0,sdE,eRm,pr,eSh.frames);
   lr.af=3;lr.waitTimer=0x30;lr.state81=1;lr.throwWait=0;sdE.actors=[lr];sdE.shots=[];
   updateActor(lr,sdE,eRm,pr,eSh.frames);
@@ -1076,10 +1085,24 @@ for(const release of [55,72]){
   for(let t=0;t<0x60;t++){sd6.tick=t;updateActor(barba,sd6,p6Rm,pr,p6Sh.frames);}
   assert.equal(sd6.shots.filter(s=>s.kind==='fire').length,3,'Barba fires 3 spaced fireballs per emergence');
 
-  // 8) Rebonack on foot has melee sword strike and 4 shield poses.
+  // 8) Rebonack on foot has melee sword strike and 6 shield+windup poses; West Moblin/Goriya have 3 windup poses.
   const p3Sh=catalog.actors['palace-3'];
-  assert.equal(p3Sh.frames[10].poses.length,4,'Rebonack on foot (id 10) exports 4 shield poses');
+  assert.equal(p3Sh.frames[10].poses.length,6,'Rebonack on foot (id 10) exports 6 shield+windup poses');
   assert.equal(meleeStrike({kind:'rebonack',stage:'onFoot',facing:-1,x:140,y:160,state81:2})?.kind,'sword','Rebonack on foot has sword melee hitbox');
+  for(const id of [20,21,22,25,26,27]){
+    assert.equal(wSh.frames[id].poses.length,3,'West Hyrule fighter id='+id+' exports 3 poses (idle + high/low windup)');
+  }
+  const mobRed=makeActor({id:21,x:140,y:144},0,sdW,wRm,pr,wSh.frames);
+  sdW.actors=[mobRed];
+  const drawnMob=st=>{
+    mobRed.state81=st;
+    let f=null;
+    drawSideCast(library,sdW,'west-hyrule',(key,sheet,frame)=>{if(key==='actor0')f=frame;});
+    return f;
+  };
+  assert.deepEqual(drawnMob(0),wSh.frames[21].poses[0],'Red Moblin idle renders pose 0');
+  assert.deepEqual(drawnMob(1),wSh.frames[21].poses[1],'Red Moblin high windup renders pose 1');
+  assert.deepEqual(drawnMob(3),wSh.frames[21].poses[2],'Red Moblin low windup renders pose 2');
 }
 
 console.log(idsSeen.size+' actors, '+hits+' hit checks, '+poses+' poses, '+sourcesSeen.size+' sources, '+spawnVerified+' spawns, '+cpuCases.length+' CPU traces passed.');
