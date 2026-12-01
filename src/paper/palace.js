@@ -48,17 +48,21 @@ function bed(g){
   }
 
 }
-export function palace(scene){
+let glassReady;
+export function loadPalaceGlass(){
+  const loader=new T.TextureLoader();
+  return glassReady??=Promise.all(glassFiles.map(async file=>{
+    const map=await loader.loadAsync(file.href);map.colorSpace=T.SRGBColorSpace;return map;
+  })).catch(error=>{glassReady=undefined;throw error;});
+}
+export function palace(scene,maps){
   const hall=group(scene);
-  const glass=glassFiles.map(file=>{
-    const map=new T.TextureLoader().load(file.href);map.colorSpace=T.SRGBColorSpace;
-    return new T.MeshBasicMaterial({map,alphaTest:.45});
-  });
+  const glass=maps.map(map=>new T.MeshBasicMaterial({map,alphaTest:.45}));
   const windows=[];
   box(hall,0,-10,28,830,3,130,'#b7a58d');
   box(hall,0,-2,-8,806,4,70,stone);
   box(hall,0,-4.75,20,806,2.8,13,ochre);
-  box(hall,0,-6.6,19,806,1.15,15,cream);
+  box(hall,0,-6.6,19.28,806.4,1.15,15,cream);
   box(hall,0,-8,14,806,3,19,'#836b58');
   // Travelling lane, physically separate sheets; the rear ceremonial dais has its own depth.
   finish(box(hall,0,.12,1,774,.24,13,'#ac5143'),'linen','#a54947');
@@ -76,7 +80,7 @@ export function palace(scene){
   }
   box(hall,0,41,-41,815,94,5,'#c3a883');
   box(hall,0,94,-39,815,17,5,'#b7a081');
-  box(hall,0,86,-35,815,3,7,ochre);box(hall,0,88.1,-35,815,1.6,8.4,cream);
+  box(hall,0,86,-35,815,3,7,ochre);box(hall,0,88.1,-34.85,815.4,1.6,8.4,cream);
   for(let x=-399;x<404;x+=12)for(let j=0;j<10;j++){
     const shade=['#d5bb92','#cdb28b','#d0b895','#dac39f'][(Math.abs(x)+j*7)%4];
     box(hall,x+(j%2)*6,j*9+4,-37.8,11.75,8.73,.8,shade);
@@ -143,22 +147,14 @@ export function palace(scene){
   const illuminate=fixtureLights(scene,sconces);
   batch(hall);chapelLight(scene);
   // Project the pane artwork onto the aisle, carpet and raised steps.
-  const projectors=Array.from({length:4},()=>{
+  for(const {x,map} of windows){
     const light=new T.SpotLight(0xffffff,11500,128,.31,.2);
-    scene.add(light,light.target);return light;
-  });
+    light.map=map;light.position.set(x-5,48,-28);light.target.position.set(x+10,0,11);
+    scene.add(light,light.target);
+  }
   const turnSeal=astrolabe(scene,-21,59,-20.8,15.6);
-  let lastX;
-  return (t,viewerX=0,bounce)=>{
+  return t=>{
     turnSeal(t);
-    if(lastX!==viewerX){
-      const nearest=windows.slice().sort((a,b)=>Math.abs(a.x-viewerX)-Math.abs(b.x-viewerX));
-      projectors.forEach((light,i)=>{
-        const {x,map}=nearest[i];light.map=map;
-        light.position.set(x-5,48,-28);light.target.position.set(x+10,0,11);
-      });
-      lastX=viewerX;
-    }
-    illuminate(t,viewerX,0,bounce);
+    illuminate(t);
   };
 }

@@ -2,20 +2,6 @@ import * as T from 'three';
 
 const fract=n=>n-Math.floor(n);
 const noise=(x,seed)=>fract(Math.sin(x*91.13+seed*38.07)*17458.79);
-let leafMask;
-function leafProjection(){
-  if(leafMask)return leafMask;
-  const c=document.createElement('canvas');c.width=c.height=128;
-  const p=c.getContext('2d');p.fillStyle='#111';p.fillRect(0,0,128,128);
-  for(let i=0;i<44;i++){
-    const x=noise(i,1)*128,y=noise(i,2)*128,r=3+noise(i,3)*15;
-    const glow=p.createRadialGradient(x,y,0,x,y,r);
-    glow.addColorStop(0,'#fff');glow.addColorStop(.5,'#eedcb8');glow.addColorStop(1,'#ffffff00');
-    p.fillStyle=glow;p.fillRect(x-r,y-r,r*2,r*2);
-  }
-  leafMask=new T.CanvasTexture(c);return leafMask;
-}
-
 // The same world-space openings drive the shafts in the air, leaf-shaped
 // pools on the floor and projected light crossing the plants and traveller.
 export function forestLight(parent,room){
@@ -91,22 +77,16 @@ export function forestLight(parent,room){
   mask.minFilter=mask.magFilter=T.LinearFilter;mask.needsUpdate=true;
   parent.userData.canopy={mask,origin,span};
   rays.userData.disposePrint=()=>{material.dispose();mask.dispose();};
-  const lights=openings.slice(0,2).map(()=>{
-    const spot=new T.SpotLight('#ffe7ab',0,240,.28,.7,2);
-    spot.map=leafProjection();parent.add(spot,spot.target);return spot;
+  const lights=openings.map(o=>{
+    const reach=o.y-o.ground,spot=new T.SpotLight('#ffe7ab',0,240,Math.atan2(o.spread*2.2,reach),.7,2);
+    spot.position.set(o.x,o.y,-19);spot.target.position.set(o.targetX,o.ground,-3);
+    parent.add(spot,spot.target);return {o,spot,power:reach*reach*1.8};
   });
-  return (time,focusX,dusk)=>{
+  return (time,dusk)=>{
     uniforms.clock.value=time;uniforms.day.value=(1-dusk)**1.5;rays.visible=uniforms.day.value>.007;
-    let first,second;
-    for(const o of openings){
-      const d=Math.abs(o.targetX-focusX);
-      if(!first||d<Math.abs(first.targetX-focusX)){second=first;first=o;}
-      else if(!second||d<Math.abs(second.targetX-focusX))second=o;
+    for(const {o,spot,power} of lights){
+      spot.target.position.x=o.targetX+Math.sin(time*.72+o.x)*.8;
+      spot.intensity=power*uniforms.day.value;
     }
-    lights.forEach((spot,i)=>{
-      const o=i?second:first,reach=o.y-o.ground;
-      spot.position.set(o.x,o.y,-19);spot.target.position.set(o.targetX+Math.sin(time*.72+o.x)*.8,o.ground,-3);
-      spot.angle=Math.atan2(o.spread*2.2,reach);spot.intensity=reach*reach*1.8*uniforms.day.value;
-    });
   };
 }

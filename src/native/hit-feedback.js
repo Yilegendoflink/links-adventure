@@ -5,6 +5,21 @@ const byRoom = new WeakMap();
 const byTarget = new WeakMap();
 const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 export const burstTicks = 16;
+const defeatsByRoom = new WeakMap();
+export function roomDefeats(side){
+  return defeatsByRoom.get(side) ?? empty;
+}
+export function recordDefeat(side,target){
+  if(side.dark||target.hidden||target.invisible||target.despawned)return;
+  const recent=roomDefeats(side).filter(d=>side.tick-d.tick<d.duration);
+  const centerY=target.kind==='geldarm'?target.y-(target.extension??64)*.55:target.y-target.height*.5;
+  recent.push({
+    actor:{...target}, x:target.x, y:centerY, tick:side.tick,
+    direction:byTarget.get(target)?.direction??(Math.sign(target.x-side.hero.x)||1),
+    duration:target.boss?42:30, quiet:Boolean(reducedMotion?.matches)
+  });
+  defeatsByRoom.set(side,recent);
+}
 
 function recordBurst(side, burst) {
   const recent = (byRoom.get(side) ?? []).filter(previous => side.tick - previous.tick < burstTicks);

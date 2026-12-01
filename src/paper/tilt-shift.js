@@ -17,7 +17,7 @@ export class TiltShift {
     this.uniforms={
       image:{value:this.target.texture},depthMap:{value:this.target.depthTexture},
       canopyMask:{value:null},canopyParams:{value:new T.Vector4()},canopyOn:{value:false},
-      unproject:{value:new T.Matrix4()},fireBounce:{value:[new T.Vector4(),new T.Vector4()]},
+      unproject:{value:new T.Matrix4()},bounceMap:{value:null},bounceCount:{value:0},bounceStrength:{value:0},
       pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},radius:{value:0}
     };
     this.pass=new FullScreenQuad(new T.ShaderMaterial({
@@ -31,7 +31,8 @@ export class TiltShift {
         uniform float radius;
         uniform bool canopyOn;
         uniform sampler2D canopyMask;
-        uniform vec4 canopyParams,fireBounce[2];
+        uniform vec4 canopyParams;
+        uniform sampler2D bounceMap;uniform int bounceCount;uniform float bounceStrength;
         uniform mat4 unproject;
         vec3 localLight(vec3 col,vec3 p){
           if(canopyOn){
@@ -47,9 +48,9 @@ export class TiltShift {
           }
           // Warm diffuse bounce from the floor and walls reaches the printed
           // front of a figure even when the flame itself is behind its back.
-          for(int i=0;i<2;i++){
-            vec3 delta=p-fireBounce[i].xyz;
-            float bounce=fireBounce[i].w*exp(-dot(delta,delta)/2300.);
+          for(int i=0;i<bounceCount;i++){
+            vec3 delta=p-texelFetch(bounceMap,ivec2(i,0),0).xyz;
+            float bounce=bounceStrength*exp(-dot(delta,delta)/2300.);
             col+=col*vec3(1.45,.63,.18)*bounce*smoothstep(-25.,1.,delta.z);
           }
           return col;
@@ -80,7 +81,7 @@ export class TiltShift {
             }
             col/=weight;
           }
-          if(sceneDepth<1.&&(canopyOn||fireBounce[0].w>0.)){
+          if(sceneDepth<1.&&(canopyOn||bounceCount>0)){
             vec4 world=unproject*vec4(screenUv*2.-1.,sceneDepth*2.-1.,1.);
             col=localLight(col,world.xyz/world.w);
           }

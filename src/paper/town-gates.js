@@ -69,11 +69,11 @@ export function indoorPassages(g,room){
     }
     face.push([center-r,0]);
     shape(wall,face,plaster,-4,4);
-    box(wall,width/2,high-2,1,width,3,2.4,frame);
-    box(wall,width/2,high-4,1,width,.75,2.5,trim);
+    box(wall,width/2,high-2,1,width+.6,3,2.4,frame);
+    box(wall,width/2,high-4,1,width+.7,.75,2.5,trim);
     for(const [left,right] of [[0,center-r-2],[center+r+2,width]]){
-      box(wall,(left+right)/2,3.5,.7,right-left,7,1.4,lining);
-      box(wall,(left+right)/2,7.2,1,right-left,.9,1.8,trim);
+      box(wall,(left+right)/2,3.5,.83,right-left+.32,7,1.4,lining);
+      box(wall,(left+right)/2,7.2,1.15,right-left+.48,.9,1.8,trim);
     }
     for(let y=13;y<high-5;y+=12){
       const intervals=y<spring+r+4?[[0,center-r-3],[center+r+3,width]]:[[0,width]];
@@ -93,8 +93,8 @@ export function indoorPassages(g,room){
       archBand(mouth,r,r+3.4,spring,z-.8,1.9,frame);
       archBand(mouth,r+.4,r+1.2,spring,z+1.15,.45,trim);
     }
-    archBand(mouth,r,r+.45,spring,-4.1,4.5,lining);
-    for(const sign of [-1,1])box(mouth,sign*(r+.24),spring/2,-1.8,.48,spring,4.6,lining);
+    archBand(mouth,r-.22,r+.35,spring,-4.1,4.5,lining);
+    for(const sign of [-1,1])box(mouth,sign*(r+.02),spring/2,-1.8,.48,spring,4.6,lining);
     box(mouth,0,.23,-1,r*2+3,.46,9,'#ccb390');
     const inner=jambX,span=site.length-inner;
     box(end,site.length/2,-1.2,-23,site.length,2.4,34,'#95785e');

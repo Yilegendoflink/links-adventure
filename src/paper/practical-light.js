@@ -49,43 +49,43 @@ export function wallTorch(parent,x,y,wallZ){
   return f;
 }
 
-// Use at most two point lights per visible room. Both stay at a fixture;
-// the pool only changes which fixtures receive dynamic illumination.
+// Each emitter owns its lights for the lifetime of the room. Store the
+// diffuse bounce positions once; the compositor samples them in world space.
 export function fixtureLights(parent,sources,flames=true){
   if(!sources.length)return;
-  const lights=Array.from({length:Math.min(2,sources.length)},()=>{
+  const data=new Float32Array(sources.length*4),world=new T.Vector3();
+  const fixtures=sources.map((source,i)=>{
     const lamp=new T.PointLight(flames?'#ffaa54':'#ffcb8c',0,100,2);
-    parent.add(lamp);return lamp;
+    lamp.position.copy(source.position);lamp.position.y+=flames?2.6:0;lamp.position.z+=2;
+    const key=new T.SpotLight(flames?'#ffc174':'#ffe2ab',0,135,.90,.72,2);
+    key.position.copy(lamp.position);key.target.position.copy(lamp.position);
+    key.target.position.y-=26;key.target.position.z+=32;
+    // Keep a fixed shadow caster in the central bay. All the other
+    // emitters still illuminate their own walls, floor and passing actors.
+    key.castShadow=i===Math.floor(sources.length/2);
+    if(key.castShadow){
+      key.shadow.mapSize.set(512,512);key.shadow.bias=-.0005;
+      key.shadow.normalBias=.14;key.shadow.camera.near=1;
+    }
+    parent.add(lamp,key,key.target);lamp.getWorldPosition(world);
+    data.set([world.x,world.y-10,world.z+14,1],4*i);
+    return {source,lamp,key};
   });
-  const key=new T.SpotLight(flames?'#ffc174':'#ffe2ab',0,135,.90,.72,2);
-  key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.bias=-.0005;
-  key.shadow.normalBias=.14;key.shadow.camera.near=1;parent.add(key,key.target);
-  parent.userData.disposeFixtureShadow=()=>key.shadow.dispose();
-  const world=new T.Vector3();
-  return (time,focusX,dusk=0,bounce)=>{
-    let first,second,d1=Infinity,d2=Infinity;
-    for(const source of sources){
-      const x=source.position.x;
+  const map=new T.DataTexture(data,sources.length,1,T.RGBAFormat,T.FloatType);map.needsUpdate=true;
+  const field=parent.userData.bounceField={map,count:sources.length,strength:0};
+  parent.userData.disposeFixtureShadow=()=>{
+    map.dispose();for(const {key} of fixtures)if(key.castShadow)key.shadow.dispose();
+  };
+  return (time,dusk=0)=>{
+    field.strength=flames?.88:.1+.85*dusk;
+    for(const {source,lamp,key} of fixtures){
       if(flames){
-        const wave=Math.sin(time*6.4+x)+.48*Math.sin(time*11.2-x);
+        const x=source.position.x,wave=Math.sin(time*6.4+x)+.48*Math.sin(time*11.2-x);
         source.scale.set(1-.07*wave,1+.10*wave,1);source.rotation.z=.065*wave;
       }
-      const d=Math.abs(x-focusX);
-      if(d<d1){second=first;d2=d1;first=source;d1=d;}
-      else if(d<d2){second=source;d2=d;}
+      lamp.intensity=flames?1900*source.scale.y:280+1250*dusk;
+      key.intensity=flames?2900*source.scale.y:400+2200*dusk;
     }
-    lights.forEach((light,i)=>{
-      const source=i===0?first:second;
-      light.position.copy(source.position);
-      light.position.y+=flames?2.6:0;light.position.z+=2;
-      light.intensity=flames?1900*source.scale.y:280+1250*dusk;
-      if(bounce){
-        light.getWorldPosition(world);
-        bounce[i].set(world.x,world.y-10,world.z+14,flames?.88:.1+.85*dusk);
-      }
-      if(i===0){key.position.copy(light.position);key.target.position.copy(light.position);
-        key.target.position.y-=26;key.target.position.z+=32;key.intensity=(flames?2900*source.scale.y:400+2200*dusk)*T.MathUtils.smoothstep(d2-d1,0,25);}
-    });
   };
 }
 export function lanternGallery(g,room,theme){

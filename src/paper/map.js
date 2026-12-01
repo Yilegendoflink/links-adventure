@@ -196,11 +196,33 @@ function heron(g,x,z){
   shape(bird,[[3,8.8],[6,8.1],[3,8.1]],'#cc955a',.25,.12);
   disc(bird,2.7,8.55,.47,.2,'#505655',8);
 }
+// Give each spatial batch exact instance bounds. The main camera, the water
+// reflection and the shadow camera each cull against their own frustum.
 function makeScatter(root,build){
   const source=new T.Group();build(source);batch(source);
-  const meshes=source.children.map(m=>{const inst=new T.InstancedMesh(m.geometry,m.material,800);inst.count=0;inst.castShadow=inst.receiveShadow=true;inst.frustumCulled=false;root.add(inst);return inst;});
-  const dummy=new T.Object3D();let count=0;
-  return {reset(){count=0;},put(x,z,s,yaw){if(count>=800)return;dummy.position.set(x,0,z);dummy.rotation.y=yaw;dummy.scale.setScalar(s);dummy.updateMatrix();for(const m of meshes)m.setMatrixAt(count,dummy.matrix);count++;},finish(){for(const m of meshes){m.count=count;m.instanceMatrix.needsUpdate=true;}}};
+  const instances=group(root),chunks=new Map(),dummy=new T.Object3D();
+  return {
+    reset(){
+      for(const mesh of instances.children)mesh.dispose();
+      instances.clear();chunks.clear();
+    },
+    put(x,z,scale,yaw){
+      const key=Math.floor(x/(12*cell))+','+Math.floor(z/(12*cell));
+      let transforms=chunks.get(key);
+      if(!transforms){transforms=[];chunks.set(key,transforms);}
+      dummy.position.set(x,0,z);dummy.rotation.y=yaw;dummy.scale.setScalar(scale);
+      dummy.updateMatrix();transforms.push(dummy.matrix.clone());
+    },
+    finish(){
+      for(const transforms of chunks.values())for(const part of source.children){
+        const mesh=new T.InstancedMesh(part.geometry,part.material,transforms.length);
+        transforms.forEach((m,i)=>mesh.setMatrixAt(i,m));
+        mesh.computeBoundingSphere();mesh.castShadow=mesh.receiveShadow=true;
+        instances.add(mesh);
+      }
+      chunks.clear();
+    }
+  };
 }
 function homeCauseway(root){
   const castle=group(root,home.x*cell,0,home.y*cell-6.7);fortress(castle);batch(castle);
@@ -282,7 +304,8 @@ export function foldedMap(root,map,campaign=false,region='west-hyrule'){
   }
   const marker=mesh(camp,new T.RingGeometry(4.6,5.15,32),'#a34839',0,.22,3);marker.rotation.x=-Math.PI/2;
   const changes=group(root);
-  let last='',revision;
+  const paint=regionalStock[region]??westernStock;
+  let revision;
   return (x,y,won,time,modified={})=>{
     const next=JSON.stringify(modified);
     if(next!==revision){
@@ -297,12 +320,9 @@ export function foldedMap(root,map,campaign=false,region='west-hyrule'){
           shape(site,[[-4,4],[0,7.5],[4,4]],'#a56250',-3,6);
         }
       }
-      batch(changes);revision=next;last='';
-    }
-    water.material.uniforms.time.value=time;skyTime.value=time;skyStrength.value=.58;
-    const cx=Math.floor(x/3)*3,cy=Math.floor(y/3)*3,key=cx+','+cy;
-    if(key!==last){last=key;for(const scatter of scatters)scatter.reset();
-      for(let j=Math.max(0,cy-13);j<Math.min(map.height,cy+16);j++)for(let i=Math.max(0,cx-20);i<Math.min(map.width,cx+22);i++){
+      batch(changes);
+      for(const scatter of scatters)scatter.reset();
+      for(let j=0;j<map.height;j++)for(let i=0;i<map.width;i++){
         const override=modified[region+'/'+i+'/'+j];
         const id=override??terrain[j*map.width+i]-1,n=noise(i,j);
         const X=i*cell+(n-.5)*4,Z=j*cell+(noise(j,i)-.5)*4;
@@ -326,7 +346,9 @@ export function foldedMap(root,map,campaign=false,region='west-hyrule'){
         }
       }
       for(const scatter of scatters)scatter.finish();
+      revision=next;
     }
+    water.material.uniforms.time.value=time;skyTime.value=time;skyStrength.value=.58;
     marker.visible=!campaign&&!won;
   };
 }

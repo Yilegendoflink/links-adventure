@@ -116,7 +116,7 @@ export function architecturalCourses(g,room,side,bridgeTiles){
         const face=group(g,anchor,level,5.35);face.scale.x=sign;
         shape(face,[[5,2],[-13,2],[-13,4],[-6,7],[0,14],[3,24],[5,24]],body,0,.45);
         for(let leaf=0;leaf<3;leaf++){
-          const petal=group(face,2,4,.52);petal.rotation.z=.38+leaf*.47;
+          const petal=group(face,2,4,.78+leaf*.035);petal.rotation.z=.38+leaf*.47;
           shape(petal,[[0,0],[-1.2,9],[0,15-leaf*1.4],[1.4,8]],gold,0,.18);
         }
       }

@@ -16,7 +16,7 @@ import {artUrl} from '../native/art.js';
 import {drawSideCast,travelerSprite} from '../native/cast.js';
 import {terrainAt,travelPosition} from '../native/world.js';
 import {group} from './card.js';
-import {palace} from './palace.js';
+import {palace,loadPalaceGlass} from './palace.js';
 import {foldedMap,cell,bridgeHeight} from './map.js';
 import {aliasesHallArt,battlefieldTheme,encounterArtSlot,fitEncounterArt,outdoorColors} from './battlefield.js';
 import {PrintedCast} from './printed-cast.js';
@@ -44,10 +44,10 @@ export class CampaignStage extends Stage{
     this.motion=new StageMotion(this.theatre);
     this.headLamp=headLamp(this.theatre);
     this.practical=new T.PointLight('#ffc082',0,135,2);this.theatre.add(this.practical);
-    const key=this.key=new T.DirectionalLight('#fff0da',2.1);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+    const key=this.key=new T.DirectionalLight('#fff0da',2.1);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
     Object.assign(key.shadow.camera,{left:-155,right:155,top:130,bottom:-130,far:390});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.0005;key.shadow.normalBias=.18;
     this.theatre.add(key,key.target);
-    this.hall=group(this.theatre,384,-176,0);this.fire=palace(this.hall);
+    this.hall=group(this.theatre,384,-176,0);
     this.land=group(this.theatre);this.regions=new Map();
     this.endingPage=document.createElement('div');this.endingPage.className='paper-ending-page';
     this.endingPage.hidden=true;canvas.parentElement.append(this.endingPage);
@@ -65,6 +65,10 @@ export class CampaignStage extends Stage{
     this.paperCombat=new CombatPreload(this.theatre,lib,this.paperImpacts,this.beams,this.figures.combatFrame.bind(this.figures),effectLayer);
     this.resize=new ResizeObserver(()=>{if(!canvas.hidden&&this.frameState)this.draw(this.frameState,this.frameMap);});
     this.resize.observe(canvas);
+  }
+  async prepare(files){
+    const [maps]=await Promise.all([loadPalaceGlass(),super.prepare(files)]);
+    this.fire??=palace(this.hall,maps);
   }
   async prepareRoomArt(room,context,travel){
     if(!aliasesHallArt(room)||(room.slot===0&&context.areaSlot!==-1))return;
@@ -95,7 +99,7 @@ export class CampaignStage extends Stage{
       this.skyDusk=backdrop.userData.dusk;
       this.animateSet=backdrop.userData.animateSet;
       this.streetWater=backdrop.userData.water;
-      this.updateLighting=backdrop.userData.updateLighting;
+      this.updateLighting=backdrop.userData.updateLighting;this.bounceField=backdrop.userData.bounceField;
     }
     for(const lift of this.lifts)lift.sync();
     for(const door of this.lockedDoors)door.sync(doorProgress(side,door.actor));
@@ -134,11 +138,13 @@ export class CampaignStage extends Stage{
     if(!capture){this.frameState=state;this.frameMap=room;}
     const w=capture?.width??Math.max(1,this.canvas.clientWidth);
     const h=capture?.height??Math.max(1,this.canvas.clientHeight);
+    const ratio=Math.min(devicePixelRatio,1.6);
+    if(!capture&&this.renderer.getPixelRatio()!==ratio)this.renderer.setPixelRatio(ratio);
     if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
     const {mode,travel,side,context}=state;
-    const {canopyOn,canopyMask,canopyParams,fireBounce}=this.tiltShift.uniforms;
+    const {canopyOn,canopyMask,canopyParams,bounceMap,bounceCount,bounceStrength}=this.tiltShift.uniforms;
     canopyOn.value=false;canopyMask.value=null;
-    for(const lamp of fireBounce.value)lamp.w=0;
+    bounceMap.value=null;bounceCount.value=0;
     const dark=mode==='side'&&!state.interlude&&Boolean(side.dark);
     const hasAttackFlashes=this.paperAttackFlashes.draw(mode==='side'&&!state.interlude&&!dark?side:null,state.profile);
     this.paperCaveContours.draw(dark?room:null,side);
@@ -210,7 +216,7 @@ export class CampaignStage extends Stage{
       this.figures.group.position.set(0,0,0);this.figures.group.rotation.x=0;this.figures.group.scale.setScalar(1);
       for(const mesh of this.figures.meshes.values())mesh.rotation.x=0;
       if(hall){
-        this.fire(this.motion.motionQuery.matches?0:(side?.tick??state.endingFrame??0)/60,(side?.hero.x??384)-this.hall.position.x,fireBounce.value);
+        this.fire(this.motion.motionQuery.matches?0:(side?.tick??state.endingFrame??0)/60);
         this.ambient.intensity=.56;this.key.intensity=1.35;
         if(ending){
           this.drawEnding(state.endingFrame);
@@ -238,6 +244,9 @@ export class CampaignStage extends Stage{
       }else if(!ending)this.figures.sprite('link',this.lib.catalog.hero,3,384,-176,{z:2});
       viewH=hall?Math.min(204,Math.max(126,256/aspect)):Math.min(208,Math.max(154,room.widthPx/aspect));
       if(this.closeUp)viewH*=.72;
+      const roomWidth=room?.widthPx??768;
+      if(!ending&&!dark&&!capture&&!this.motion.motionQuery.matches)viewH*=1+.065*Math.max(0,1-side.tick/46)**3;
+      viewH=Math.min(viewH,roomWidth/aspect);
       const half=Math.min(room?.widthPx/2||384,viewH*aspect/2);
       x=T.MathUtils.clamp(capture?.focusX??side?.hero.x??384,half,(room?.widthPx??768)-half)+cameraKick(side);
       y=-T.MathUtils.clamp((side?.hero.y??176)-34,viewH/2,208-viewH/2);z=-2;
@@ -249,7 +258,7 @@ export class CampaignStage extends Stage{
     const dusk=this.skyDusk?.value??0;
     if(world){this.ambient.intensity*=.82;this.key.intensity*=1.18;}
     if(!world&&!hall&&!dark){
-      this.updateLighting?.(motionTime,x,dusk,fireBounce.value);
+      this.updateLighting?.(motionTime,dusk);
       if(this.canopy){
         canopyOn.value=true;canopyMask.value=this.canopy.mask;
         canopyParams.value.set(this.canopy.origin,this.canopy.span,1-dusk,motionTime);
@@ -259,6 +268,8 @@ export class CampaignStage extends Stage{
         skyTime.value=motionTime;skyStrength.value=(theme==='forest'?.2:.43)*(1-dusk);
       }
     }
+    const field=hall?this.hall.userData.bounceField:!dark&&!world&&this.bounceField;
+    if(field){bounceMap.value=field.map;bounceCount.value=field.count;bounceStrength.value=field.strength;}
     this.motion.atmosphere(climate,x,y,z,time,world,dark,capture?.atlas);
     this.motion.hero(side,this.figures.meshes.get('link'),!world&&!dark&&!ending&&!capture);
     if(capture?.atlas){
@@ -266,13 +277,26 @@ export class CampaignStage extends Stage{
       return;
     }
     const lens=this.lens;
-    const establishing=!world&&!ending&&!dark&&!capture&&!this.motion.motionQuery.matches?Math.max(0,1-side.tick/46)**3:0;
-    const distance=frameStage(lens,x,y+establishing*3,z,viewH*(1+establishing*.065),aspect,world);
+    const distance=frameStage(lens,x,y,z,viewH,aspect,world);
     this.theatre.fog.color.copy(this.theatre.background);
     this.theatre.fog.near=distance+(world?-25:6);this.theatre.fog.far=distance+(world?165:theme==='town'?225:125);
-    this.key.target.position.set(x,y,z);
-    if(world)this.key.position.copy(this.key.target.position).addScaledVector(sunDirection,157);
-    else this.key.position.set(x-65,y+125,z+110);
+    const shadow=this.key.shadow.camera;
+    if(world){
+      // At a pitched angle the far corners span more ground than the
+      // centre line. Include them and the objects that cast into the view.
+      const reach=viewH*(Math.max(1,aspect)*.78+1.3)+50;
+      shadow.left=shadow.bottom=-reach;shadow.right=shadow.top=reach;shadow.far=reach*3;
+      this.key.target.position.set(x,y,z);
+      this.key.position.copy(this.key.target.position).addScaledVector(sunDirection,reach*1.5);
+    }else{
+      // A room's sun and shadow coverage are fixed from entrance to exit.
+      const width=hall?830:room.widthPx,reach=width*.5+100;
+      shadow.left=-reach;shadow.right=reach;shadow.bottom=-reach*.45-140;shadow.top=-shadow.bottom;
+      shadow.far=reach*3+200;
+      this.key.target.position.set(hall?384:width*.5,-104,-10);
+      this.key.position.set(-65,125,110).normalize().multiplyScalar(reach*1.5+100).add(this.key.target.position);
+    }
+    shadow.updateProjectionMatrix();
     const hasSpellEffects=this.spellEffects.draw(mode==='side'?side:null,lens,room,this.figures.meshes);
     const hasEffects=hasAttackFlashes||hasMist||hasDarkLink||hasImpacts||hasSpellEffects||this.figures.hasEffects||!world&&!ending&&this.beams.trails.size>0;
     const draw=(warm=false)=>{

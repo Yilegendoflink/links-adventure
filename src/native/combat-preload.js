@@ -76,5 +76,8 @@ export class CombatPreload {
       this.beam?.finishPrepare(trails);
       this.scene.remove(warm);
     }
+    // Present the same clean pass as subsequent frames after all temporary
+    // meshes, effect visibility and beam uniforms have been restored.
+    draw(false);
   }
 }

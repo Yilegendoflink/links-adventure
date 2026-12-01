@@ -13,7 +13,7 @@ import {AttackFlashes} from '../native/attack-flashes.js';
 import {CombatPreload} from '../native/combat-preload.js';
 import {cameraKick} from '../native/hit-feedback.js';
 import {drawSideCast,travelerSprite} from '../native/cast.js';
-import {palace} from './palace.js';
+import {palace,loadPalaceGlass} from './palace.js';
 import {group} from './card.js';
 import {home,clearing,cell,foldedMap,bridgeHeight} from './map.js';
 import {clearingRoom} from './clearing.js';
@@ -58,7 +58,7 @@ async function mount(){
   Object.assign(sun.shadow.camera,{left:-140,right:140,top:110,bottom:-110,near:4,far:340});sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.radius=3;sun.shadow.blurSamples=5;sun.shadow.bias=-.00035;sun.shadow.normalBias=.065;scene.add(sun,sun.target);
   const stages={hall:group(scene),map:group(scene),battle:group(scene)};
-  const animateHall=palace(stages.hall),animateMap=foldedMap(stages.map,map);
+  const animateHall=palace(stages.hall,await loadPalaceGlass()),animateMap=foldedMap(stages.map,map);
   stages.battle.position.set(-fieldRoom.widthPx/2,160,0);
   const {effectLayer}=tiltShift;
   const cast=new PrintedCast(scene,file=>images.get(file),effectLayer);
@@ -183,7 +183,7 @@ async function mount(){
       drawSideCast(library,side,'west-hyrule',(key,sheet,frame,x,bottom,options)=>cast.sprite(key,sheet,frame,x,-bottom,options),true);
       shadow.position.set(x,.45,1.5);shadow.material.opacity=Math.max(.23,1-y/75);
       light.draw(side.shots,side.tick,-width/2,ground);
-      if(inHall)animateHall(ticks/60,x);else{
+      if(inHall)animateHall(ticks/60);else{
         by('health').value=profile.hp;
         by('remaining').textContent='敌人 '+side.actors.filter(a=>!a.dead).length+' / 2';
       }

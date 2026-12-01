@@ -14,7 +14,7 @@ export function roomShell(g,room,side){
   const height=stone?154:111,wood='#805f4a',edge='#bc9873';
   box(chamber,w/2,height/2,-1.5,w+26,height,3,stone?'#606571':paper);
   // Carry the floor back to the skirting. The playable strip is built from collision.
-  box(chamber,w/2,-2,17,w,4,38,stone?'#797b7f':'#b99a75');
+  box(chamber,w/2,-2.12,17,w,4,38,stone?'#797b7f':'#b99a75');
   const count=Math.max(2,Math.round(w/(stone?85:92))),bay=w/count;
   for(let n=0;n<count;n++){
     const x=(n+.5)*bay,wall=group(chamber,x,0,0),half=bay/2;
@@ -23,7 +23,7 @@ export function roomShell(g,room,side){
       const spring=58,r=half-6;
       const outline=[[-r,0],[-r,spring]];
       for(let j=0;j<=14;j++){const a=Math.PI*(1-j/14);outline.push([r*Math.cos(a),spring+r*Math.sin(a)]);}
-      shape(wall,[...outline,[r,0]],'#484956',.12,.65);
+      shape(wall,[...outline,[r,0]],'#484956',.12,.65).scale.x=(r+.35)/r;
       for(let j=0;j<9;j++){
         const l=j*Math.PI/9+.009,u=(j+1)*Math.PI/9-.009;
         const p=(a,d)=>[d*Math.cos(a),spring+d*Math.sin(a)];
@@ -38,9 +38,9 @@ export function roomShell(g,room,side){
       box(wall,0,9,1,bay,18,2,'#af9072');
       box(wall,0,18.5,2,bay,1.8,3,edge);
       for(const dx of [-half*.72,0,half*.72])box(wall,dx,9,2,1.1,15,1.3,'#977a60');
-      box(wall,-half+2,height/2,2.1,4,height,4.2,wood);
+      box(wall,-half+2,height/2,2,4.6,height,4.4,wood);
       line(wall,-half+3,height-22,-half+23,height-3,3.5,3.4,wood,2.4);
-      box(wall,-half+2,height-2,19,4,5.4,40,wood);
+      box(wall,-half+2,height-2,19,4.8,5.4,40,wood);
       if(n%2===(side.townId%2)||count===2){
         const pane=group(wall,0,42,1),win=[[-13,0],[-13,18],[-9,24],[0,28],[9,24],[13,18],[13,0]];
         shape(pane,win,wood,0,2);
