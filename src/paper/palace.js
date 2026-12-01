@@ -1,3 +1,6 @@
+import {finish,hangingCloth} from './accent-materials.js';
+import {chapelLight} from './practical-light.js';
+import {astrolabe} from './astrolabe.js';
 import * as T from 'three';
 import {group,mesh,shape,box,disc,line,diamond,batch} from './card.js';
 
@@ -9,7 +12,8 @@ function arch(g,x,floor,w,h,z,col,d=1){
   return shape(g,pts,col,z,d);
 }
 function column(g,x,y,h,z){
-  box(g,x,y+2,z,10,4,9,ochre);box(g,x,y+4.1,z,8.8,1.5,8.3,cream);
+  finish(box(g,x,y+2,z,10,4,9,ochre),'stone','#aa937b');
+  finish(box(g,x,y+4.1,z,8.8,1.5,8.3,cream),'stone','#ddc8a6');
   mesh(g,new T.CylinderGeometry(2.65,3.45,h-14,8),stone,x,y+(h-14)/2+5,z);
   for(const dx of [-1.25,0,1.25])line(g,x+dx,y+6,x+dx,y+h-9,z+2.68,.42,'#ac8a65');
   for(const [off,w,d,c] of [[9,7.2,6.8,ochre],[7.8,8.4,7.8,cream],[5.8,9,8.4,stone],[3.6,11,9,ochre],[1.8,12,10,cream]]){
@@ -26,19 +30,17 @@ function windowBay(g,x,w,h,glass){
 }
 function drape(g,x,dir){
   const a=group(g,x,0,-16);a.scale.x=dir;
-  shape(a,[[0,95],[22,95],[20,82],[17,69],[13,60],[7,53],[8,43],[10,28],[5,31],[2,28],[0,32]],'#69536a',0,1.1);
-  shape(a,[[1,94],[7,94],[6,69],[5.6,55],[4,48],[5.6,31],[3,32],[2,30]],'#93748a',1.3);
-  shape(a,[[9,94],[14,94],[11,75],[7,55],[6.6,57]],'#ac8b97',1.2);
-  shape(a,[[18,94],[21,94],[16,71],[8,55],[12,69]],'#84637a',1.2);
-  line(a,0,53,8.6,55,2.25,1.4,gold);line(a,7.9,54,11,47,2,.6,gold);
-  diamond(a,11,46,2,.95,2,gold);
+  hangingCloth(a,{x:11,y:95,z:1.4,width:22,height:64,color:'#883e51',gather:.96,lean:-7,depth:1.75,trim:'#dec28d'});
+  line(a,3.3,53,9.4,54.3,3.8,.9,gold);line(a,9,54,11,47,3.6,.6,gold);
+  finish(diamond(a,11,46,3.7,.95,2,gold),'brass','#d8a455');
+  for(const dx of [-1,0,1])line(a,11+dx*.4,45.5,11+dx,42.5+Math.abs(dx)*.55,3.7,.38,'#e0b879');
 }
 function bed(g){
   const b=group(g,-21,0,-19);
   for(let i=0;i<3;i++){
-    box(b,0,1.6+i*3.1,-2,73-i*8,3.15,30-i*4,stone);
+    finish(box(b,0,1.6+i*3.1,-2,73-i*8,3.15,30-i*4,stone),'stone','#b29d83');
     box(b,0,3.1+i*3.1,-2,74-i*8,.75,30.8-i*4,cream);
-    box(b,0,2.15+i*3.1,4.5,37-i*3,2.8,19-i*3,'#ab5347');
+    finish(box(b,0,2.15+i*3.1,4.5,37-i*3,2.8,19-i*3,'#ab5347'),'linen','#a64849');
   }
   box(b,0,12,-2,36,4,12,'#80513c');box(b,0,14.6,-2,37,2.3,13,cream);
   for(const dx of [-18,18])for(const z of [-8,4]){
@@ -59,7 +61,13 @@ export function palace(scene){
   box(hall,0,-6.6,19,806,1.15,15,cream);
   box(hall,0,-8,14,806,3,19,'#836b58');
   // Travelling lane, physically separate sheets; the rear ceremonial dais has its own depth.
-  box(hall,0,.12,1,774,.24,13,'#ac5143');
+  finish(box(hall,0,.12,1,774,.24,13,'#ac5143'),'linen','#a54947');
+  for(let x=-378;x<384;x+=12){
+    for(const z of [-3.2,5.2]){
+      const stitch=diamond(hall,0,0,0,1.8,.55,'#deb37a');
+      stitch.rotation.x=-Math.PI/2;stitch.position.set(x,.34,z);
+    }
+  }
   for(const z of [-4.3,6.3])box(hall,0,.31,z,774,.13,.65,'#e4b76e');
   for(let x=-390;x<390;x+=12){
     const seam=box(hall,x,.035,16,.12,.08,18,'#a38970');
@@ -131,7 +139,8 @@ export function palace(scene){
   for(const x of [-42,14,-126,125,-232,232,-341,341]){
     const z=-3;
     box(hall,x,1.2,z,5,2.4,5,ochre);box(hall,x,8.1,z,1.5,13,1.5,'#986a40');
-    mesh(hall,new T.CylinderGeometry(3.5,1.1,3.5,8),gold,x,15.5,z);
+    finish(mesh(hall,new T.CylinderGeometry(3.5,1.1,3.5,12),gold,x,15.5,z),'brass','#c49554');
+    finish(mesh(hall,new T.CylinderGeometry(3.8,3.7,.72,12),gold,x,17,z),'brass','#edca7a');
     const f=group(scene,x,17,z);
     shape(f,[[-2.4,1],[-2,5],[.7,9],[.5,5.4],[2.3,6.6],[2.6,2],[1,0],[-.9,-.5]],'#d97a35',0,.5);
     const core=shape(f,[[-1.1,1],[-.7,3.2],[.6,5],[1.2,2.6],[1,1]],'#ffdd78',.6);
@@ -139,14 +148,16 @@ export function palace(scene){
     const lamp=new T.PointLight(0xff933d,330,49);lamp.position.set(0,3,2);f.add(lamp);
     flames.push({f,lamp});
   }
-  batch(hall);
+  batch(hall);chapelLight(scene);
   // Project the pane artwork onto the aisle, carpet and raised steps.
   const projectors=Array.from({length:4},()=>{
     const light=new T.SpotLight(0xffffff,11500,128,.31,.2);
     scene.add(light,light.target);return light;
   });
+  const turnSeal=astrolabe(scene,-21,59,-20.8,15.6);
   let lastX;
   return (t,viewerX=0)=>{
+    turnSeal(t);
     if(lastX!==viewerX){
       const nearest=windows.slice().sort((a,b)=>Math.abs(a.x-viewerX)-Math.abs(b.x-viewerX));
       projectors.forEach((light,i)=>{

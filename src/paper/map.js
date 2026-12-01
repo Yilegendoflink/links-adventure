@@ -1,10 +1,16 @@
+import {finish} from './accent-materials.js';
 import {cloudLight,skyTime,skyStrength} from './daylight.js';
 import {lakeSurface} from './water.js';
 import * as T from 'three';
 import {group,mesh,shape,box,disc,line,diamond,batch} from './card.js';
 
 export const home={x:23,y:22}, clearing={x:27,y:22}, cell=14;
-const paint=['#a29172','#968064','#e0c989','#b59462','#ddbb9f','#a0b970','#6f965f','#85a080','#b1a09a','#e7ca83','#be6951','#aa8a68','#63969d','#86b3ad','#af9a78','#a28b74'];
+const regionalStock={
+  'death-mountain':['#9c816e','#886e65','#c6a179','#a98772','#d9b485','#aa9c70','#777d67','#8d8970','#ad8c82','#c5aa82','#a35849','#937966','#58898a','#79a5a2','#b6a084','#a98b72'],
+  'east-hyrule':['#978b78','#9a7b68','#d6bc92','#a48368','#ddbb93','#a6b58b','#78977c','#88a299','#bca799','#dcc59c','#b47660','#a99079','#568f9c','#76a9ad','#ae9b83','#ab927e'],
+  'maze-island':['#81928a','#788680','#d5c296','#9b9677','#cfbd9b','#99af91','#6c9184','#85a195','#a6a29c','#d3c198','#ad7863','#9a9181','#52888f','#83a9a3','#a59d89','#9a9381']
+};
+const westernStock=['#a29172','#968064','#e0c989','#b59462','#ddbb9f','#a0b970','#6f965f','#85a080','#b1a09a','#e7ca83','#be6951','#aa8a68','#63969d','#86b3ad','#af9a78','#a28b74'];
 function noise(x,y){const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);}
 // Four original road cells cross open water. Keep those cells walkable in the
 // simulation and cut the channel into both the printed page and reflection mask.
@@ -15,6 +21,7 @@ export function bridgeHeight(x,z){
   return 2.2*Math.max(0,Math.min(1,(x-a)/5,(b-x)/5));
 }
 function sheetMap(map,region){
+  const paint=regionalStock[region]??westernStock;
   const res=24,w=map.width,h=map.height,cn=document.createElement('canvas');cn.width=w*res;cn.height=h*res;
   const c=cn.getContext('2d'),data=map.layers[0].data.slice();
   for(let i=0;i<data.length;i++)if(data[i]===4)data[i]=13; // visible channel under each mapped bridge
@@ -24,6 +31,9 @@ function sheetMap(map,region){
     const water=t===12||t===13;
     c.fillStyle=water?paint[5]:paint[t];c.fillRect(X,Y,res,res);
     if(water)continue;
+    // A hatched seam only along a change of terrain, like overlaid papers on a relief map.
+    if(x&&data[y*w+x-1]!==t+1){c.fillStyle='#534a3924';c.fillRect(X,Y,1.8,res);}
+    if(y&&data[(y-1)*w+x]!==t+1){c.fillStyle='#f7e8bc77';c.fillRect(X,Y,res,1.3);}
     for(let k=0;k<4;k++){
       const px=X+2+noise(x*5+k,y+81)*19,py=Y+3+noise(x*7+k,y+45)*18;
       c.strokeStyle=water?'#bee0cb80':t===9?'#bc94604a':'#5e764d65';c.lineWidth=.9;c.beginPath();
@@ -212,8 +222,9 @@ function homeCauseway(root){
   }
   // Stone abutments and small reed beds break up the smooth paper shoreline.
   for(const x of [left+4,(left+right)/2,right-4])for(const z of [-3.8,3.8]){
-    mesh(bridge,new T.CylinderGeometry(.6,1.25,3,5),'#99846a',x,.25,z);
-    box(bridge,x,2.15,z,1.55,.55,1.55,'#ebd3a2');
+    finish(mesh(bridge,new T.CylinderGeometry(.6,1.25,3,5),'#99846a',x,.25,z),'stone','#a59a88');
+    finish(box(bridge,x,1.85,z,1.28,.48,1.28,'#746756'),'iron','#686c6e');
+    finish(box(bridge,x,2.15,z,1.55,.55,1.55,'#ebd3a2'),'stone','#d5c4a7');
   }
   for(const [x,z] of [[-9,-16],[11,15],[38,9],[53,-11],[62,10],[-29,21]]){
     const tuft=group(bridge,x,0,z);
@@ -256,8 +267,14 @@ export function foldedMap(root,map,campaign=false,region='west-hyrule'){
         for(const z of [-3.7,3.7]){box(site,0,1.6,z,cell,.55,.55,'#a28461');box(site,-6,1,z,1,2.2,1,'#967958');}
       }
       else{
-        box(site,0,2,0,5,4,4,'#ddc49b');
-        shape(site,[[-3.6,4],[0,7.2],[3.6,4]],'#a56250',-2.2,4.4);
+        for(const [dx,dz,k] of [[-2.6,-2,.77],[2.7,-1.6,.67],[.4,1.7,1]]){
+          const house=group(site,dx,0,dz);house.scale.setScalar(k);
+          box(house,0,2,0,4.5,4,3.6,'#ddc49b');
+          shape(house,[[-3.4,4],[0,7.3],[3.4,4]],region==='east-hyrule'?'#597684':'#a56250',-2.3,4.6);
+          box(house,-.65,1.15,1.83,.94,2.3,.23,'#685951');
+          box(house,1.05,2.35,1.89,.9,1.1,.24,'#f3d58a');
+          box(house,-1.35,6,-.95,.8,2.6,.8,'#997b6a');
+        }
       }
       if(loc?.slot===11||loc?.slot===52){const f=group(site,5.8,1,0);f.scale.setScalar(.68);flag(f);}
     }

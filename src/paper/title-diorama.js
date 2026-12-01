@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {box,disc,group,line,mesh,shape} from './card.js';
+import {astrolabe} from './astrolabe.js';
 import {sea,waterfall} from './title-water.js';
 
 function folds(parent,points,ink){
@@ -145,6 +146,7 @@ export class TitleDiorama {
     sky.position.set(0,32,-198);scene.add(sky);
     const moon=disc(scene,0,17,-65,21,'#e2c48f',56);
     moon.material=new T.MeshBasicMaterial({color:'#c9b6a4',fog:false});moon.castShadow=moon.receiveShadow=false;
+    this.orrery=astrolabe(scene,0,17,-64,25.8);
     this.sea=sea(scene);
     this.sides=[-1,1].map(side=>{
       const hills=group(scene,side*59,0,-14);
@@ -168,7 +170,7 @@ export class TitleDiorama {
       this.key.shadow.needsUpdate=true;
     }
     this.sides.forEach(({flow})=>flow(time));
-    this.sea(time);
+    this.sea(time);this.orrery(time);
     const cam=this.camera;
     cam.aspect=aspect;
     cam.position.set(Math.sin(time*.33)*2.3,33,143);

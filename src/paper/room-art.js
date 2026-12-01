@@ -99,6 +99,8 @@ earthPaper.onBeforeCompile=s=>{
 // Print solid faces at their collision depth. Cut free-standing ink at its
 // alpha silhouette. Only outside edges get a thickness, including across tiles.
 export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
+  const bankInks={town:'#987c5d',grassland:'#988264',forest:'#76634f',road:'#ac8967',desert:'#be926d',swamp:'#778475',river:'#9d8a70',graveyard:'#82747c',lava:'#795551',cave:'#8c776d'};
+  const bankInk=bankInks[theme]?new T.Color(bankInks[theme]):null;
   const batches=new Map(),edges=[],cells=new Array(room.data.length);
   const {w,h,tiles}=stock,tw=room.tilewidth,th=room.tileheight;
   const town=theme==='town',inside=theme==='house'||theme==='cellar',palace=theme==='palace',great=side.palaceId===7;
@@ -118,7 +120,7 @@ export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
     if(exterior&&gid>=cloud&&gid<=cloud+2&&!solid)continue;
     if(natural&&(gid===141||gid===142)&&!solid&&room.backgroundcolor==='#000000')continue;
     if(natural&&!solid&&theme!=='cave'&&(gid===76||gid===77||[132,133,136,139].includes(gid)))continue;
-    if(theme==='swamp'&&!solid&&(gid===130||gid===131))continue;
+    if((theme==='swamp'||theme==='grassland'||theme==='road')&&!solid&&(gid===130||gid===131))continue;
     if(town&&((gid>=87&&gid<=91)||gid===82||isHouseReturn(gid)||isHouseRoof(gid)||gid===135||
       gid===136&&room.data[i+room.width]===137||gid===137&&room.data[i-room.width]===136))continue;
     if(theme==='river'&&(gid===94||gid===78||gid===138))continue;
@@ -178,14 +180,15 @@ export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
       if(l&&b)pts.push([x,y+th-chip],[x+chip,y+th]);else pts.push([x,y+th]);
       corner(x+tw,y+th,-1,-1,r&&b);
       if(r&&t)pts.push([x+tw,y+chip],[x+tw-chip,y]);else pts.push([x+tw,y]);
-      for(const [u,v] of pts){positions.push(u,-v,z);colors.push(...tile.pigment);uvs.push(0,0);}
+      const pigment=bankInk?new T.Color().fromArray(tile.pigment).lerp(bankInk,.86).toArray():tile.pigment;
+      for(const [u,v] of pts){positions.push(u,-v,z);colors.push(...pigment);uvs.push(0,0);}
       for(let j=1;j<pts.length-1;j++)indices.push(k,k+j,k+j+1);
       for(let j=0;j<pts.length;j++){
         const [a,b0]=pts[j],[c,d]=pts[(j+1)%pts.length];
         if((a===c&&((a===x&&!l)||(a===x+tw&&!r)))||(b0===d&&((b0===y&&!t)||(b0===y+th&&!b))))continue;
         const start=positions.length/3;
         positions.push(a,-b0,z,c,-d,z,c,-d,z-3,a,-b0,z-3);
-        for(let v=0;v<4;v++){colors.push(...tile.pigment);uvs.push(0,0);}
+        for(let v=0;v<4;v++){colors.push(...pigment);uvs.push(0,0);}
         indices.push(start,start+2,start+1,start,start+3,start+2);
       }
       continue;

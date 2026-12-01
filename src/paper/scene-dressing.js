@@ -1,3 +1,4 @@
+import {finish,hangingCloth} from './accent-materials.js';
 import * as T from 'three';
 import {box,group,shape,line,disc,diamond,mesh} from './card.js';
 
@@ -180,7 +181,9 @@ export function woodlandPrints(g,room,theme){
         if(![130,131,132,133,136,139].includes(data[tail]))break;
         h+=16;tail+=width;
       }
-      const a=group(g,x+8,y-h,-17),n=noise(i,room.slot),drift=(n-.5)*5;
+      let foot=y-h;
+        if(h<=32){let row=Math.ceil(-foot/16);while(row<room.height&&!room.solid[row*width+i%width])row++;if(row<room.height)foot=-row*16;}
+        const a=group(g,x+8,foot,-17),n=noise(i,room.slot),drift=(n-.5)*5;
       if(h>32)trunks.push({x:x+8,y:y-h,h,n});
       shape(a,[[-8,0],[-5,h*.23],[-6+drift,h*.58],[-7,h],[6,h],[4+drift,h*.57],[4,h*.18],[8,0]],'#644e3c',0,1.2);
       shape(a,[[-6,1],[-3,h*.28],[-4+drift,h*.57],[-5,h],[0,h],[-1+drift,h*.58],[0,h*.21],[-2,0]],'#967851',1.24,.45);
@@ -210,7 +213,9 @@ export function woodlandPrints(g,room,theme){
     }
     if(![132,133,136,139].includes(id))continue;
     let last=i;while((last+1)%width&&data[last+1]===id&&!room.solid[last+1])last++;
-    const end=x+16*(last-i+1),low=y-16,rock=id===139;
+    let groundRow=Math.floor(i/width)+1;
+      while(groundRow<room.height&&!room.solid[groundRow*width+i%width])groundRow++;
+      const end=x+16*(last-i+1),low=groundRow<room.height?-groundRow*16:y-16,rock=id===139;
     const pts=[[x,low-2]];
     for(let px=x;px<end;px+=4){
       const n=noise(px,room.slot),height=(rock?1.7:id===132?5:8)*(n*.58+.42);
@@ -358,7 +363,7 @@ function gardenTub(g,x,z,seed){
   const tub=group(g,x,0,z);
   shape(tub,[[-5,7],[-3.8,.3],[3.6,.3],[5.3,7]],'#ab7155',-2.7,5.4);
   box(tub,0,7,0,11,1.4,6.8,'#d29b77');
-  box(tub,0,7.75,0,9,.3,5,'#695b47');
+  finish(box(tub,0,7.75,0,9,.45,5,'#695b47'),'earth','#75604b');
   const petal=['#ecd18a','#d99b9d','#c1aad7'][seed%3];
   for(const [dx,angle] of [[-3,.8],[-1,.35],[2,-.64]]){
     foldedLeaf(tub,dx,7.6,0,5+noise(dx,seed)*6,angle,'#617c55','#8b9e69');
@@ -368,7 +373,7 @@ function gardenTub(g,x,z,seed){
 
 function herbBed(g,x,z,seed){
   const bed=group(g,x,0,z);
-  box(bed,0,.75,0,18,1.5,7,'#91765b');
+  finish(box(bed,0,.75,0,18,1.5,7,'#91765b'),'earth','#806447');
   // A low, uneven stone edging with broad folded leaves behind it.
   for(let i=0;i<5;i++){
     const px=(i-2)*3.7;
@@ -388,6 +393,13 @@ function yardProps(g,kind,seed){
     const shelf=group(g,-3,11.4,-.5);shelf.scale.setScalar(.57);gardenTub(shelf,0,0,seed);
     for(const x of [-10,9])box(g,x,17,-3,1,12,1.2,wood);
     line(g,-10,22,9,23,-3,.65,wood);
+    // A faded, striped canvas shelter over the potting table.
+    for(let i=0;i<5;i++){
+      const strip=group(g,-11+i*4.5,23.5,-3.6);
+      strip.rotation.x=-1.12;
+      finish(box(strip,2.25,-4.7,0,4.52,9.4,.28,rim),'linen',i%2?'#d6bf91':'#668d8a');
+      hangingCloth(g,{x:-8.75+i*4.5,y:19.5,z:4.8,width:4.52,height:2.9,color:i%2?'#d6bf91':'#668d8a',depth:.25});
+    }
     for(const x of [-5,1,6])foldedLeaf(g,x,22,-2.6,5.8,2.90,'#808a59','#b0ac76');
   }else if(kind===1){
     // A handcart parked parallel to the street, with a visible spoked wheel.
@@ -395,15 +407,15 @@ function yardProps(g,kind,seed){
     for(const x of [-11,7])box(g,x,8,3.7,1.2,6,1.2,wood);
     for(const y of [7.5,10])box(g,-2,y,4,21,1.5,1,rim);
     line(g,7,6,17,9,1,1.5,wood);
-    disc(g,-4,4,5,4.3,'#65584b',12);disc(g,-4,4,5.45,3.1,'#b59b77',12);
+    finish(disc(g,-4,4,5,4.3,'#65584b',12),'iron','#595d59');disc(g,-4,4,5.45,3.1,'#b59b77',12);
     for(let i=0;i<3;i++){const a=i*Math.PI/3,dx=3*Math.cos(a),dy=3*Math.sin(a);line(g,-4-dx,4-dy,-4+dx,4+dy,5.72,.65,wood);}
     for(let i=0;i<7;i++)disc(g,-9+i*2.4,11+noise(i,seed)*2,.7,1.8,i%3?'#af6155':'#c39958',8);
   }else{
-    // A washing line sags between two stakes; the asymmetric hems are folded card.
+    // A washing line sags between two stakes; the pegged linen hangs in loose folds.
     for(const x of [-15,15])box(g,x,12,-2,1.25,24,1.65,wood);
     line(g,-15,24,0,21,-2,.55,wood);line(g,0,21,15,24,-2,.55,wood);
     for(const [x,y,w,h,col] of [[-10,23,7,10,'#ebd9b5'],[0,21.8,5,7,'#98afad'],[7,23,4.5,9,'#b67f6d']]){
-      shape(g,[[x,y],[x+w,y-.8],[x+w+.6,y-h],[x+w*.4,y-h+1],[x-.5,y-h]],col,-1.7,.48);
+      hangingCloth(g,{x:x+w/2,y,z:-1.6,width:w,height:h,color:col,depth:.56});
       box(g,x+1,y,-1.1,.72,1.9,.55,rim);
     }
   }

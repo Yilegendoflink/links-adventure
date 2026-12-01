@@ -1,3 +1,7 @@
+import {finish} from './accent-materials.js';
+import {lanternGallery} from './practical-light.js';
+import {livingSet} from './living-set.js';
+import {skyPrint,sanctuaryFrieze} from './scenic-prints.js';
 import {outdoorColors} from './battlefield.js';
 import {batch,box,shape,group,line,diamond,disc} from './card.js';
 import {bridgeDeck,isStreetRoof,streetBackdrop,streetWater,townSkyline} from './town-street.js';
@@ -11,7 +15,7 @@ import {landscapeDetails,naturalFace,palaceArchitecture,printRoom} from './room-
 import {architecturalCourses} from './folded-landmarks.js';
 
 export function releaseGeometry(root){
-  root.traverse(o=>{o.userData.disposeWater?.();if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();});root.clear();
+  root.traverse(o=>{o.userData.disposeWater?.();o.userData.disposePrint?.();if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();});root.clear();
 }
 
 // Horizontal collision runs form the cut faces. Exposed surfaces extend across
@@ -67,7 +71,8 @@ export function platforms(root,room,side,theme,stock){
         for(let px=start*16+5;px<x*16-2;px+=8)
           line(g,px,level-4,px-2,level-10,5.15,.55,'#88928b');
       }else if(cave||palette){
-        cutBank(g,start*16,x*16,level,cave,paper??top,room.slot);
+        cutBank(g,start*16,x*16,level,cave,palette?.edge??paper??top,room.slot);
+        if(!cut)bankInclusions(g,start*16,x*16,level,theme,room.slot);
         if(!cut&&theme!=='river')bankApron(g,start*16,x*16,level,theme,room.slot);
         if(theme==='desert'&&width<=48&&width>=24&&y+1<room.height&&solid(start,y+1)&&!solid(start-1,y)){
           // A wind-cut bluff retains its true landing while the front turns
@@ -137,8 +142,8 @@ export function platforms(root,room,side,theme,stock){
 }
 function rockFold(g,x,y,z,w,h,shadow,light){
   const rock=group(g,x,y,z);
-  shape(rock,[[-w,0],[-w*.82,h*.57],[-w*.28,h],[w*.31,h*.88],[w,h*.24],[w*.82,0]],shadow,0,.64);
-  shape(rock,[[-w*.82,h*.57],[-w*.28,h],[w*.31,h*.88],[w*.12,h*.49],[-w*.5,h*.29]],light,.68,.2);
+  finish(shape(rock,[[-w,0],[-w*.82,h*.57],[-w*.28,h],[w*.31,h*.88],[w,h*.24],[w*.82,0]],shadow,0,.64),'stone',shadow);
+  finish(shape(rock,[[-w*.82,h*.57],[-w*.28,h],[w*.31,h*.88],[w*.12,h*.49],[-w*.5,h*.29]],light,.68,.2),'stone',light);
 }
 function blades(g,x,y,z,s,reed){
   const a=group(g,x,y,z);a.scale.setScalar(s);
@@ -189,6 +194,32 @@ function dressBanks(g,room,solid,theme){
 }
 function grain(x,seed){
   const v=Math.sin(x*1.271+seed*9.823)*43758.5453;return v-Math.floor(v);
+}
+// Expose a handful of earth lenses where the cut bank is high enough.
+function bankInclusions(g,left,right,y,theme,seed){
+  const rock=['cave','lava','desert','graveyard'].includes(theme);
+  const damp=theme==='swamp'||theme==='river';
+  const soil=rock?(theme==='lava'?'#69494b':'#9e8068'):damp?'#655d4c':'#93714f';
+  const inclusion=theme==='cave'?'#a7afa2':rock?'#bda78b':damp?'#939987':'#c2ad8c';
+  for(let x=left+7;x<right-16;){
+    const n=grain(x,seed),w=Math.min(right-x-3,14+n*34);
+    const top=y-2.5-n*2.1,belly=1+grain(x,seed+7)*6;
+    finish(shape(g,[[x,top],[x+w*.32,top+.8],[x+w*.63,top-.2],[x+w,top-1.4],
+      [x+w*.70,top-1.8-belly*.7],[x+w*(.22+.37*n),top-2.1-belly],[x+w*.12,top-2.3]],soil,5.12,.36),rock?'stone':'earth',soil);
+    const stones=Math.floor(grain(x,seed+18)*5);
+    for(let i=0;i<stones;i++){
+      const px=x+w*(.19+.50*grain(x+i,seed+9)),py=top-1.4-grain(x+i,seed+3)*belly*.42,r=.55+grain(px,seed)*1.48;
+      finish(shape(g,[[px-r,py],[px-r*.4,py+r*.48],[px+r*.7,py+r*.52],
+        [px+r,py-.25],[px+.1,py-r*.55]],inclusion,5.53,.29),'stone',inclusion);
+    }
+    if(!rock&&n>.36){
+      const rx=x+w*.29;
+      line(g,rx,top+.4,rx+1.5,top-4,5.9,.48,'#c2a17a');
+      line(g,rx+1.5,top-4,rx+.6,top-6.7,5.9,.36,'#b39570');
+      line(g,rx+1.4,top-3.6,rx+4.4,top-5,5.9,.32,'#b39570');
+    }
+    x+=w+14+grain(x,seed+14)*48;
+  }
 }
 function cutBank(g,left,right,y,cave,top,seed){
   const edge=[];
@@ -313,6 +344,10 @@ export function roomBackdrop(root,room,theme,side,doors,stock){
     // printed shadows; the foreground trees cast real shadows nearer Link.
     for(const m of distance.children){m.castShadow=false;m.receiveShadow=false;}
   }
+  lanternGallery(g,room,theme);
+  g.userData.animateSet=livingSet(g,room,theme);
+  g.userData.dusk=skyPrint(g,room,theme);
+  if(theme==='palace')sanctuaryFrieze(g,room,side.palaceId);
   if(theme==='town')townSkyline(g,room,side.townId);
   if(theme==='town'||theme==='river')streetWater(g,room);
   return g;
