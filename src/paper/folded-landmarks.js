@@ -137,8 +137,9 @@ export function architecturalCourses(g,room,side,bridgeTiles){
     const h=(y-first)*16;if(h<40)continue;
     const edge=(x+(sign>0?1:0))*16,foot=-y*16;
     const b=group(g,edge-sign*5,foot,5.28);b.scale.x=sign;
-    box(b,0,h/2,0,5.4,h,.85,body);
-    box(b,1.9,h/2,.57,.78,h,.4,gold);
+    const shaftHeight=h-(masonry((first-1)*width+x)?0:1.3);
+    box(b,0,shaftHeight/2,0,5.4,shaftHeight,.85,body);
+    box(b,1.9,shaftHeight/2,.57,.78,shaftHeight,.4,gold);
     for(const yy of [4,h-5]){
       box(b,-1,yy,1,7.7,2,1.4,shadow);box(b,-1,yy+1.3,1.4,8.3,.8,1.7,gold);
     }

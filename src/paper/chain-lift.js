@@ -22,7 +22,7 @@ function wheel(parent,x,y,z){
 function cage(parent){
   const car=group(parent);
   box(car,0,-2.2,0,25,3.2,12,shade);
-  for(let i=0;i<7;i++)box(car,(i-3)*3.5,-.37,0,3.38,.74,11.6,i%3===1?'#c8a578':'#ad8962');
+  for(let i=0;i<7;i++)box(car,(i-3)*3.5,-.245,0,3.38,.99,11.6,i%3===1?'#c8a578':'#ad8962');
   box(car,0,-2.4,6.12,25,1.2,.66,brass);
   for(const sign of [-1,1]){
     const x=sign*11.5;

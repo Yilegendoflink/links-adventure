@@ -97,7 +97,8 @@ export function indoorPassages(g,room){
     for(const sign of [-1,1])box(mouth,sign*(r+.02),spring/2,-1.8,.48,spring,4.6,lining);
     box(mouth,0,.23,-1,r*2+3,.46,9,'#ccb390');
     const inner=jambX,span=site.length-inner;
-    box(end,site.length/2,-1.2,-23,site.length,2.4,34,'#95785e');
+    // The rear lining meets the back of the playable tread at z=-13.35.
+    box(end,site.length/2,-1.2,-26.675,site.length,2.4,26.65,'#95785e');
     box(end,inner+span/2,26,-14,span,52,1.8,'#52433c');
     box(end,inner+span/2,3,-12.9,span,4,.7,'#605044');
     box(end,inner+span/2,.07,2,span,.14,30,'#9e8066');
