@@ -9,7 +9,7 @@ import {LockedPalaceDoor} from './locked-door.js';
 import {doorProgress} from '../native/door-opening.js';
 import {roomStock,skyInk} from './room-art.js';
 import {streetEntrances,townSkyColor} from './town-street.js';
-import {skyStrength,sunDirection} from './daylight.js';
+import {skyStrength,skyTime,sunDirection} from './daylight.js';
 import * as T from 'three';
 import {Stage} from '../native/stage.js';
 import {artUrl} from '../native/art.js';
@@ -91,10 +91,11 @@ export class CampaignStage extends Stage{
       this.lifts=side.actors.filter(a=>a.kind==='elevator').map(a=>new ChainLift(this.roomGroup,a,room));
       this.lockedDoors=side.actors.filter(a=>a.kind==='locked_door').map(a=>new LockedPalaceDoor(this.roomGroup,a));
       this.animateBoss=bossTheatre(this.roomGroup,side);
+      this.canopy=backdrop.userData.canopy;
       this.skyDusk=backdrop.userData.dusk;
       this.animateSet=backdrop.userData.animateSet;
       this.streetWater=backdrop.userData.water;
-      this.interiorLamp=backdrop.userData.lampPosition;
+      this.updateLighting=backdrop.userData.updateLighting;
     }
     for(const lift of this.lifts)lift.sync();
     for(const door of this.lockedDoors)door.sync(doorProgress(side,door.actor));
@@ -135,6 +136,9 @@ export class CampaignStage extends Stage{
     const h=capture?.height??Math.max(1,this.canvas.clientHeight);
     if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
     const {mode,travel,side,context}=state;
+    const {canopyOn,canopyMask,canopyParams,fireBounce}=this.tiltShift.uniforms;
+    canopyOn.value=false;canopyMask.value=null;
+    for(const lamp of fireBounce.value)lamp.w=0;
     const dark=mode==='side'&&!state.interlude&&Boolean(side.dark);
     const hasAttackFlashes=this.paperAttackFlashes.draw(mode==='side'&&!state.interlude&&!dark?side:null,state.profile);
     this.paperCaveContours.draw(dark?room:null,side);
@@ -201,15 +205,13 @@ export class CampaignStage extends Stage{
         this.theatre.background.lerp(sky,outdoorColors[theme]||theme==='town'?.14:.67);
       }
       if(dark){this.ambient.intensity=0;this.key.intensity=0;}
-      else if(!hall&&this.interiorLamp){
-        this.practical.position.copy(this.interiorLamp);this.practical.intensity=420;
-      }
-      else if(theme==='cave'||theme==='palace'){this.practical.position.set(side.hero.x-12,-side.hero.y+23,11);this.practical.intensity=theme==='cave'?900:340;}
+      else if(theme==='cave'){this.practical.position.set(side.hero.x-12,-side.hero.y+23,11);this.practical.intensity=900;}
+      else if(theme==='house'||theme==='cellar'||theme==='palace'&&side.slot!==0){this.ambient.intensity=.57;this.key.intensity=.86;}
       this.figures.group.position.set(0,0,0);this.figures.group.rotation.x=0;this.figures.group.scale.setScalar(1);
       for(const mesh of this.figures.meshes.values())mesh.rotation.x=0;
       if(hall){
-        this.fire((side?.tick??state.endingFrame??0)/60,(side?.hero.x??384)-this.hall.position.x);
-        this.ambient.intensity=.83;this.key.intensity=1.55;
+        this.fire(this.motion.motionQuery.matches?0:(side?.tick??state.endingFrame??0)/60,(side?.hero.x??384)-this.hall.position.x,fireBounce.value);
+        this.ambient.intensity=.56;this.key.intensity=1.35;
         if(ending){
           this.drawEnding(state.endingFrame);
           const wake=T.MathUtils.smoothstep(state.endingFrame,54,225);
@@ -243,6 +245,20 @@ export class CampaignStage extends Stage{
     const climate=world?travel.region:ending?'north-castle':theme;
     const time=(world?travel.clock:ending?state.endingFrame:side.tick)/60;
     if(!dark)lightScene(this,climate,context?.palaceId,travel.clock,world||outdoorColors[theme]||theme==='town');
+    const motionTime=this.motion.motionQuery.matches?0:time;
+    const dusk=this.skyDusk?.value??0;
+    if(world){this.ambient.intensity*=.82;this.key.intensity*=1.18;}
+    if(!world&&!hall&&!dark){
+      this.updateLighting?.(motionTime,x,dusk,fireBounce.value);
+      if(this.canopy){
+        canopyOn.value=true;canopyMask.value=this.canopy.mask;
+        canopyParams.value.set(this.canopy.origin,this.canopy.span,1-dusk,motionTime);
+      }
+      if(outdoorColors[theme]||theme==='town'){
+        this.ambient.intensity*=.70;this.key.intensity*=1.26;
+        skyTime.value=motionTime;skyStrength.value=(theme==='forest'?.2:.43)*(1-dusk);
+      }
+    }
     this.motion.atmosphere(climate,x,y,z,time,world,dark,capture?.atlas);
     this.motion.hero(side,this.figures.meshes.get('link'),!world&&!dark&&!ending&&!capture);
     if(capture?.atlas){

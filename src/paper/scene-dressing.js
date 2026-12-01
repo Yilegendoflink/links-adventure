@@ -138,34 +138,8 @@ export function landscapeCollage(g,room,theme){
   }
   if(woodland||heath)groveBeyond(g,width,seed,woodland);
   else openCountry(g,width,theme,seed);
-  if(woodland)canopyLight(g,room);
 }
 const skyStock=new T.MeshBasicMaterial({vertexColors:true,fog:false});
-const sunWash=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false});
-function canopyLight(g,room){
-  const trees=new Set();
-  room.data.forEach((id,i)=>{if(id===76)trees.add(i%room.width);});
-  const sorted=[...trees].sort((a,b)=>a-b),ink=new T.Color('#ffe3a3');
-  const positions=[],colors=[],indices=[];
-  for(let i=1;i<sorted.length;i++){
-    const left=sorted[i-1]+1,right=sorted[i],gap=right-left;
-    if(gap<4)continue;
-    const col=left+Math.floor(gap*.34);let row=0;
-    while(row<room.height&&[141,142].includes(room.data[row*room.width+col]))row++;
-    if(!row)continue;
-    const x=col*16,y=-row*16+8,k=positions.length/3;
-    // A soft wash is strongest just below an opening; it dissolves before
-    // the path. Front trunks naturally occlude it as the camera scrolls.
-    for(const [shift,yy,w,alpha] of [[0,y,5,.045],[16,y-39,12,.11],[43,-181,20,0]]){
-      for(const u of [-1,0,1]){positions.push(x+shift+u*w,yy,-45);colors.push(ink.r,ink.g,ink.b,u?0:alpha);}
-    }
-    for(const t of [k,k+1,k+3,k+4])indices.push(t,t+3,t+1,t+1,t+3,t+4);
-  }
-  if(!indices.length)return;
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,4));geo.setIndex(indices);g.add(new T.Mesh(geo,sunWash));
-}
-
 export function woodlandPrints(g,room,theme){
   const {data,width}=room;
   const trunks=[];

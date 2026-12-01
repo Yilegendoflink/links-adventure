@@ -16,6 +16,8 @@ export class TiltShift {
     });
     this.uniforms={
       image:{value:this.target.texture},depthMap:{value:this.target.depthTexture},
+      canopyMask:{value:null},canopyParams:{value:new T.Vector4()},canopyOn:{value:false},
+      unproject:{value:new T.Matrix4()},fireBounce:{value:[new T.Vector4(),new T.Vector4()]},
       pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},radius:{value:0}
     };
     this.pass=new FullScreenQuad(new T.ShaderMaterial({
@@ -27,6 +29,31 @@ export class TiltShift {
         uniform vec2 pixel;
         uniform vec4 lens;
         uniform float radius;
+        uniform bool canopyOn;
+        uniform sampler2D canopyMask;
+        uniform vec4 canopyParams,fireBounce[2];
+        uniform mat4 unproject;
+        vec3 localLight(vec3 col,vec3 p){
+          if(canopyOn){
+            float axis=p.x+.45*p.y+.12*(p.z+19.);
+            vec3 gap=texture2D(canopyMask,vec2((axis-canopyParams.x)/canopyParams.y,.5)).rgb;
+            float sway=.85*sin(canopyParams.w*.8+p.z*.09);
+            float leaf=sin(axis*.36+sway+p.z*.19)+.68*sin(axis*.59+p.z*.32-p.y*.065+sway);
+            float sunlight=gap.r*(.17+.83*smoothstep(-.76,.4,leaf));
+            float interior=smoothstep(-67.,-19.,p.z)*(1.-smoothstep(2.,20.,p.y+gap.g*255.));
+            sunlight*=smoothstep(-4.,1.,p.y+gap.b*255.);
+            vec3 shade=vec3(.48,.60,.68),sun=vec3(2.19,1.94,1.38);
+            col*=mix(vec3(1.),mix(shade,sun,sunlight),interior*canopyParams.z);
+          }
+          // Warm diffuse bounce from the floor and walls reaches the printed
+          // front of a figure even when the flame itself is behind its back.
+          for(int i=0;i<2;i++){
+            vec3 delta=p-fireBounce[i].xyz;
+            float bounce=fireBounce[i].w*exp(-dot(delta,delta)/2300.);
+            col+=col*vec3(1.45,.63,.18)*bounce*smoothstep(-25.,1.,delta.z);
+          }
+          return col;
+        }
         float blurAt(vec2 uv,float z){
           float dist=lens.x*lens.y/(lens.y-z*(lens.y-lens.x));
           float height=uv.y-lens.w;
@@ -53,6 +80,10 @@ export class TiltShift {
             }
             col/=weight;
           }
+          if(sceneDepth<1.&&(canopyOn||fireBounce[0].w>0.)){
+            vec4 world=unproject*vec4(screenUv*2.-1.,sceneDepth*2.-1.,1.);
+            col=localLight(col,world.xyz/world.w);
+          }
           // An optical vignette and warm highlight shoulder bind the ink plates to their diorama.
           vec2 lensUv=(screenUv-.5)*vec2(1.13,.94);
           float edge=smoothstep(.22,.76,length(lensUv));
@@ -70,6 +101,7 @@ export class TiltShift {
     renderer.getDrawingBufferSize(this.size);
     if(t.width!==this.size.x||t.height!==this.size.y)t.setSize(this.size.x,this.size.y);
     camera.updateMatrixWorld();
+    u.unproject.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
     this.focus.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
     const distance=-this.focus.z;
     this.focus.applyMatrix4(camera.projectionMatrix);

@@ -1,3 +1,4 @@
+import {forestLight} from './forest-light.js';
 import {finish} from './accent-materials.js';
 import {lanternGallery} from './practical-light.js';
 import {livingSet} from './living-set.js';
@@ -15,7 +16,7 @@ import {landscapeDetails,naturalFace,palaceArchitecture,printRoom} from './room-
 import {architecturalCourses} from './folded-landmarks.js';
 
 export function releaseGeometry(root){
-  root.traverse(o=>{o.userData.disposeWater?.();o.userData.disposePrint?.();if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();});root.clear();
+  root.traverse(o=>{o.userData.disposeFixtureShadow?.();o.userData.disposeWater?.();o.userData.disposePrint?.();if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();});root.clear();
 }
 
 // Horizontal collision runs form the cut faces. Exposed surfaces extend across
@@ -335,7 +336,7 @@ export function roomBackdrop(root,room,theme,side,doors,stock){
       shape(g,[[x-6,4],[x+10,4],[x+5,y+16],[x,y+4]],'#4e5361',-24,1.2);
     }
   }
-  if(theme==='house'||theme==='cellar')g.userData.lampPosition=townInterior(g,room,side,theme);
+  if(theme==='house'||theme==='cellar')townInterior(g,room,side,theme);
   else landscapeDetails(g,room,theme,stock);
   if(g.children.length)batch(g);
   if(outdoorColors[theme]){
@@ -344,8 +345,8 @@ export function roomBackdrop(root,room,theme,side,doors,stock){
     // printed shadows; the foreground trees cast real shadows nearer Link.
     for(const m of distance.children){m.castShadow=false;m.receiveShadow=false;}
   }
-  lanternGallery(g,room,theme);
   g.userData.animateSet=livingSet(g,room,theme);
+  g.userData.updateLighting=theme==='forest'?forestLight(g,room):lanternGallery(g,room,theme);
   g.userData.dusk=skyPrint(g,room,theme);
   if(theme==='palace')sanctuaryFrieze(g,room,side.palaceId);
   if(theme==='town')townSkyline(g,room,side.townId);

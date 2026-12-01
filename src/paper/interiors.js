@@ -1,5 +1,4 @@
 import {finish,hangingCloth} from './accent-materials.js';
-import {Vector3} from 'three';
 import {box,group,shape,line,disc,diamond} from './card.js';
 import {hasIndoorStair} from '../native/side.js';
 
@@ -193,14 +192,6 @@ export function townInterior(g,room,side,theme){
   box(rail,0,.28,4,rugWidth,.48,16,theme==='cellar'?'#777586':'#a77562');
   for(const dx of [-rugWidth/2+2,rugWidth/2-2])box(rail,dx,.57,4,.8,.12,15,'#ccb893');
   for(let ix=0;ix<rugWidth;ix+=4)box(rail,ix-rugWidth/2+.7,.28,12.8,.7,.28,2.3,'#c8b89a');
-  // Keep the light on its bracket as the player crosses the room.
-  const lamp=group(b,-24,31,-3);
-  box(lamp,0,9,-2,3,4,4,'#8a7659');
-  line(lamp,0,8,0,5,1,.7,'#7d6d55');
-  shape(lamp,[[-4,4],[4,4],[3,-3],[0,-5],[-3,-3]],'#efc179',.8,2);
-  shape(lamp,[[-4.7,4],[0,7],[4.7,4]],'#877452',1,2.4);
-  line(lamp,0,4,0,-4,3,.55,'#aa8760');
-  return new Vector3(x-24,b.position.y+31,b.position.z+3);
 }
 
 export function palaceInlay(g,x,bay,id){
