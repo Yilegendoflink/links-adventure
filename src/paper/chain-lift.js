@@ -1,5 +1,6 @@
+import {finish,surface} from './accent-materials.js';
 import * as T from 'three';
-import {group,box,shape,line,disc,batch,material} from './card.js';
+import {group,box,shape,line,disc,batch} from './card.js';
 import {spawnFeet} from '../native/side-physics.js';
 import {ovalIronLink} from './iron-link.js';
 
@@ -9,13 +10,13 @@ const radius=3.9,pitch=2.15,axleHeight=45,tackleZ=7.3;
 function wheel(parent,x,y,z){
   const hub=group(parent,x,y,z);
   disc(hub,0,0,0,radius+.48,shade,24);
-  disc(hub,0,0,.22,radius,brass,24);
+  finish(disc(hub,0,0,.22,radius,brass,24),'brass','#d6ab69');
   disc(hub,0,0,.48,radius-.72,shade,24);
   for(let i=0;i<6;i++){
     const a=i*Math.PI/3;
     line(hub,0,0,(radius-.55)*Math.cos(a),(radius-.55)*Math.sin(a),.73,.67,brass);
   }
-  disc(hub,0,0,1,1.06,edge,8);batch(hub);return hub;
+  finish(disc(hub,0,0,1,1.06,edge,8),'brass',edge);batch(hub);return hub;
 }
 
 function cage(parent){
@@ -26,8 +27,8 @@ function cage(parent){
   for(const sign of [-1,1]){
     const x=sign*11.5;
     for(const z of [-5.2,5.2]){
-      box(car,x,17,z,1.12,34,1.25,iron);
-      box(car,x,1.8,z,2.05,3.6,2,brass);
+      finish(box(car,x,17,z,1.12,34,1.25,iron),'iron','#646969');
+      finish(box(car,x,1.8,z,2.05,3.6,2,brass),'brass',brass);
       box(car,x,32.7,z,1.85,2.1,1.9,brass);
     }
     // Bracing is on the back and sides; the centre stays open for boarding.
@@ -76,7 +77,7 @@ export class ChainLift {
     this.travelling=wheel(this.car,0,axleHeight,tackleZ);
     this.drive=wheel(this.root,2*radius,h,tackleZ);
     const maxLinks=Math.ceil((3*(h-low+32)+2*Math.PI*radius)/pitch)+4;
-    this.chain=new T.InstancedMesh(ovalIronLink(),material('#ffffff'),maxLinks);
+    this.chain=new T.InstancedMesh(ovalIronLink(),surface('iron','#d8d8cf'),maxLinks);
     this.chain.name='Reeved chain';this.chain.frustumCulled=false;this.chain.receiveShadow=true;
     this.chain.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const c=new T.Color();

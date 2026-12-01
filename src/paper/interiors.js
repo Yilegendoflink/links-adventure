@@ -1,3 +1,4 @@
+import {finish,hangingCloth} from './accent-materials.js';
 import {Vector3} from 'three';
 import {box,group,shape,line,disc,diamond} from './card.js';
 import {hasIndoorStair} from '../native/side.js';
@@ -51,8 +52,8 @@ export function roomShell(g,room,side){
         box(pane,0,-1,2.4,32,2.2,6,edge);
         for(const sign of [-1,1]){
           const curtain=group(pane,sign*14,0,3.1);curtain.scale.x=sign;
-          shape(curtain,[[-5,24],[5,24],[4,14],[2,10],[5,2],[0,1],[-2,11]],cloth,0,.55);
-          box(curtain,.5,11,.7,4.2,1,.4,'#d6b688');
+          hangingCloth(curtain,{x:0,y:24,z:.25,width:10,height:23,color:cloth,gather:.9,lean:.9});
+          finish(box(curtain,.5,9.5,1.1,3.8,.85,.5,'#d6b688'),'brass','#cfaa73');
         }
       }
     }

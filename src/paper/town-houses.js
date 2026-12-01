@@ -1,3 +1,4 @@
+import {finish} from './accent-materials.js';
 import * as T from 'three';
 import {box,group,line,shape} from './card.js';
 
@@ -41,8 +42,22 @@ function foldWall(g,left,right,top,bottom,id,inks,doors){
     }
     if(id===129)for(let y=5;y<h-12;y+=9){
       const length=y%2?4.8:7.6;
-      box(elevation,x===1.6?length/2:w-length/2,y,1.15,length,4.8,.8,'#c4b59e');
+      finish(box(elevation,x===1.6?length/2:w-length/2,y,1.15,length,4.8,.8,'#c4b59e'),'stone','#c8b8a0');
     }
+  }
+  // Collect rain at one eave. The spout follows the timber post down to a
+  // shallow stone splash block, leaving the open door footprint clear.
+  const drainX=w-4;
+  if(h>49&&w>50&&!openings.some(d=>Math.abs(left+drainX-d.x)<d.opening+7)){
+    const copper='#a88364',patina='#6e8c81';
+    finish(line(elevation,drainX-3,h-1,drainX,h-5,2.5,1.35,copper,1.2),'brass',copper);
+    finish(line(elevation,drainX,h-5,drainX,5,2.5,1.45,copper,1.2),'brass',copper);
+    for(let y=9;y<h-7;y+=17){
+      finish(box(elevation,drainX,y,2.6,2.15,1.45,1.65,patina),'brass',patina);
+      box(elevation,drainX-1.6,y,1.3,2.8,.55,1.3,frame);
+    }
+    finish(line(elevation,drainX,5,drainX-2.8,2.9,2.6,1.6,copper,1.3),'brass',patina);
+    finish(box(elevation,drainX-3.1,.65,2.9,6.3,1.3,4.2,trim),'stone','#9a9283');
   }
   // Lay the trim in each side wall's own plane, from the street to the back.
   const masonry=id===129;

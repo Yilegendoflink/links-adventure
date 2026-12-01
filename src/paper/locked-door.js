@@ -1,5 +1,6 @@
+import {finish,surface} from './accent-materials.js';
 import * as T from 'three';
-import {batch,box,disc,group,material,mesh,shape} from './card.js';
+import {batch,box,disc,group,mesh,shape} from './card.js';
 import {ovalIronLink} from './iron-link.js';
 import {doorChains,doorChainLink,doorLockPose,doorPanelRise} from '../native/door-opening.js';
 
@@ -52,10 +53,10 @@ export class LockedPalaceDoor {
     this.lock=group(this.root,0,24,0);
     const badge=group(this.lock,0,-24,0);
     const shackle=new T.TorusGeometry(3.3,.76,8,20,Math.PI);
-    mesh(badge,shackle,'#a3aaa8',0,27.0,8.83);
+    finish(mesh(badge,shackle,'#a3aaa8',0,27.0,8.83),'iron','#adb2ae');
     box(badge,0,23.6,8.8,10.3,9.4,2.5,shadow);
-    shape(badge,[[-4.2,19.7],[4.2,19.7],[4.8,20.4],[4.8,26.8],[4.05,27.55],
-      [-4.05,27.55],[-4.8,26.8],[-4.8,20.4]],'#929991',10.09,.38);
+    finish(shape(badge,[[-4.2,19.7],[4.2,19.7],[4.8,20.4],[4.8,26.8],[4.05,27.55],
+      [-4.05,27.55],[-4.8,26.8],[-4.8,20.4]],'#929991',10.09,.38),'brass','#bb9b67');
     box(badge,0,26.9,10.6,7.55,.52,.23,'#b9c0b7');
     disc(badge,0,24.05,10.66,1.03,'#32373b',12);
     shape(badge,[[-.38,23.8],[.37,23.8],[.73,21.65],[-.73,21.65]],'#32373b',10.71,.09);
@@ -68,7 +69,7 @@ export class LockedPalaceDoor {
     }
 
     const count=doorChains.reduce((n,run)=>n+run.count,0);
-    const links=this.links=new T.InstancedMesh(ovalIronLink(),material('#ffffff'),count);
+    const links=this.links=new T.InstancedMesh(ovalIronLink(),surface('iron','#d8d8cf'),count);
     this.marker=new T.Object3D();
     const color=new T.Color();let i=0;
     for(const run of doorChains)for(let j=0;j<run.count;j++)links.setColorAt(i++,color.set(j%2?'#858c8f':'#b7b9ae'));
