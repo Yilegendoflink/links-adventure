@@ -105,7 +105,7 @@ export function family(group) {
 const walkers = /myu|lowder|geldarm|^bit$/;
 const flyers = /moa|ache|moby$|bago|boon|girubokku|bubble$|big_bubble|floating_helmet|^ra$/;
 const shooters = /moblin|goriya|daira_red|octorok|rope|zora|guma|doomknocker|lizalfos_(rock|red|blue)|energy_orb/;
-const guards = /iron_knuckle|stalfos|fokka|^lizalfos$|rebonack_foot/;
+const guards = /iron_knuckle|fokka|lizalfos($|_red|_blue)|rebonack_foot/;
 const stationary = new Set(['red_jar', 'hidden_jar', 'locked_door', 'elevator', 'crystal_slot', 'crystal', 'barrier', 'drip', 'block', 'none']);
 
 function ai(kind, table, id) {
@@ -130,7 +130,7 @@ function ai(kind, table, id) {
 const darkLinkFeetOffset = 16;
 
 function bodySize(kind, behavior, sprite, table, id) {
-  const tall = behavior === 'npc' || behavior === 'guard' || behavior === 'rush' || bosses.has(kind);
+  const tall = behavior === 'npc' || behavior === 'guard' || behavior === 'rush' || kind === 'stalfos' || bosses.has(kind);
   const height = behavior === 'thread' ? 16 : sprite?.height || (tall ? 32 : 16);
   const halfWidth = clamp((sprite?.width || 16) / 2 - 2, 4, 13);
   // Exact OAM-to-NES $2A offset measured from ROM sprite drawing ($EF11).

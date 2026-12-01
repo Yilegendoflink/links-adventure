@@ -1,6 +1,6 @@
 import {bodyPose,hasBlade,linkPose} from './link-poses.js';
 import {bladeBounds,enemyBounds,intersects,linkBounds,meleeStrike,shieldBounds,spearBounds} from './combat-boxes.js';
-import {recordHit,recordShieldBlock} from './hit-feedback.js';
+import {recordDefeat,recordHit,recordShieldBlock} from './hit-feedback.js';
 import rules from './side-rules.json' with {type:'json'};
 import { movement,clamp,approach,advanceBody,spawnFeet,tileAt,overlap,blocked,touches } from './side-physics.js';
 import { family,makeActor,syncSpawns,updateActor,shot,addPalaceLocks } from './side-actors.js';
@@ -240,26 +240,30 @@ function breakBlockAt(side,room,p,x,y,events){
   }
   return false;
 }
+function shieldBlocked(e,hero,box){
+  if(e.facing===hero.facing||hero.strike!=='forward')return false;
+  if(!box)return e.armorLow===hero.crouch;
+  const bladeY=box.y-box.height/2,midY=e.y-e.height*0.5;
+  return e.armorLow?bladeY>=midY:bladeY<midY;
+}
 function hurtEnemy(e,damage,side,p,events,kind,box){
-  if(e.hit||e.hidden||e.intangible)return false;
+  if(e.hidden||e.intangible||(e.kind==='dark_link'&&e.hit))return false;
   const hero=side.hero;
-  if(!e.vulnerable||e.behavior==='helmet'||!bossDamage(e,side,kind,box)){
-    return kind==='sword'&&bounceDownstab(hero,events);
-  }
-  if(e.kind==='carock_mage'&&kind!=='reflection'){
-    return kind==='sword'&&bounceDownstab(hero,events);
-  }
+  const reject=()=>{
+    const bounced=kind==='sword'&&bounceDownstab(hero,events);
+    if(kind==='sword'&&!bounced)sound(events,'blocked');
+    return bounced;
+  };
+  if(!e.vulnerable||e.behavior==='helmet'||!bossDamage(e,side,kind,box))return reject();
+  if(e.kind==='carock_mage'&&kind!=='reflection')return reject();
   // $E6AE-$E6E8: the melee-immunity bit covers both Tektites and Zoras.
   // Fire can bypass it, whereas a full-health flying blade cannot.
   const fireOnly=(rules[family(side.group)].attributes[e.id]&0x20)!==0;
-  if(fireOnly&&(kind==='sword'||kind==='beam')){
-    return kind==='sword'&&bounceDownstab(hero,events);
-  }
+  if(fireOnly&&(kind==='sword'||kind==='beam'))return reject();
   if((kind==='fire'||kind==='beam')&&(e.vulnerability&0x20))return false;
-  if(kind==='sword'&&e.behavior==='guard'&&e.facing!==hero.facing &&
-    hero.strike==='forward'&&e.armorLow===hero.crouch) { sound(events,'blocked');return false; }
+  if(kind==='sword'&&e.behavior==='guard'&&shieldBlocked(e,hero,box)) { sound(events,'blocked');return false; }
   e.hp-=e.kind==='dark_link'?(e.shieldSince===undefined?1:.5):damage;e.hit=0x30;
-  if((e.otherAttr&0x80)===0&&!e.boss)e.recoil16=(box?.vx>0||hero.facing>0)?12:-12;
+  if((e.otherAttr&0x80)===0&&!e.boss)e.recoil16=((box?.vx??hero.facing)>0?12:-12);
   if(e.boss)bossHit(e,side,events);
   recordHit(side,e,Math.sign(box?.vx)||Math.sign(e.x-hero.x)||hero.facing,box && box.y-box.height*.5);
   if(hero.strike==='down' && kind==='sword'){hero.vy=-2.3;hero.grounded=false;hero.attack=13;hero.swing++;}
@@ -277,6 +281,7 @@ export function enemyDropItems(group) {
 }
 function dieEnemy(e,side,p,events){
   if(e.dead)return;
+  recordDefeat(side,e);
   e.dead=true;
   gainXP(p,e.experience,events);
   if(e.boss){
@@ -347,6 +352,11 @@ function touchObjects(side,room,p,input,events) {
     let bounced=false;
     if(swingActive && a.lastSwing!==h.swing && intersects(attackBox,target)){
       a.lastSwing=h.swing;bounced=hurtEnemy(a,rules.attack[p.attackLevel-1],side,p,events,'sword',attackBox);
+    }else if(swingActive && a.lastSwing!==h.swing && a.kind==='geldarm' &&
+      intersects(attackBox,{x:a.x,y:a.y,halfWidth:5,height:a.height})){
+      a.lastSwing=h.swing;a.af=0;
+      if(!bounceDownstab(h,events))sound(events,'blocked');
+      bounced=true;
     }
     if(a.kind==='geldarm'&&a.af){
       const body={x:a.x,y:a.y,halfWidth:4,height:a.height-8};
