@@ -1,3 +1,4 @@
+import {recordDefeat} from '../hit-feedback.js';
 import { tileAt } from '../side-physics.js';
 import { beginEnemyWindup } from '../attack-cues.js';
 import {
@@ -419,7 +420,7 @@ export function updateMau(e, side) {
     }
     nesMoveX(e);
   } else {
-    const idx = (e.af >> 6) & 1;
+    const idx = (e.af >> 7) & 1;
     e.vy16 = [8, -8][idx];
     nesMoveY(e);
   }
@@ -489,7 +490,7 @@ export function updateGumaOrDoomknocker(e, side, room) {
   if (isGuma && (e.af ?? 0) < 0xd8 && (e.af & 0x1f) === 0) {
     e.state81 = ((e.state81 ?? 0) + 1) % 3;
   }
-  if ((e.af & 0x7f) === 0 && !isGuma) {
+  if ((e.af & 0x7f) === 0) {
     e.waitTimer = 0x10;
   }
   if (e.waitTimer === 1) {
@@ -552,7 +553,6 @@ export function updateStalfos(e, side, room) {
   } else if (!(flags & 3)) {
     nesMoveX(e);
   }
-  e.armorLow = false;
   e.frame = e.state81 ? 1 : (side.tick >> 3) & 1;
 }
 
@@ -581,6 +581,7 @@ export function updateFokkeru(e, side, room) {
 export function updateGiantBot(e, side, room, profile, visuals, makeChild) {
   if (e.hp < 0x30 && !e.splitDone) {
     e.splitDone = true;
+    recordDefeat(side,e);
     e.dead = true;
     const dxOff = [4, 8, 0, 8, 4];
     for (let i = 0; i < 5; i++) {

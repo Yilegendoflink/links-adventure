@@ -1,3 +1,4 @@
+import {recordDefeat} from './hit-feedback.js';
 import { clamp } from './side-physics.js';
 import {rebonackCanFire} from './attack-cues.js';
 import {hitDarkLink,stepDarkLink} from './dark-link-combat.js';
@@ -71,7 +72,11 @@ export function bossDamage(e, side, kind, box) {
     return h.strike === 'down' || (box && box.y < e.y - 17);
   }
   if (e.kind === 'rebonack' && e.stage === 'onFoot') {
-    return !(e.facing !== h.facing && e.stance === 'guard' && e.armorLow === h.crouch);
+    if (e.facing === h.facing || h.strike !== 'forward') return true;
+    if (!box) return !(e.stance === 'guard' && e.armorLow === h.crouch);
+    const bladeY = box.y - box.height / 2;
+    const midY = e.y - e.height * 0.5;
+    return !(e.armorLow ? bladeY >= midY : bladeY < midY);
   }
   if (['horsehead', 'helmethead', 'thunderbird', 'barba'].includes(e.kind)) {
     if (!box) return false;
@@ -297,7 +302,11 @@ export function stepBoss(e, side, room, launch, events) {
         e.stance = absDx < 0x38 ? 'lunge' : 'guard';
         e.vx16 = absDx > 0x3c ? [16, -16][dirIdx] : e.stance === 'lunge' ? [24, -24][dirIdx] : [-6, 6][dirIdx];
         if (rebonackCanFire(e,side.tick)) {
+          e.state81 = e.armorLow ? 4 : 2;
+          e.waitTimer = 0x0c;
           nesSpawnSwordStrike(side, e, 'swordbolt', [0x24, -0x24][dirIdx], dirIdx === 0 ? 10 : -10, e.armorLow);
+        } else if (e.state81 && (e.waitTimer ?? 0) === 0) {
+          e.state81 = 0;
         }
         nesProbeTiles(e, room, side);
         if (!((e.nesFlags ?? 0) & 3)) nesMoveX(e);
@@ -345,8 +354,8 @@ export function stepBoss(e, side, room, launch, events) {
       if (state === 0) {
         e.hidden = true;
         if ((e.waitTimer ?? 0) === 0) {
-          e.pit = rand & (pits.length - 1);
-          e.x = pits[e.pit % pits.length];
+          e.pit = rand % pits.length;
+          e.x = pits[e.pit];
           e.pitState = 1;
         }
       } else if (state === 1) {
@@ -368,7 +377,7 @@ export function stepBoss(e, side, room, launch, events) {
           if ((w & 1) === 0) {
             setNesY(e, getNesY(e) + ((w & 0x20) ? 1 : -1));
           }
-          if (w >= 0x30 && w < 0x60 && (w & 0x30) === 0 && (side.tick & 1)) {
+          if (w === 0x58 || w === 0x48 || w === 0x38) {
             const { dirIdx } = nesFaceLink(e, side);
             const vy = (h.y - e.y + 24) / 70;
             launch(side, 'enemy', 'fire', e.x + (dirIdx === 0 ? 10 : -10), e.y - e.height + 12, (dirIdx === 0 ? 1 : -1) * 2.05, vy, e.vulnerability & 7);
@@ -392,8 +401,7 @@ export function stepBoss(e, side, room, launch, events) {
       e.stance = e.vulnerable ? 'awake' : 'dormant';
       if (e.vulnerable && !e.awakeInit) {
         e.awakeInit = true;
-        e.waitTimer = 0xff;
-        e.hit = 0x7f;
+        e.waitTimer = 0x30;
       }
       if ((e.waitTimer ?? 0) > 0 && e.vulnerable) break;
       const mask = e.hp < 0x60 ? 0x0f : 0x1f;
@@ -427,6 +435,7 @@ export function updateFloatingHelmet(e, side, room) {
   const h = side.hero;
   const host = side.actors.find((a) => a.key === e.parentKey);
   if (!host || host.dead) {
+    if(host?.dead)recordDefeat(side,e);
     e.dead = true;
     return;
   }

@@ -558,7 +558,7 @@ export function updateLizalfos(e, side, room) {
   const inReach = u8(dxByte + reach) < reach * 2;
   if (inReach) {
     if (!e.state81) {
-      if (side.hero.attack) {
+      if (side.hero.attack && Math.floor(side.hero.y) !== Math.floor(getNesY(e))) {
         e.armorLow = !(side.hero.y + 10 < getNesY(e));
       }
       e.af = ((e.af ?? 0) + 1) & 0xff;
@@ -591,10 +591,8 @@ export function updateLizalfosRock(e, side) {
   const { dirIdx, dxByte } = nesFaceLink(e, side);
   if (e.state81) {
     if ((e.throwWait ?? 0) === 0) {
-      e.state81++;
-      if (e.state81 === 2) {
-        e.state81 = 0;
-      } else {
+      if (e.state81 === 1) {
+        e.state81 = 2;
         e.throwWait = 0x10;
         let absDx = toInt8(dxByte);
         if (absDx < 0) absDx = ~absDx & 0xff;
@@ -603,6 +601,8 @@ export function updateLizalfosRock(e, side) {
         const vyIdx = Math.min(7, Math.max(0, Math.floor(side.hero.y) >> 5));
         const s = nesSpawnShot(side, e, 'rock', vx16, LIZ_ROCK_VY[vyIdx]);
         if (s) s.gravity = true;
+      } else {
+        e.state81 = 0;
       }
     } else {
       e.throwWait--;
