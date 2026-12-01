@@ -127,6 +127,7 @@ function battleTerrain(tile,demon,w,map,fieldTiles) {
 }
 export function stepWorld(w,maps,manifest,profile,input) {
   const map=maps[w.region];w.clock++;
+  if(w.region==="east-hyrule" && w.modified["east-hyrule/61/51"]===5) w.modified["east-hyrule/61/51"]=0;
   const tile=terrainAt(w,map,w.x,w.y),position=travelPosition(w);
   const use=input.b&&!w.button;w.button=!!input.b;
   if(!w.walk && use) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createProfile, createSide, stepSide } from '../src/native/side.js';
-import { createTravel, returnToMap, stepWorld, terrainAt, isPalaceSealed } from '../src/native/world.js';
+import { createTravel, readLocations, returnToMap, stepWorld, terrainAt, isPalaceSealed } from '../src/native/world.js';
 import { keyDisplay, palaceKeyCount, takeItem } from '../src/native/progression.js';
 import { Adventure } from '../src/native/adventure.js';
 import {doorLockPose,doorOpeningTicks,doorProgress} from '../src/native/door-opening.js';
@@ -74,6 +75,43 @@ assert.deepEqual([w.x,w.y],[7,2]);
   assert.equal(useTool(),0);
   toolMap.locations=[];toolMap.terrain[1]=15;
   assert.equal(useTool(),4);
+}
+
+// PRG7 $DF99/$DF9F: New Kasuto (slot 49) is hidden in East Hyrule forest at (61, 51) and revealed with the Hammer.
+{
+  const eastRaw=JSON.parse(fs.readFileSync(new URL('../public/game-art/world/east-hyrule.tmj',import.meta.url)));
+  const eastMap={
+    width:eastRaw.width,height:eastRaw.height,
+    terrain:eastRaw.layers.find(l=>l.type==='tilelayer').data,
+    locations:readLocations(eastRaw),
+    terrainRules:Object.fromEntries(Array.from({length:16},(_,id)=>[id,{walkable:id<11,requires:id===13?'boots':''}])),
+  };
+  const kasuto=eastMap.locations.find(l=>l.slot===49);
+  assert.ok(kasuto,'East Hyrule includes New Kasuto (slot 49)');
+  assert.equal(kasuto.x,61,'New Kasuto X matches NES $DF9F (61)');
+  assert.equal(kasuto.y,51,'New Kasuto Y matches NES $DF99 (51)');
+  assert.equal(kasuto.reveal,'hammer');
+  assert.equal(terrainAt(createTravel('east-hyrule',60,51),eastMap,61,51),6,'New Kasuto starts hidden under forest terrain (6)');
+
+  const profile=createProfile('QA');
+  profile.inventory.hammer=true;
+  const travel=createTravel('east-hyrule',60,51);
+  travel.facing='right';
+  const manifest={wave:{terrain:[]}};
+  const revealed=stepWorld(travel,{'east-hyrule':eastMap},manifest,profile,{b:true});
+  assert.equal(revealed?.type,'travel');
+  assert.equal(terrainAt(travel,eastMap,61,51),0,'Hammering (61, 51) reveals New Kasuto as a town tile (0)');
+  travel.walk={dx:1,dy:0,t:15,duration:16};
+  const entered=stepWorld(travel,{'east-hyrule':eastMap},manifest,profile,{});
+  assert.equal(entered?.type,'enter');
+  assert.equal(entered.to.townId,6,'Entering (61, 51) leads to New Kasuto (townId 6)');
+  assert.equal(entered.to.slot,18,'New Kasuto entrance opens room 18');
+
+  // Legacy saves that already hammered (61, 51) into grass (5) before the coordinate fix upgrade to town (0).
+  const legacyTravel=createTravel('east-hyrule',60,51);
+  legacyTravel.modified['east-hyrule/61/51']=5;
+  stepWorld(legacyTravel,{'east-hyrule':eastMap},manifest,profile,{});
+  assert.equal(terrainAt(legacyTravel,eastMap,61,51),0,'Legacy chopped grass at (61, 51) upgrades to New Kasuto town tile (0)');
 }
 
 const questProfile=createProfile('QA');

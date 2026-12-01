@@ -35,7 +35,8 @@ for (const [i,id] of names.entries()) {
   const map=read('maps/'+id+'.json');
   const locations=map.locations.filter(l=>l.row!==null).map(l=>({...l}));
   if(id==='east-hyrule'){
-    for(const [slot,x,row,item] of [[49,61,21,'hammer'],[53,45,70,'flute']]) locations.push({...map.locations[slot],x,row,reveal:item});
+    // PRG7 $DF99/$DF9F ($04 = 0-based row $33 = 51, $00 = col+1 $3E => x = 61) and PRG2 $8371 (x = 45, row = 70).
+    for(const [slot,x,row,item] of [[49,61,51,'hammer'],[53,45,70,'flute']]) locations.push({...map.locations[slot],x,row,reveal:item});
   }
   const objects=locations.map(l=>({id:l.slot+1,name:id+'-'+l.slot,type:'entrance',x:l.x*16,y:l.row*16,width:16,height:16,
     properties:Object.entries(l).filter(([key])=>!['row','x','raw'].includes(key)).map(([name,value])=>({name,type:typeof value==='boolean'?'bool':typeof value==='number'?'int':'string',value}))}));
