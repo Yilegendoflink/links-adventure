@@ -149,6 +149,10 @@ function bodySize(kind, behavior, sprite, table, id) {
 export function restoreActorState(side, visuals, profile) {
   restoreAttackWarnings(side);
   for (const e of side.actors) {
+    if (e.generated) {
+      delete e.spawnIndex;
+      delete e.spawnHandled;
+    }
     if (e.kind === 'moblin_small' && e.behavior === 'shoot') e.behavior = 'rush';
     if (e.kind === 'daira' || e.kind === 'daira_red') e.behavior = 'shoot';
     if (e.kind === 'moa' && side.group === 'east-hyrule') e.invisible = !profile.inventory.cross;
@@ -293,12 +297,12 @@ export function syncSpawns(side, room, profile, visuals = {}, initial = false) {
   const kept = [];
   for (const a of side.actors) {
     if (a.despawned) {
-      if (a.spawnIndex !== undefined && !side.spawns[a.spawnIndex]?.permanentlyDead) {
+      if (!a.generated && a.spawnIndex !== undefined && !side.spawns[a.spawnIndex]?.permanentlyDead) {
         side.spawns[a.spawnIndex].active = false;
       }
       continue;
     }
-    if (a.dead && a.spawnIndex !== undefined && !a.spawnHandled) {
+    if (a.dead && !a.generated && a.spawnIndex !== undefined && !a.spawnHandled) {
       a.spawnHandled = true;
       const s = side.spawns[a.spawnIndex];
       if (s && !s.permanentlyDead) {
@@ -391,9 +395,10 @@ export function updateActor(e, side, room, profile, visuals, events) {
   }
 
   const makeChild = (id, cx, cy) => {
-    const occupied = side.actors.filter((a) => !a.dead && a.kind !== 'elevator').length;
+    const occupied = side.actors.filter((a) => !a.dead && !a.despawned && a.kind !== 'elevator' && a.kind !== 'locked_door').length;
     if (occupied >= 6) return null;
-    const spawn = makeActor({ id, x: cx - 8, y: cy }, side.actors.length, side, room, profile, visuals);
+    const genId = 'gen-' + (side.spawnSerial = (side.spawnSerial ?? 0) + 1);
+    const spawn = makeActor({ id, x: cx - 8, y: cy }, genId, side, room, profile, visuals);
     spawn.generated = true;
     side.actors.push(spawn);
     return spawn;

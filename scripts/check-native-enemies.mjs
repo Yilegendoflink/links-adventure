@@ -891,5 +891,72 @@ for(const release of [55,72]){
   assert.equal(reb.frame,0,'Rebonack mounted stays on pose 0 (rider on horse) instead of blinking to empty-horse pose 1');
 }
 
+// Regression 13: Helmethead floating_helmet despawn must never release Helmethead's boss spawn slot or duplicate the boss.
+{
+  const p2Sh=catalog.actors['palace-2'];
+  const p2BossRoom=normalizeRoom(read(catalog.rooms['palace-2'][34]));
+  const pr=createProfile('校验');
+  const entry={group:p2BossRoom.group,palaceId:2,townId:0,slot:34,visuals:p2Sh.frames};
+  const sd=createSide(p2BossRoom,entry,pr);
+  const bosses=()=>sd.actors.filter(a=>a.kind==='helmethead'&&!a.dead);
+  assert.equal(bosses().length,1,'Palace 2 boss room starts with a single Helmethead');
+  const boss=bosses()[0];
+  bossHit(boss,sd,[]);
+  const helm=sd.actors.find(a=>a.kind==='floating_helmet');
+  assert.ok(helm,'hitting Helmethead releases a floating_helmet');
+  assert.equal(helm.spawnIndex,undefined,'floating_helmet must not inherit boss spawnIndex');
+  helm.x=sd.cameraX+400;
+  stepSide(sd,p2BossRoom,pr,{},p2Sh.frames);
+  assert.equal(bosses().length,1,'offscreen floating_helmet despawn does not duplicate Helmethead');
+  // Legacy snapshot recovery: a generated child carrying a stale spawnIndex is cleaned on restore and ignored by syncSpawns.
+  boss.helmetCool=0;
+  bossHit(boss,sd,[]);
+  const helm2=sd.actors.find(a=>a.kind==='floating_helmet'&&!a.dead&&!a.despawned);
+  helm2.spawnIndex=boss.spawnIndex;
+  restoreActorState(sd,p2Sh.frames,pr);
+  assert.equal(helm2.spawnIndex,undefined,'restoreActorState strips stale spawnIndex from generated actors');
+  helm2.x=sd.cameraX+400;
+  stepSide(sd,p2BossRoom,pr,{},p2Sh.frames);
+  assert.equal(bosses().length,1,'restored floating_helmet despawn does not duplicate Helmethead');
+  // Defeating Helmethead drops a key and permanently prevents respawn on re-entry.
+  boss.hp=0;
+  stepSide(sd,p2BossRoom,pr,{},p2Sh.frames);
+  stepSide(sd,p2BossRoom,pr,{},p2Sh.frames);
+  assert.ok(pr.defeatedBosses[boss.key],'defeating Helmethead records defeatedBosses');
+  assert.ok(sd.items.some(it=>it.id===8&&it.key===boss.key+':key'),'defeating Helmethead drops the boss key');
+  assert.equal(sd.spawns[boss.spawnIndex].permanentlyDead,true,'Helmethead spawn slot is permanently dead');
+  assert.equal(bosses().length,0,'defeated Helmethead does not respawn in the same room');
+  const sdReenter=createSide(p2BossRoom,entry,pr);
+  assert.equal(sdReenter.actors.filter(a=>a.kind==='helmethead'&&!a.dead).length,0,'re-entering Palace 2 boss room never respawns Helmethead');
+  assert.ok(sdReenter.items.some(it=>it.id===8&&it.key===boss.key+':key'),'re-entering after leaving boss key behind re-drops the boss key');
+  pr.collected[boss.key+':key']=true;
+  const sdCollected=createSide(p2BossRoom,entry,pr);
+  assert.equal(sdCollected.items.some(it=>it.key===boss.key+':key'),false,'collected boss key does not re-drop on re-entry');
+
+  // Barba re-entry key uses homeY (bridge height), not hidden pit depth 0xf0.
+  const p6Sh=catalog.actors['palace-6'];
+  const p6BossRoom=normalizeRoom(read(catalog.rooms['palace-6'][58]));
+  const pr6=createProfile('校验');
+  const entry6={group:p6BossRoom.group,palaceId:6,townId:0,slot:58,visuals:p6Sh.frames};
+  const sd6=createSide(p6BossRoom,entry6,pr6);
+  const barba=sd6.actors.find(a=>a.kind==='barba');
+  pr6.defeatedBosses[barba.key]=true;
+  const sd6Reenter=createSide(p6BossRoom,entry6,pr6);
+  const barbaKey=sd6Reenter.items.find(it=>it.id===8&&it.key===barba.key+':key');
+  assert.ok(barbaKey&&barbaKey.y===barba.homeY,'Barba uncollected key re-drops at homeY rather than lava pit depth');
+
+  // Regression 14: generated enemies use unique spawnSerial keys and never collide with collected room actor indices.
+  const gpSh=catalog.actors['great-palace'];
+  const gpRoom={...testRoom,group:'great-palace',style:'great-palace',actors:[{id:23,x:160,y:80}]};
+  const prGp=createProfile('校验');
+  const sdGp=createSide(gpRoom,{group:'great-palace',palaceId:7,townId:0,slot:1,visuals:gpSh.frames},prGp);
+  prGp.collected[sdGp.key+':actor:1']=true;
+  const bigBubble=sdGp.actors.find(a=>a.kind==='big_bubble');
+  bigBubble.hp=0x80;
+  updateActor(bigBubble,sdGp,gpRoom,prGp,gpSh.frames);
+  const twin=sdGp.actors.find(a=>a.generated&&a.kind==='bubble');
+  assert.ok(twin&&!twin.dead,'generated child enemy is not born dead when room actor index N was collected');
+}
+
 console.log(idsSeen.size+' actors, '+hits+' hit checks, '+poses+' poses, '+sourcesSeen.size+' sources, '+spawnVerified+' spawns, '+cpuCases.length+' CPU traces passed.');
 console.log(idsSeen.size+' enemy entries, '+kindsSeen.size+' kinds, '+hits+' damage checks, '+sourcesSeen.size+' generator kinds and '+poses+' visible poses; both NES runner traces and standing sword passed.');

@@ -154,7 +154,7 @@ export function nesScreenFlags(e, side) {
 
 // PRG7 $DE6C: despawn when outside [cameraX - 96, cameraX + 352].
 export function nesOffscreenDespawn(e, side) {
-  if (e.id === 19 || e.id < 3 || hasGuardAttack(e)) return false;
+  if (e.boss || e.id === 19 || e.id < 3 || hasGuardAttack(e)) return false;
   const nesX = e.x - 8;
   if (nesX < side.cameraX - 96 || nesX >= side.cameraX + 352) {
     e.despawned = true;

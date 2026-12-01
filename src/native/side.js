@@ -122,9 +122,12 @@ export function createSide(room,entry,profile) {
   if(!side.ride)recoverSpawn(side,room);
   side.items=(room.items??[]).map((v,i)=>({id:v.id,key:objectKey(side,i),x:v.x+8,y:v.y+16,
     halfWidth:7,height:14,dead:Boolean(profile.collected[objectKey(side,i)])}));
-  for(const e of side.actors){
+  for(const s of side.spawns??[]){
+    const e=makeActor(s,s.index,side,room,profile,entry.visuals);
     if(e.boss && profile.defeatedBosses[e.key] && !['dark_link','thunderbird'].includes(e.kind) &&
-      !profile.collected[e.key+':key']) drop(side,8,e.x,e.y,e.key+':key');
+      !profile.collected[e.key+':key']) drop(side,8,e.x,e.homeY??e.y,e.key+':key');
+  }
+  for(const e of side.actors){
     if((e.kind==='crystal'||e.kind==='crystal_slot')&&profile.clearedPalaces.includes(palaceId))e.dead=true;
   }
   if(isTown(side))prepareTownRoom(side,room,profile);
@@ -286,7 +289,8 @@ function dieEnemy(e,side,p,events){
   }else{
     if(e.kind==='giant_bot')for(const dx of [-18,0,18]){
       const child={...e,id:4,key:e.key+'/bot'+dx,x:e.x+dx,y:e.y-13,kind:'bot',behavior:'hop',
-        hp:8,maxHp:8,halfWidth:6,height:12,dead:false,vy:-2.5,hit:8,experience:0,generated:true};
+        hp:8,maxHp:8,halfWidth:6,height:12,dead:false,vy:-2.5,hit:8,experience:0,generated:true,
+        spawnIndex:undefined,spawnHandled:undefined};
       side.actors.push(child);
     }
     p.kills++;
@@ -431,8 +435,9 @@ function tickShots(side,room,p,events,visuals){
     if(s.x<side.cameraX-20||s.x>side.cameraX+276||s.y>room.heightPx+8||
        s.age>(s.kind==='sword'?18:s.kind==='slash'||s.kind==='club'?12:s.kind==='dark_link_wave'?60:150) || hitTile){
       // PRG4 $98F8: dripping column drop spawns a hopping Bot on floor impact.
-      if(hitTile&&s.kind==='drop'&&side.actors.filter(a=>!a.dead&&!a.despawned&&a.kind!=='elevator').length<6){
-        const bot=makeActor({id:4,x:Math.floor(s.x)-8,y:(Math.floor(s.y)&~15)-16},side.actors.length,side,room,p,visuals);
+      if(hitTile&&s.kind==='drop'&&side.actors.filter(a=>!a.dead&&!a.despawned&&a.kind!=='elevator'&&a.kind!=='locked_door').length<6){
+        const genId='gen-'+(side.spawnSerial=(side.spawnSerial??0)+1);
+        const bot=makeActor({id:4,x:Math.floor(s.x)-8,y:(Math.floor(s.y)&~15)-16},genId,side,room,p,visuals);
         bot.generated=true;bot.vy16=-0x20;bot.vy=-2;bot.vx16=h.x>=bot.x?16:-16;bot.vx=bot.vx16/16;
         side.actors.push(bot);
       }
