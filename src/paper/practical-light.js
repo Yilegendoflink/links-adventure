@@ -29,11 +29,70 @@ export function chapelLight(g){
     shaft(g,x+3,53,-25,8,60,24,i%2?'#bcb2ef':'#92e3dc',.31);
   }
 }
+// The plate lies against the wall. The upper and lower arms meet out in
+// front of it so the flame can light the masonry behind the socket.
+export function wallTorch(parent,x,y,wallZ){
+  const bracket=group(parent,x,y,wallZ),iron='#665953';
+  finish(box(bracket,0,0,0,4.4,8,1.4,iron),'iron',iron);
+  for(const by of [-2.65,2.65])finish(diamond(bracket,0,by,.8,.52,.58,iron),'brass','#caa570');
+  const arm=group(bracket,-.4,0,1);arm.rotation.y=-Math.PI/2;
+  finish(line(arm,0,-2.5,6.4,.5,0,1,iron),'iron',iron);
+  finish(line(arm,0,1.2,6.4,.5,0,.75,iron),'iron',iron);
+  line(bracket,-.3,-2,1.2,6.3,7,.98,'#896340',1);
+  finish(shape(bracket,[[-1.4,3.7],[2.6,3.7],[3.2,6.4],[-2,6.4]],iron,6.5,1.4),'iron',iron);
+  batch(bracket);
+  const f=group(parent,x+.65,y+6.25,wallZ+7.7);
+  for(const [outline,ink,z] of [
+    [[[-2.25,0],[-2.55,3],[-1.1,5.4],[-.3,9.2],[1.2,7.2],[1,5],[2.25,6.1],[2.7,3.2],[1.6,.2]],'#ff9638',0],
+    [[[-1.55,.2],[-1.6,2.8],[.3,5.6],[.6,3.95],[1.45,4.3],[1.45,1.3],[.65,.18]],'#ffe392',.52]
+  ])shape(f,outline,ink,z,.32).material=lanternInk(ink);
+  return f;
+}
+
+// Use at most two point lights per visible room. Both stay at a fixture;
+// the pool only changes which fixtures receive dynamic illumination.
+export function fixtureLights(parent,sources,flames=true){
+  if(!sources.length)return;
+  const lights=Array.from({length:Math.min(2,sources.length)},()=>{
+    const lamp=new T.PointLight(flames?'#ffaa54':'#ffcb8c',0,100,2);
+    parent.add(lamp);return lamp;
+  });
+  const key=new T.SpotLight(flames?'#ffc174':'#ffe2ab',0,135,.90,.72,2);
+  key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.bias=-.0005;
+  key.shadow.normalBias=.14;key.shadow.camera.near=1;parent.add(key,key.target);
+  parent.userData.disposeFixtureShadow=()=>key.shadow.dispose();
+  const world=new T.Vector3();
+  return (time,focusX,dusk=0,bounce)=>{
+    let first,second,d1=Infinity,d2=Infinity;
+    for(const source of sources){
+      const x=source.position.x;
+      if(flames){
+        const wave=Math.sin(time*6.4+x)+.48*Math.sin(time*11.2-x);
+        source.scale.set(1-.07*wave,1+.10*wave,1);source.rotation.z=.065*wave;
+      }
+      const d=Math.abs(x-focusX);
+      if(d<d1){second=first;d2=d1;first=source;d1=d;}
+      else if(d<d2){second=source;d2=d;}
+    }
+    lights.forEach((light,i)=>{
+      const source=i===0?first:second;
+      light.position.copy(source.position);
+      light.position.y+=flames?2.6:0;light.position.z+=2;
+      light.intensity=flames?1900*source.scale.y:280+1250*dusk;
+      if(bounce){
+        light.getWorldPosition(world);
+        bounce[i].set(world.x,world.y-10,world.z+14,flames?.88:.1+.85*dusk);
+      }
+      if(i===0){key.position.copy(light.position);key.target.position.copy(light.position);
+        key.target.position.y-=26;key.target.position.z+=32;key.intensity=(flames?2900*source.scale.y:400+2200*dusk)*T.MathUtils.smoothstep(d2-d1,0,25);}
+    });
+  };
+}
 export function lanternGallery(g,room,theme){
-  const underground=['palace','cave','cellar'].includes(theme);
-  const domestic=theme==='house'||theme==='town';
-  if(!underground&&!domestic)return;
-  const metal=group(g),lamps=group(g);
+  const street=theme==='town';
+  if(!street&&!['house','cellar','palace'].includes(theme))return;
+  if(theme==='palace'&&room.slot===0&&room.backgroundcolor!=='#000000')return;
+  const metal=group(g),lamps=group(g),sources=[];
   for(let x=74;x<room.widthPx;x+=151){
     const col=Math.floor(x/16);
     let row=room.height-1;
@@ -45,20 +104,27 @@ export function lanternGallery(g,room,theme){
     const clearance=(row-ceiling-1)*16;
     if(clearance<19)continue;
     const height=Math.min(42,clearance-4),y=ground+height,z=-5;
-    const ink=theme==='cave'?'#77c7bf':'#f2bb78';
+    if(!street){
+      // House shell faces are at -47. The palace masonry and cellar
+      // lining have nearer printed faces. Embed the back of the fitting.
+      const wallZ=theme==='house'?-46.7:theme==='cellar'?-36.8:-37.8;
+      sources.push(wallTorch(g,x,ground+Math.max(4,Math.min(38,clearance-24)),wallZ));continue;
+    }
+    const ink='#f2bb78';
     line(metal,x-4,ground,x-4,y+6,z,theme==='town'?1.3:.82,'#725741');
     box(metal,x-4,ground+.85,z,3.2,1.7,3,'#8b745b');
     finish(line(metal,x-4,y+5,x+1,y+5,z,.8,'#a17a50'),'iron','#685d51');
     line(metal,x+1,y+5,x+1,y+2,z,.51,'#bf915e');
     const a=group(metal,x+1,y,z);
     finish(shape(a,[[-3,0],[0,2.1],[3,0],[2.3,-1],[-2.3,-1]],'#6c5350',0,1),'brass','#b29161');
+    sources.push(group(g,x+1,y-2.8,z+.4));
     const lamp=diamond(a,0,-2.8,.15,1.9,2.8,ink);
     lamp.material=lanternInk(ink);
     for(const sign of [-1,1])line(a,sign*2.4,-.3,sign*1.4,-5.1,1.2,.35,'#896d51');
     box(a,0,-5.1,.7,3.3,.65,1.2,'#745c43');
     shaft(lamps,x+1,y-3,z+1,9,height+2,3,ink,.52);
   }
-  batch(metal);
+  batch(metal);return fixtureLights(g,sources,!street);
 }
 const lanternMaterials=new Map();
 function lanternInk(ink){

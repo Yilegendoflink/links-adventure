@@ -1,5 +1,5 @@
 import {finish,hangingCloth} from './accent-materials.js';
-import {chapelLight} from './practical-light.js';
+import {chapelLight,wallTorch,fixtureLights} from './practical-light.js';
 import {astrolabe} from './astrolabe.js';
 import * as T from 'three';
 import {group,mesh,shape,box,disc,line,diamond,batch} from './card.js';
@@ -135,19 +135,12 @@ export function palace(scene){
   for(const x of [-376,376]){
     arch(hall,x,0,24,38,-5,cream);arch(hall,x,0,20,35,-3,ochre);arch(hall,x,0,16.6,32.7,-1.5,'#4e4850');
   }
-  const flames=[];
-  for(const x of [-42,14,-126,125,-232,232,-341,341]){
-    const z=-3;
-    box(hall,x,1.2,z,5,2.4,5,ochre);box(hall,x,8.1,z,1.5,13,1.5,'#986a40');
-    finish(mesh(hall,new T.CylinderGeometry(3.5,1.1,3.5,12),gold,x,15.5,z),'brass','#c49554');
-    finish(mesh(hall,new T.CylinderGeometry(3.8,3.7,.72,12),gold,x,17,z),'brass','#edca7a');
-    const f=group(scene,x,17,z);
-    shape(f,[[-2.4,1],[-2,5],[.7,9],[.5,5.4],[2.3,6.6],[2.6,2],[1,0],[-.9,-.5]],'#d97a35',0,.5);
-    const core=shape(f,[[-1.1,1],[-.7,3.2],[.6,5],[1.2,2.6],[1,1]],'#ffdd78',.6);
-    core.material=new T.MeshBasicMaterial({color:0xffe095});
-    const lamp=new T.PointLight(0xff933d,330,49);lamp.position.set(0,3,2);f.add(lamp);
-    flames.push({f,lamp});
+  // The central pair bolts to the front of the two piers flanking the dais.
+  const sconces=[];
+  for(const x of [-324,-252,-180,-108,-58,16,108,180,252,324]){
+    sconces.push(wallTorch(scene,x,35,-19.4));
   }
+  const illuminate=fixtureLights(scene,sconces);
   batch(hall);chapelLight(scene);
   // Project the pane artwork onto the aisle, carpet and raised steps.
   const projectors=Array.from({length:4},()=>{
@@ -156,7 +149,7 @@ export function palace(scene){
   });
   const turnSeal=astrolabe(scene,-21,59,-20.8,15.6);
   let lastX;
-  return (t,viewerX=0)=>{
+  return (t,viewerX=0,bounce)=>{
     turnSeal(t);
     if(lastX!==viewerX){
       const nearest=windows.slice().sort((a,b)=>Math.abs(a.x-viewerX)-Math.abs(b.x-viewerX));
@@ -166,9 +159,6 @@ export function palace(scene){
       });
       lastX=viewerX;
     }
-    flames.forEach(({f,lamp},i)=>{
-      const sway=Math.sin(t*5+i)+.45*Math.sin(t*11.3+i*2);
-      f.rotation.z=.058*sway;lamp.intensity=360+50*sway;
-    });
+    illuminate(t,viewerX,0,bounce);
   };
 }
