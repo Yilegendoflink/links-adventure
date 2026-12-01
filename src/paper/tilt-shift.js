@@ -53,6 +53,12 @@ export class TiltShift {
             }
             col/=weight;
           }
+          // An optical vignette and warm highlight shoulder bind the ink plates to their diorama.
+          vec2 lensUv=(screenUv-.5)*vec2(1.13,.94);
+          float edge=smoothstep(.22,.76,length(lensUv));
+          float luma=dot(col,vec3(.2126,.7152,.0722));
+          col*=mix(vec3(1.025,1.015,1.),vec3(.82,.86,.91),edge);
+          col+=vec3(.024,.016,.005)*smoothstep(.35,.88,luma);
           gl_FragColor=vec4(col,1.);
           gl_FragDepth=sceneDepth;
           #include <colorspace_fragment>
@@ -68,7 +74,7 @@ export class TiltShift {
     const distance=-this.focus.z;
     this.focus.applyMatrix4(camera.projectionMatrix);
     u.lens.value.set(camera.near,camera.far,distance,this.focus.y*.5+.5);
-    u.pixel.value.set(1/t.width,1/t.height);u.radius.value=Math.min(20,t.height*.016);
+    u.pixel.value.set(1/t.width,1/t.height);u.radius.value=Math.min(13,t.height*.010);
     renderer.setRenderTarget(t);
     try{renderer.render(scene,camera);}finally{renderer.setRenderTarget(null);}
     this.pass.render(renderer);

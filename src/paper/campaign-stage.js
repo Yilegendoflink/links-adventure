@@ -1,3 +1,5 @@
+import {bossTheatre} from './boss-theatre.js';
+import {StageMotion,lightScene} from './stage-motion.js';
 import {headLamp,aimHeadLamp} from './head-lamp.js';
 import {frameStage} from './camera.js';
 import {TiltShift} from './tilt-shift.js';
@@ -39,6 +41,7 @@ export class CampaignStage extends Stage{
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;
     this.theatre=new T.Scene();this.lens=new T.PerspectiveCamera(31,1,.5,1200);this.theatre.fog=new T.Fog('#a9b6b0',180,350);
     this.ambient=new T.HemisphereLight('#fff9eb','#a99ca6',1.35);this.theatre.add(this.ambient);
+    this.motion=new StageMotion(this.theatre);
     this.headLamp=headLamp(this.theatre);
     this.practical=new T.PointLight('#ffc082',0,135,2);this.theatre.add(this.practical);
     const key=this.key=new T.DirectionalLight('#fff0da',2.1);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
@@ -87,6 +90,9 @@ export class CampaignStage extends Stage{
       const backdrop=roomBackdrop(this.roomGroup,this.drawingRoom,theme,side,this.streetDoors,this.stock);
       this.lifts=side.actors.filter(a=>a.kind==='elevator').map(a=>new ChainLift(this.roomGroup,a,room));
       this.lockedDoors=side.actors.filter(a=>a.kind==='locked_door').map(a=>new LockedPalaceDoor(this.roomGroup,a));
+      this.animateBoss=bossTheatre(this.roomGroup,side);
+      this.skyDusk=backdrop.userData.dusk;
+      this.animateSet=backdrop.userData.animateSet;
       this.streetWater=backdrop.userData.water;
       this.interiorLamp=backdrop.userData.lampPosition;
     }
@@ -147,12 +153,11 @@ export class CampaignStage extends Stage{
     const hall=ending||theme==='north-castle';
     if(!ending)this.endingPage.hidden=true;
     if(state.interlude){
-      skyStrength.value=0;
-      const scale=Math.min(w/256,h/208);
-      this.renderer.setViewport(0,0,w,h);this.renderer.clear();
-      this.renderer.setViewport((w-scale*256)/2,(h-scale*208)/2,scale*256,scale*208);
-      super.draw(state,room);this.renderer.setViewport(0,0,w,h);return;
-    }
+      this.endingPage.classList.add('interlude-print');
+      this.endingPage.dataset.scene=state.interlude;
+      const caption=state.interlude==='revive'?state.profile.name+'　·　余命 '+state.profile.lives:'游戏结束　·　加农归来';
+      this.endingPage.textContent=caption;this.endingPage.hidden=false;
+    }else this.endingPage.classList.remove('interlude-print');
     skyStrength.value=world ? .58 : 0;this.renderer.setViewport(0,0,w,h);this.hall.visible=hall;this.land.visible=world;this.roomGroup.visible=!world&&!hall&&!dark;
     this.figures.begin();
     const hasImpacts=this.paperImpacts.draw(mode==='side'?side:null);
@@ -160,7 +165,7 @@ export class CampaignStage extends Stage{
     this.beams.root.visible=!world;
     const aspect=w/h;
     let x,y,z,viewH;
-    this.ambient.intensity=1.4;this.key.intensity=2.25;this.practical.intensity=0;
+    this.ambient.intensity=1.4;this.key.intensity=2.25;this.practical.intensity=0;this.practical.color.setHex(0xffc082);
     const stoneLight=theme==='palace'||theme==='cellar';
     this.key.color.setHex(stoneLight?0xf6f5ff:0xfff0da);
     this.ambient.color.setHex(stoneLight?0xf1f4ff:0xfff9eb);
@@ -185,13 +190,15 @@ export class CampaignStage extends Stage{
     }else{
       if(!hall&&!dark){
         this.roomSet(room,side,theme);
+        this.animateBoss?.(side.tick,this.motion.motionQuery.matches);
+        this.animateSet?.(this.motion.motionQuery.matches?0:side.tick/60);
         if(this.streetWater)this.streetWater.material.uniforms.time.value=side.tick/60;
       }
       const townSky={town:townSkyColor(side?.townId),house:'#a29278',cellar:'#536469'};
       this.theatre.background=new T.Color(hall?'#cdbda4':dark?'#000000':theme==='palace'?(side.slot===0?'#b5c9d4':'#535e5c'):theme==='cave'?'#363646':townSky[theme]??outdoorColors[theme]?.sky??room.backgroundcolor);
       if(!hall&&!dark){
         const sky=skyInk(this.drawingRoom.backgroundcolor);
-        this.theatre.background.lerp(sky,theme==='town'?.45:.89);
+        this.theatre.background.lerp(sky,outdoorColors[theme]||theme==='town'?.14:.67);
       }
       if(dark){this.ambient.intensity=0;this.key.intensity=0;}
       else if(!hall&&this.interiorLamp){
@@ -203,7 +210,12 @@ export class CampaignStage extends Stage{
       if(hall){
         this.fire((side?.tick??state.endingFrame??0)/60,(side?.hero.x??384)-this.hall.position.x);
         this.ambient.intensity=.83;this.key.intensity=1.55;
-        if(ending)this.drawEnding(state.endingFrame);
+        if(ending){
+          this.drawEnding(state.endingFrame);
+          const wake=T.MathUtils.smoothstep(state.endingFrame,54,225);
+          this.practical.position.set(382,-136,6);this.practical.color.set('#ffdb88');
+          this.practical.intensity=100+800*wake;
+        }
         else{
           const l=this.lib.scenes.ending.sleepingLayer;
           this.figures.sprite('sleeping',l,{x:0,y:16,width:32,height:9},363,-160,{z:-13});
@@ -228,12 +240,18 @@ export class CampaignStage extends Stage{
       x=T.MathUtils.clamp(capture?.focusX??side?.hero.x??384,half,(room?.widthPx??768)-half)+cameraKick(side);
       y=-T.MathUtils.clamp((side?.hero.y??176)-34,viewH/2,208-viewH/2);z=-2;
     }
+    const climate=world?travel.region:ending?'north-castle':theme;
+    const time=(world?travel.clock:ending?state.endingFrame:side.tick)/60;
+    if(!dark)lightScene(this,climate,context?.palaceId,travel.clock,world||outdoorColors[theme]||theme==='town');
+    this.motion.atmosphere(climate,x,y,z,time,world,dark,capture?.atlas);
+    this.motion.hero(side,this.figures.meshes.get('link'),!world&&!dark&&!ending&&!capture);
     if(capture?.atlas){
       this.drawAtlasRoom(room);
       return;
     }
     const lens=this.lens;
-    const distance=frameStage(lens,x,y,z,viewH,aspect,world);
+    const establishing=!world&&!ending&&!dark&&!capture&&!this.motion.motionQuery.matches?Math.max(0,1-side.tick/46)**3:0;
+    const distance=frameStage(lens,x,y+establishing*3,z,viewH*(1+establishing*.065),aspect,world);
     this.theatre.fog.color.copy(this.theatre.background);
     this.theatre.fog.near=distance+(world?-25:6);this.theatre.fog.far=distance+(world?165:theme==='town'?225:125);
     this.key.target.position.set(x,y,z);
@@ -282,7 +300,7 @@ export class CampaignStage extends Stage{
     if(t<360){
       figure('ending-princess',t<225?c.sleepingLayer:c.awakeLayer,363,-160,-13);
       figure('ending-hero',c.raised,385,-176,3);
-      if(t>54)figure('ending-relic',c.triforce,385,-145,4);
+      if(t>54){const lift=T.MathUtils.smoothstep(t,54,138);figure('ending-relic',c.triforce,385,-145+lift*9+Math.sin(t/24)*.8,4);}
     }else{
       figure('ending-friends-link',c.link,352,-176,3);
       figure('ending-friends-zelda',c.zelda,372,-176,3);

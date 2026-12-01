@@ -31,3 +31,29 @@
   #hud .hud-level b,#hud .hud-keys b{font-size:18px}
 }
 .paper-ending-page{position:absolute;z-index:3;right:3%;top:17%;max-width:44%;max-height:78%;overflow:auto;white-space:pre-line;text-align:center;padding:.7em 1.1em;background:#eadcc3;color:#453b38;border:double 4px #a38b69;box-shadow:3px 5px 0 #44383165;font:600 clamp(11px,1.9vmin,21px)/1.4 Georgia,serif}
+.paper-campaign #hud {
+  padding:7px 14px 8px 12px;
+  background:linear-gradient(96deg,#182a30ed 0%,#243941e3 74%,#223941bf 97%,transparent 98%);
+  border-left:3px solid #c59a5d;
+  filter:drop-shadow(1px 3px 1px #26303855);
+}
+#hud .vital meter,#hud .vital meter::-webkit-meter-bar{border-radius:1px}
+@media(max-width:720px),(pointer:coarse){.paper-campaign #hud{width:calc(100% - 26px);padding:5px 8px}}
+.paper-ending-page.interlude-print {
+  inset:0;display:grid;place-content:center;justify-items:center;gap:1em;
+  width:100%;max-width:none;max-height:none;height:100%;margin:0;
+  background:radial-gradient(ellipse,#273e44ee,#101c29f9);
+  border:double 6px #ae9361;outline:1px solid #ebc88b;outline-offset:-16px;
+  color:#f5deb0;font:600 clamp(18px,4vmin,42px)/1.3 Georgia,"Microsoft YaHei",serif;
+  text-shadow:0 2px #644a36;pointer-events:none;
+}
+.paper-ending-page.interlude-print::before{
+  content:"";width:clamp(80px,20vmin,220px);aspect-ratio:1;
+  background:conic-gradient(from -30deg at 50% 47%,#ffdd90 0 60deg,#9c774c 60deg 180deg,#d2a664 180deg);
+  clip-path:polygon(50% 3%,99% 90%,1% 90%,25% 47%,50% 90%,75% 47%,25% 47%);
+}
+.paper-ending-page.interlude-print[data-scene="gameover"]{
+  background:radial-gradient(ellipse,#69434aee,#241b2bf9);border-color:#b77d64;
+}
+.paper-ending-page.interlude-print[data-scene="gameover"]::before{transform:rotate(180deg);filter:saturate(.55)}
+.paper-ending-page[hidden]{display:none}

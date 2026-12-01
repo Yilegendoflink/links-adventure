@@ -31,7 +31,7 @@ const saveLibrary=el('save-library');
 const loadingProgress=new LoadingProgress(el('screen-message'));
 const viewToggle=el('view-toggle'),renderStages=new Map();
 const levelOffer=el('level-offer');
-let paperView=new URLSearchParams(location.search).get('paper')==='1';
+let paperView=new URLSearchParams(location.search).get('paper')!=='0';
 const scroll=interactionScroll(el('screen'));
 const worldAtlas=mountWorldAtlas(el('display'),closeWorldAtlas);
 const guide=document.createElement('p');guide.id='route-guide';guide.className='helper';guide.hidden=true;el('panel-park').append(guide);
