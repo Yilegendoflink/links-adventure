@@ -1,5 +1,5 @@
 import {atlasPose} from './link-poses.js';
-import {hitAppearance} from './hit-feedback.js';
+import {hitAppearance,roomDefeats} from './hit-feedback.js';
 import {family} from './side-actors.js';
 import {enemyPose,meleeStrike} from './combat-boxes.js';
 export function deelerParts(frame){
@@ -16,7 +16,7 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,roomModel
     if(side.reward){const l=library.scenes.ending.triforce;sprite("triforce-reward",{image:l.image,frameWidth:l.width,frameHeight:l.height,columns:1},0,side.reward.x,side.reward.y,{z:5});}
     if(side.heldItem)sprite('raised-item',lib.items,side.heldItem.id,h.x,h.y-32,{z:5});
     side.items?.forEach((item,i)=>{if(!item.taken&&!item.dead && lib.items?.frames[item.id])sprite('item'+i,lib.items,item.id,item.x,item.y);});
-    side.actors.forEach((a,i)=>{
+    function drawActor(a,i,sprite,tick){
       if(a.dead || a.hidden || a.invisible || a.kind==='locked_door' || (roomModels&&a.kind==='elevator'))return;
       const hit=hitAppearance(side,a),x=a.x+(hit?.offset??0),white=hit?.white;
       if(a.drawHero){
@@ -27,12 +27,14 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,roomModel
       const sheet=lib.actors[style];
       const atlas=sheet.frames[a.id];
       if(atlas){
-        const poses=atlas.poses;let frame=poses?.length?poses[Math.abs(a.frame??0)%poses.length]:atlas;
+        const poses=atlas.poses;
+        const shieldedPose=poses?.length===4&&a.kind!=='moblin_small'&&(a.behavior==='guard'||(a.kind==='rebonack'&&a.stage==='onFoot'));
+        let frame=poses?.length?poses[shieldedPose?(a.armorLow?2:0)+(Math.abs(a.frame??0)&1):Math.abs(a.frame??0)%poses.length]:atlas;
         if(a.behavior==='thread'&&frame.height>16){
           const {body,silk}=deelerParts(frame);frame=body;
           const spacing=Math.floor((a.y-a.originY)/3);
           if(a.phase!==3&&spacing>0)for(let j=0;j<3;j++)
-            sprite('silk'+i+'/'+j,sheet,silk,x,a.originY+j*spacing+((side.tick&1)?0:spacing>>1),{z:1});
+            sprite('silk'+i+'/'+j,sheet,silk,x,a.originY+j*spacing+((tick&1)?0:spacing>>1),{z:1});
         }
         if(a.kind==='geldarm'){
           const extent=a.extension??64,headY=a.y-(extent+8);
@@ -42,7 +44,7 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,roomModel
             const dy=j*Math.floor(extent/5)+Math.min(j,extent%5);
             sprite('segment'+i+'/'+j,sheet,body,x,headY+dy+16,{z:1,white});
           }
-          sprite('actor'+i,sheet,{...frame,height:16},x,headY+16,{flip:Boolean(side.tick&16),white});
+          sprite('actor'+i,sheet,{...frame,height:16},x,headY+16,{flip:Boolean(tick&16),white});
           return;
         }
         const crop=a.hostile&&a.behavior!=='helmet'?enemyPose(a,family(side.group),side.palaceId):null;
@@ -51,21 +53,33 @@ export function drawSideCast(library,side,style,sprite,blueSword=false,roomModel
         const sx=x+(strike?d*2:0);
         sprite('actor'+i,sheet,frame,sx+(crop?.[4]??0),a.y+(crop?.[5]??0),{flip:(atlas.facesLeft||a.hostile)?a.facing>0:a.facing<0,white});
         if(strike){
-          const proj=lib.projectiles?.frames[strike.kind];
+          const strikeArt=strike.kind==='club'?'mace':strike.kind;
+          const proj=lib.projectiles?.frames[strikeArt];
           const wsheet=proj?lib.projectiles:lib.weapons;
-          const wf=proj?animationFrame(proj,side.tick):lib.weapons?.frames[strike.kind]??lib.weapons?.frames.sword;
-          const leftArt=['spear','sword','arrow','bolt'].includes(strike.kind);
-          const wy=strike.kind==='spear'?strike.y+3:strike.y+4;
+          const wf=proj?animationFrame(proj,tick):lib.weapons?.frames[strikeArt]??lib.weapons?.frames.sword;
+          const leftArt=['spear','sword','arrow','bolt'].includes(strikeArt);
+          const wy=strikeArt==='spear'?strike.y+3:strike.y+4;
           if(wsheet&&wf)sprite('strike'+i,wsheet,wf,strike.x,wy,{flip:leftArt?a.facing>0:a.facing<0,z:4});
         }else if(!a.hit&&(a.kind==='moblin'&&(a.state81===1||a.state81===3)||a.kind==='moblin_blue'&&a.state81===3)){
           const spear=lib.projectiles?.frames.spear;
-          if(spear)sprite('strike'+i,lib.projectiles,animationFrame(spear,side.tick),x+d*6,a.y-(a.state81===3?7:17),{flip:a.facing>0,z:4});
+          if(spear)sprite('strike'+i,lib.projectiles,animationFrame(spear,tick),x+d*6,a.y-(a.state81===3?7:17),{flip:a.facing>0,z:4});
         }else if(!a.hit&&a.kind==='horsehead'&&a.state81===1){
-          const club=lib.weapons?.frames.club??lib.projectiles?.frames.club;
-          const csheet=lib.weapons?.frames.club?lib.weapons:lib.projectiles;
-          if(csheet&&club)sprite('strike'+i,csheet,club,x+d*4,a.y-38,{flip:a.facing<0,z:4});
+          const club=lib.projectiles?.frames.mace;
+          if(club)sprite('strike'+i,lib.projectiles,animationFrame(club,tick),x+d*4,a.y-38,{flip:a.facing<0,z:4});
         }
       }
+    }
+    side.actors.forEach((a,i)=>drawActor(a,i,sprite,side.tick));
+    roomDefeats(side).forEach((defeat,i)=>{
+      const age=side.tick-defeat.tick,hold=defeat.actor.boss?8:5;
+      const t=Math.max(0,(age-hold)/(defeat.actor.boss?14:10));
+      if(age<0||t>=1||side.dark)return;
+      const scale=1-t*t;
+      drawActor(defeat.actor,'-defeat'+i,(key,sheet,frame,x,y,opts={})=>{
+        sprite(key,sheet,frame,defeat.x+(x-defeat.x)*scale+(defeat.quiet?0:3*t*defeat.direction),
+          defeat.y+(y-defeat.y)*scale-(defeat.quiet?0:3*t),
+          {...opts,scale,white:!defeat.quiet&&age<3});
+      },defeat.tick);
     });
     const hit=hitAppearance(side,h),x=h.x+(hit?.offset??0),opts={z:4,white:hit?.white};
     if(side.effects.fairy&&showFairy){sprite('fairy-link',library.manifest.actors,8+((side.tick>>3)&1),x,h.y,opts);}

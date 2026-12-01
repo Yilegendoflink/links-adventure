@@ -13,7 +13,8 @@ import {darkLinkSpinArea,darkLinkSpinHits} from '../src/native/dark-link-combat.
 import {DarkLinkEffects} from '../src/native/dark-link-effects.js';
 import {attackWarnings,attackWarningTicks,beginEnemyWindup,rebonackCanFire,restoreAttackWarnings} from '../src/native/attack-cues.js';
 import {AttackFlashes} from '../src/native/attack-flashes.js';
-import {roomHits} from '../src/native/hit-feedback.js';
+import {ImpactBursts} from '../src/native/impact-burst.js';
+import {roomHits,roomDefeats} from '../src/native/hit-feedback.js';
 import {castSpell} from '../src/native/progression.js';
 import {stepWorld,travelPosition} from '../src/native/world.js';
 import {RoomCompiler} from './native-assets/room-compiler.mjs';
@@ -918,10 +919,29 @@ for(const release of [55,72]){
   helm2.x=sd.cameraX+400;
   stepSide(sd,p2BossRoom,pr,{},p2Sh.frames);
   assert.equal(bosses().length,1,'restored floating_helmet despawn does not duplicate Helmethead');
+  assert.equal(roomDefeats(sd).length,0,'leaving the screen does not play a defeat');
   // Defeating Helmethead drops a key and permanently prevents respawn on re-entry.
   boss.hp=0;
   stepSide(sd,p2BossRoom,pr,{},p2Sh.frames);
   stepSide(sd,p2BossRoom,pr,{},p2Sh.frames);
+  const defeats=roomDefeats(sd).filter(d=>d.actor.key===boss.key);
+  assert.equal(defeats.length,1,'one lethal blow records one defeat even on consecutive updates');
+  assert.equal(defeats[0].actor.dead,false,'last visible pose remains drawable after defeat');
+  const replay={...sd,tick:sd.tick};
+  assert.equal(roomDefeats(replay).length,0,'restoring room data does not replay old deaths');
+  const originalTick=sd.tick,burst=new ImpactBursts(new Group());
+  const visibleRemnants=()=>{
+    const remnants=[];
+    drawSideCast(library,sd,'palace-2',(key)=>{if(key.includes('-defeat'))remnants.push(key)});
+    return remnants;
+  };
+  assert.ok(visibleRemnants().length,'final boss sprite remains visible just after the kill');
+  sd.tick=defeats[0].tick+24;
+  assert.equal(visibleRemnants().length,0,'defeated sprite clears before the last fragments');
+  assert.ok(burst.draw(sd),'fragments remain after the sprite contracts');
+  sd.tick=defeats[0].tick+defeats[0].duration;
+  assert.equal(burst.draw(sd),false,'all defeat fragments expire on the simulation clock');
+  sd.tick=originalTick;
   assert.ok(pr.defeatedBosses[boss.key],'defeating Helmethead records defeatedBosses');
   assert.ok(sd.items.some(it=>it.id===8&&it.key===boss.key+':key'),'defeating Helmethead drops the boss key');
   assert.equal(sd.spawns[boss.spawnIndex].permanentlyDead,true,'Helmethead spawn slot is permanently dead');
@@ -956,6 +976,110 @@ for(const release of [55,72]){
   updateActor(bigBubble,sdGp,gpRoom,prGp,gpSh.frames);
   const twin=sdGp.actors.find(a=>a.generated&&a.kind==='bubble');
   assert.ok(twin&&!twin.dead,'generated child enemy is not born dead when room actor index N was collected');
+}
+
+// Regression 15: NES combat/AI/sprite parity (no 48f enemy i-frames, Stalfos unshielded, shield high/low sprites,
+// Guma mace, Lizalfos Rock throw, Geldarm body retract, Mau vertical oscillation, Barba middle pit + spaced fire,
+// Rebonack on-foot melee, Horsehead mace art, Thunderbird awake vulnerability).
+{
+  const p2Sh=catalog.actors['palace-2'],p2Rm={...testRoom,group:'palaces-1-2-5',style:'palace-2'};
+  const pr=createProfile('校验');
+  const sd=createSide(p2Rm,{group:'palaces-1-2-5',palaceId:2,townId:0,visuals:p2Sh.frames},pr);
+  // 1) Consecutive sword swings hit immediately even while e.hit > 0, and Stalfos never blocks standing front slash.
+  const stalfos=makeActor({id:31,x:130,y:144},0,sd,p2Rm,pr,p2Sh.frames);
+  stalfos.facing=-1;stalfos.af=1;sd.actors=[stalfos];
+  sd.hero.x=114;sd.hero.y=176;sd.hero.facing=1;sd.hero.crouch=false;
+  const startHp=stalfos.hp;
+  Object.assign(sd.hero,{attack:43,attackLow:false,swing:1,recoil:0,strike:'forward',vy:0,vx:0,invincible:99});
+  stepSide(sd,p2Rm,pr,{},p2Sh.frames);
+  assert.ok(stalfos.hp<startHp,'Stalfos takes standing front sword hit without phantom shield');
+  const hpAfterFirst=stalfos.hp;
+  assert.ok(stalfos.hit>0,'first hit starts hit-stun timer');
+  Object.assign(sd.hero,{attack:43,attackLow:false,swing:2,recoil:0,strike:'forward',vy:0,vx:0,invincible:99});
+  stepSide(sd,p2Rm,pr,{},p2Sh.frames);
+  assert.ok(stalfos.hp<hpAfterFirst,'second sword swing hits immediately during hit-stun instead of waiting 48 frames');
+
+  // 2) High/low shield sprites differ and cast.js selects pose 0/1 (high) vs pose 2/3 (low).
+  const ik=makeActor({id:24,x:140,y:144},1,sd,p2Rm,pr,p2Sh.frames);
+  ik.facing=-1;ik.frame=0;sd.actors=[ik];
+  assert.equal(p2Sh.frames[24].poses.length,4,'Iron Knuckle exports 4 poses (high + low shield)');
+  const drawnPose=armorLow=>{
+    ik.armorLow=armorLow;
+    let chosen=null;
+    drawSideCast(library,sd,'palace-2',(key,sheet,frame)=>{if(key==='actor0')chosen=frame;});
+    return chosen;
+  };
+  assert.deepEqual(drawnPose(false),p2Sh.frames[24].poses[0],'high shield renders pose 0');
+  assert.deepEqual(drawnPose(true),p2Sh.frames[24].poses[2],'low shield renders pose 2');
+
+  // 3) Horsehead windup and swing draw mace sprite instead of missing club/Link sword.
+  const hh=makeActor({id:32,x:140,y:128},2,sd,p2Rm,pr,p2Sh.frames);
+  hh.facing=-1;hh.hit=0;sd.actors=[hh];
+  for(const st of [1,2]){
+    hh.state81=st;
+    let strikeFrame=null;
+    drawSideCast(library,sd,'palace-2',(key,sheet,frame)=>{if(key==='strike0')strikeFrame=frame;});
+    assert.ok(strikeFrame,'Horsehead state81='+st+' renders mace strike sprite');
+  }
+
+  // 4) Guma throws arcing mace; Mau oscillates both down and up.
+  const guma=makeActor({id:30,x:160,y:144},3,sd,p2Rm,pr,p2Sh.frames);
+  sd.actors=[guma];sd.shots=[];guma.af=0;
+  for(let t=0;t<40;t++){sd.tick=t;updateActor(guma,sd,p2Rm,pr,p2Sh.frames);}
+  assert.ok(sd.shots.some(s=>s.kind==='mace'&&s.gravity),'Guma throws gravity mace');
+
+  const mau=makeActor({id:28,x:160,y:96},4,sd,p2Rm,pr,p2Sh.frames);
+  sd.actors=[mau];
+  let sawDown=false,sawUp=false;
+  for(let t=0;t<256;t++){
+    sd.tick=t;updateActor(mau,sd,p2Rm,pr,p2Sh.frames);
+    if((mau.af&0x40)!==0){if(mau.vy16>0)sawDown=true;if(mau.vy16<0)sawUp=true;}
+  }
+  assert.ok(sawDown&&sawUp,'Mau oscillates vertically both down and up');
+
+  // 5) East Hyrule: Lizalfos Rock throws rock; all 3 Lizalfos colors have 4 shield poses & guard behavior.
+  const eSh=catalog.actors['east-hyrule'],eRm={...testRoom,group:'east-hyrule',style:'east-hyrule'};
+  const sdE=createSide(eRm,{group:'east-hyrule',palaceId:0,townId:0,visuals:eSh.frames},pr);
+  for(const id of [26,27,28]){
+    assert.equal(eSh.frames[id].poses.length,4,'Lizalfos id='+id+' exports 4 shield poses');
+    assert.equal(makeActor({id,x:140,y:144},0,sdE,eRm,pr,eSh.frames).behavior,'guard','Lizalfos id='+id+' is a guard');
+  }
+  const lr=makeActor({id:29,x:160,y:64},0,sdE,eRm,pr,eSh.frames);
+  lr.af=3;lr.waitTimer=0x30;lr.state81=1;lr.throwWait=0;sdE.actors=[lr];sdE.shots=[];
+  updateActor(lr,sdE,eRm,pr,eSh.frames);
+  assert.ok(sdE.shots.some(s=>s.kind==='rock'&&s.gravity),'Lizalfos Rock throws rock');
+
+  // 6) West Hyrule: Geldarm retracts when its body is hit.
+  const wSh=catalog.actors['west-hyrule'],wRm={...testRoom,group:'west-hyrule',style:'west-hyrule'};
+  const sdW=createSide(wRm,{group:'west-hyrule',palaceId:0,townId:0,visuals:wSh.frames},pr);
+  const geldarm=makeActor({id:32,x:140,y:88},0,sdW,wRm,pr,wSh.frames);
+  sdW.actors=[geldarm];sdW.hero.x=130;sdW.hero.y=160;sdW.hero.facing=1;sdW.hero.crouch=false;
+  Object.assign(sdW.hero,{attack:43,attackLow:false,swing:1,recoil:0,strike:'forward',vy:0,vx:0,invincible:99});
+  stepSide(sdW,wRm,pr,{},wSh.frames);
+  assert.equal(geldarm.af,0,'hitting Geldarm body triggers retraction');
+  for(let t=0;t<10;t++)updateActor(geldarm,sdW,wRm,pr,wSh.frames);
+  assert.ok(geldarm.extension<64,'Geldarm retracts after body hit');
+
+  // 7) Barba visits middle pit (1) and fires 3 spaced fireballs instead of 8-shot spam.
+  const p6Sh=catalog.actors['palace-6'],p6Rm={...testRoom,group:'palaces-3-4-6',style:'palace-6'};
+  const sd6=createSide(p6Rm,{group:'palaces-3-4-6',palaceId:6,townId:0,visuals:p6Sh.frames},pr);
+  const barba=makeActor({id:33,x:140,y:144},0,sd6,p6Rm,pr,p6Sh.frames);
+  sd6.actors=[barba];
+  const pitsSeen=new Set();
+  for(let t=0;t<40;t++){
+    barba.pitState=0;barba.waitTimer=0;sd6.tick=t;sd6.random=[t,t,t,t,t,t,t,t,t];
+    updateActor(barba,sd6,p6Rm,pr,p6Sh.frames);
+    pitsSeen.add(barba.pit);
+  }
+  assert.ok(pitsSeen.has(1),'Barba can emerge from the middle pit');
+  barba.pitState=2;barba.waitTimer=0x60;sd6.shots=[];
+  for(let t=0;t<0x60;t++){sd6.tick=t;updateActor(barba,sd6,p6Rm,pr,p6Sh.frames);}
+  assert.equal(sd6.shots.filter(s=>s.kind==='fire').length,3,'Barba fires 3 spaced fireballs per emergence');
+
+  // 8) Rebonack on foot has melee sword strike and 4 shield poses.
+  const p3Sh=catalog.actors['palace-3'];
+  assert.equal(p3Sh.frames[10].poses.length,4,'Rebonack on foot (id 10) exports 4 shield poses');
+  assert.equal(meleeStrike({kind:'rebonack',stage:'onFoot',facing:-1,x:140,y:160,state81:2})?.kind,'sword','Rebonack on foot has sword melee hitbox');
 }
 
 console.log(idsSeen.size+' actors, '+hits+' hit checks, '+poses+' poses, '+sourcesSeen.size+' sources, '+spawnVerified+' spawns, '+cpuCases.length+' CPU traces passed.');
