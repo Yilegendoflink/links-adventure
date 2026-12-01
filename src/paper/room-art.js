@@ -84,21 +84,37 @@ function masonryTexture(dark){
 const masonry={brick:masonryTexture(false),mortar:masonryTexture(true)};
 // Broad folds and a broken mineral seam run in room coordinates. Adjacent
 // earth tiles form a single bank instead of repeating one texture per block.
+// Use a mipmapped, repeating grain plate. Hashing individual fragments
+// gives a moving camera a different unfiltered speckle at each subpixel.
+const grainSize=128,grains=new Uint8Array(grainSize*grainSize);
+let grainSeed=947;
+for(let i=0;i<grains.length;i++){
+  grainSeed=(Math.imul(grainSeed,1664525)+1013904223)>>>0;
+  grains[i]=grainSeed>>>24;
+}
+const soilGrain=new T.DataTexture(grains,grainSize,grainSize,T.RedFormat);
+soilGrain.wrapS=soilGrain.wrapT=T.RepeatWrapping;soilGrain.generateMipmaps=true;
+soilGrain.magFilter=T.LinearFilter;soilGrain.minFilter=T.LinearMipmapLinearFilter;soilGrain.needsUpdate=true;
 const earthPaper=new T.MeshLambertMaterial({vertexColors:true});
 earthPaper.onBeforeCompile=s=>{
+  s.uniforms.soilGrain={value:soilGrain};
   s.vertexShader='varying vec2 sheetPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsheetPos=position.xy;');
-  s.fragmentShader='varying vec2 sheetPos;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='varying vec2 sheetPos; uniform sampler2D soilGrain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
-    float grain=fract(sin(dot(floor(sheetPos*1.8),vec2(23.71,97.18)))*7919.17);
+    float grain=texture2D(soilGrain,sheetPos*(1.8/128.)).r;
     float seam=sheetPos.y*.09+sheetPos.x*.021+sin(sheetPos.x*.047)*.43+sin(sheetPos.x*.013)*1.17;
-    float fold=fract(seam+.18*sin(sheetPos.x*.073+sheetPos.y*.057));
+    float layer=seam+.18*sin(sheetPos.x*.073+sheetPos.y*.057);
+    float aa=clamp(fwidth(layer),.002,.14);
+    float fold=fract(layer);
     float vein=(1.-smoothstep(.015,.095,fold))*smoothstep(.05,.8,sin(sheetPos.x*.039+floor(seam)));
-    diffuseColor.rgb*=.94+.037*floor(fold*3.)+.14*vein+.045*grain;
+    float steps=smoothstep(1./3.-aa,1./3.+aa,fold)+smoothstep(2./3.-aa,2./3.+aa,fold);
+    float blend=smoothstep(1.-aa,1.,fold);
+    diffuseColor.rgb*=.94+.037*mix(steps,0.,blend)+.14*vein*(1.-blend)+.045*grain;
   `);
 };
 // Print solid faces at their collision depth. Cut free-standing ink at its
 // alpha silhouette. Only outside edges get a thickness, including across tiles.
-export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
+export function printRoom(root,room,side,theme,stock,front,coreFront,treadDepth,bridgeTiles){
   const bankInks={town:'#987c5d',grassland:'#988264',forest:'#76634f',road:'#ac8967',desert:'#be926d',swamp:'#778475',river:'#9d8a70',graveyard:'#82747c',lava:'#795551',cave:'#8c776d'};
   const bankInk=bankInks[theme]?new T.Color(bankInks[theme]):null;
   const batches=new Map(),edges=[],cells=new Array(room.data.length);
@@ -156,11 +172,18 @@ export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
   }
   function edge(x,y,u,v,z){
     const back=z-.7;
+    // The lower cut edge of a decoration may meet the next tile's tread.
+    // Its buried horizontal face has no visible thickness at that join.
+    if(y===v&&y%th===0&&back>=-13.1&&z<=5.1){
+      const below=(y/th)*room.width+Math.floor((x+u)/(2*tw));
+      if(treadDepth[below])return;
+    }
     edges.push(x,-y,z,u,-v,z,u,-v,back,x,-y,z,u,-v,back,x,-y,back);
   }
   for(let i=0;i<cells.length;i++){
     const cell=cells[i];if(!cell)continue;
     const {id,z,kind,tile,print,flipX,flipY,diagonal}=cell,x=i%room.width*tw,y=Math.floor(i/room.width)*th;
+    const top=y+treadDepth[i];
     if(!batches.has(kind))batches.set(kind,{positions:[],uvs:[],indices:[],colors:[]});
     const {positions,uvs,indices,colors}=batches.get(kind),k=positions.length/3;
     if(kind==='earth'&&Number.isFinite(front[i])){
@@ -176,25 +199,25 @@ export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
         if(cut)pts.push([u+dx*chip,v],[u,v+dy*chip]);
         else pts.push([u,v]);
       }
-      corner(x,y,1,1,t&&l);
+      corner(x,top,1,1,t&&l);
       if(l&&b)pts.push([x,y+th-chip],[x+chip,y+th]);else pts.push([x,y+th]);
       corner(x+tw,y+th,-1,-1,r&&b);
-      if(r&&t)pts.push([x+tw,y+chip],[x+tw-chip,y]);else pts.push([x+tw,y]);
+      if(r&&t)pts.push([x+tw,top+chip],[x+tw-chip,top]);else pts.push([x+tw,top]);
       const pigment=bankInk?new T.Color().fromArray(tile.pigment).lerp(bankInk,.86).toArray():tile.pigment;
       for(const [u,v] of pts){positions.push(u,-v,z);colors.push(...pigment);uvs.push(0,0);}
       for(let j=1;j<pts.length-1;j++)indices.push(k,k+j,k+j+1);
       for(let j=0;j<pts.length;j++){
         const [a,b0]=pts[j],[c,d]=pts[(j+1)%pts.length];
-        if((a===c&&((a===x&&!l)||(a===x+tw&&!r)))||(b0===d&&((b0===y&&!t)||(b0===y+th&&!b))))continue;
+        if((a===c&&((a===x&&!l)||(a===x+tw&&!r)))||(b0===d&&((b0===top&&!t)||(b0===y+th&&!b))))continue;
         const start=positions.length/3;
-        positions.push(a,-b0,z,c,-d,z,c,-d,z-3,a,-b0,z-3);
+        positions.push(a,-b0,z,c,-d,z,c,-d,coreFront[i],a,-b0,coreFront[i]);
         for(let v=0;v<4;v++){colors.push(...pigment);uvs.push(0,0);}
         indices.push(start,start+2,start+1,start,start+3,start+2);
       }
       continue;
     }
-    positions.push(x,-y,z,x+tw,-y,z,x,-y-th,z,x+tw,-y-th,z);
-    for(const [u,v] of [[0,0],[1,0],[0,1],[1,1]]){
+    positions.push(x,-top,z,x+tw,-top,z,x,-y-th,z,x+tw,-y-th,z);
+    for(const [u,v] of [[0,treadDepth[i]/th],[1,treadDepth[i]/th],[0,1],[1,1]]){
       if(masonry[kind])uvs.push((x+u*tw)/100,-(y+v*th)/50);
       else{
         const a=flipX?1-u:u,b=flipY?1-v:v;
@@ -207,10 +230,12 @@ export function printRoom(root,room,side,theme,stock,front,bridgeTiles){
     if(kind!=='cut'&&!print)continue;
     for(let j=0;j<h;j++)for(let a=0;a<w;a++){
       const px=x+a,py=y+j;
+      if(py+1<=top)continue;
+      const edgeTop=Math.max(top,py);
       if(!filled(px,py,z))continue;
-      if(!filled(px-1,py,z))edge(px,py,px,py+1,z);
-      if(!filled(px+1,py,z))edge(px+1,py+1,px+1,py,z);
-      if(!filled(px,py-1,z))edge(px+1,py,px,py,z);
+      if(!filled(px-1,py,z))edge(px,edgeTop,px,py+1,z);
+      if(!filled(px+1,py,z))edge(px+1,py+1,px+1,edgeTop,z);
+      if(!filled(px,py-1,z))edge(px+1,edgeTop,px,edgeTop,z);
       if(!filled(px,py+1,z))edge(px,py+1,px+1,py+1,z);
     }
   }

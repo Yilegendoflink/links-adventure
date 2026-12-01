@@ -25,6 +25,7 @@ export function platforms(root,room,side,theme,stock){
   const g=group(root),stone=theme==='palace',cave=theme==='cave';
   const indoor=theme==='house'||theme==='cellar',vault=indoor&&room.data.includes(86);
   const front=new Float32Array(room.data.length).fill(NaN);
+  const treadDepth=new Float32Array(front.length),coreFront=new Float32Array(front.length);
   const palette=outdoorColors[theme];
   const top=indoor?(vault?'#aba59a':'#c6a883'):stone?'#edcf91':cave?'#9a99a2':palette?.edge??'#aaba7c';
   const hazard=room.hazards?.water,lava=stone||theme==='lava';
@@ -45,7 +46,7 @@ export function platforms(root,room,side,theme,stock){
     if(!isLiquid(x)){x++;continue;}
     const start=x;while(x<room.width&&isLiquid(x))x++;
     const cx=(start+x)*8,span=(x-start)*16;
-    box(g,cx,-y*16-8,-4,span,16,16,lava?'#a34a34':'#648e90');
+    box(g,cx,-y*16-8.5,-4,span,15,16,lava?'#a34a34':'#648e90');
     box(g,cx,-y*16-.5,-4,span,1,17,lava?'#ffb75f':'#b8dcce');
     for(let col=start;col<x;col+=2)line(g,col*16+2,-y*16-3,col*16+12,-y*16-4,4.3,.8,lava?'#ef8746':'#9fc7be');
   }
@@ -57,22 +58,27 @@ export function platforms(root,room,side,theme,stock){
     const start=x,exposed=!solid(x,y-1);
     const brittle=col=>room.hazards?.breakable>1&&room.data[y*room.width+col]===room.hazards.breakable;
     const roofAt=col=>theme==='town'&&Boolean(isStreetRoof(room,y*room.width+col));
-    const cut=brittle(x),townRoof=roofAt(x);
-    while(x<room.width&&solid(x,y)&&!solid(x,y-1)===exposed&&brittle(x)===cut&&roofAt(x)===townRoof)x++;
-    const key=[start,x,cut,townRoof].join('/'),previous=spans.get(key);
+    const recessed=col=>stock&&naturalFace(theme,(side.added?.[y*room.width+col]??room.data[y*room.width+col])&0x1fffffff,room)?2.8:0;
+    const cut=brittle(x),townRoof=roofAt(x),inset=cut||townRoof?0:recessed(x);
+    while(x<room.width&&solid(x,y)&&!solid(x,y-1)===exposed&&brittle(x)===cut&&roofAt(x)===townRoof&&(cut||townRoof||recessed(x)===inset))x++;
+    const key=[start,x,cut,townRoof,inset].join('/'),previous=spans.get(key);
     if(previous&&previous.end===y)previous.end++;
-    else{const face={start,x,y,end:y+1,cut,townRoof};spans.set(key,face);faces.push(face);}
+    else{const face={start,x,y,end:y+1,cut,townRoof,inset};spans.set(key,face);faces.push(face);}
     const width=(x-start)*16,c=(x+start)*8,level=-y*16;
     if(exposed&&y>0){
+      // The tread owns the collision plane. End the core and its printed
+      // facing at the underside of the tread, including on one-tile ledges.
+      const thickness=!townRoof&&(cave||palette)?0.7:1.3;
+      treadDepth.fill(thickness,y*room.width+start,y*room.width+x);
       const paper=stock?.tiles[(room.data[y*room.width+start]&0x1fffffff)-1]?.color;
       if(townRoof){
         // Both the top of this sill and its two ends are the collision edges.
-        box(g,c,level-.65,-4,width,1.3,18.6,'#d8c8aa');
+        box(g,c,level-thickness/2,-4,width,thickness,18.6,'#d8c8aa');
         box(g,c,level-2,5.1,width,.8,.5,'#887466');
         for(let px=start*16+5;px<x*16-2;px+=8)
           line(g,px,level-4,px-2,level-10,5.15,.55,'#88928b');
       }else if(cave||palette){
-        cutBank(g,start*16,x*16,level,cave,palette?.edge??paper??top,room.slot);
+        cutBank(g,start*16,x*16,level,cave,palette?.edge??paper??top,room.slot,thickness);
         if(!cut)bankInclusions(g,start*16,x*16,level,theme,room.slot);
         if(!cut&&theme!=='river')bankApron(g,start*16,x*16,level,theme,room.slot);
         if(theme==='desert'&&width<=48&&width>=24&&y+1<room.height&&solid(start,y+1)&&!solid(start-1,y)){
@@ -85,7 +91,7 @@ export function platforms(root,room,side,theme,stock){
         }
       }
       else{
-        box(g,c,level-.65,-4,width,1.3,18.7,stone?'#d6cbb2':top);
+        box(g,c,level-thickness/2,-4,width,thickness,18.7,stone?'#d6cbb2':top);
         if(width>=48)box(g,c,level-2.35,5.1,width,.5,.35,stone?'#9b9281':'#ae9779');
         if(stone&&width>=32){
           for(let px=start*16+18;px<x*16-10;px+=44+grain(px,room.slot)*33){
@@ -100,12 +106,15 @@ export function platforms(root,room,side,theme,stock){
   }
   for(const f of faces){
     const roof=f.y===0&&!cave,depth=roof?14:18;
-    for(let row=f.y;row<f.end;row++)front.fill(roof?-3:5,row*room.width+f.start,row*room.width+f.x);
+    for(let row=f.y;row<f.end;row++){
+      front.fill(roof?-3:5,row*room.width+f.start,row*room.width+f.x);
+      coreFront.fill((roof?-3:5)-f.inset,row*room.width+f.start,row*room.width+f.x);
+    }
     const i=f.y*room.width+f.start,gid=(side.added?.[i]??room.data[i])&0x1fffffff;
     const baseInk=stock?.tiles[gid-1]?.color;
     const indoorInk=vault?'#72737b':gid===234?'#9b7d61':'#bb9a7c';
-    const inset=stock&&!f.townRoof&&!f.cut&&naturalFace(theme,gid,room)?2.8:0;
-    box(g,(f.x+f.start)*8,-(f.end+f.y)*8,(roof?-10:-4)-inset/2,(f.x-f.start)*16,(f.end-f.y)*16,depth-inset,
+    const cap=treadDepth[i];
+    box(g,(f.x+f.start)*8,-(f.end+f.y)*8-cap/2,(roof?-10:-4)-f.inset/2,(f.x-f.start)*16,(f.end-f.y)*16-cap,depth-f.inset,
       f.townRoof?'#6c7874':indoor?indoorInk:baseInk??(f.cut?'#ba8054':stone?'#afa590':cave?'#685849':palette?.earth??'#ac9677'));
     if(vault){
       const l=f.start*16,r=f.x*16,z=(roof?-3:5)+.12;
@@ -139,7 +148,7 @@ export function platforms(root,room,side,theme,stock){
   }
   dressBanks(g,room,solid,theme);
   foregroundCraft(g,room,side,theme,bridgeTiles);
-  batch(g);if(stock)printRoom(g,room,side,theme,stock,front,bridgeTiles);return g;
+  batch(g);if(stock)printRoom(g,room,side,theme,stock,front,coreFront,treadDepth,bridgeTiles);return g;
 }
 function rockFold(g,x,y,z,w,h,shadow,light){
   const rock=group(g,x,y,z);
@@ -222,11 +231,11 @@ function bankInclusions(g,left,right,y,theme,seed){
     x+=w+14+grain(x,seed+14)*48;
   }
 }
-function cutBank(g,left,right,y,cave,top,seed){
+function cutBank(g,left,right,y,cave,top,seed,thickness){
   const edge=[];
   for(let x=left;x<right;x+=8)edge.push([x,y-1.1-3.7*grain(x,seed)]);
   shape(g,[[left,y],[right,y],[right,y-2],...edge.reverse()],cave?'#ae916d':top,5.12,.42);
-  box(g,(left+right)/2,y-.35,-4,right-left,.7,18.2,cave?'#b9a38b':top);
+  box(g,(left+right)/2,y-thickness/2,-4,right-left,thickness,18.2,cave?'#b9a38b':top);
   if(cave){
     for(let px=left+3;px+17<right;px+=34+grain(px,seed)*41){
       const n=grain(px,seed+3),length=Math.min(right-px-2,17+n*31);
