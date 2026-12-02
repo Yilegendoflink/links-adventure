@@ -5,20 +5,24 @@ import {interactionScroll} from '../interaction-scroll.js';
 import '../paper/campaign.css';
 import '../style.css';
 import './play-layout.css';
-import {ArtLibrary} from './art.js';
+import {ArtLibrary,artUrl} from './art.js';
 import {Stage} from './stage.js';
 import {Adventure,nativeFormat,validateState} from './adventure.js';
 import {NativeMusic} from './music.js';
 import {createProfile,difficultyNames,startingLives,levelChoices,applyLevel,treasures,questPickups,keyDisplay} from './progression.js';
-import {openBackpack,updateSpellHud,inventoryName} from './backpack.js';
+import {openBackpack,updateSpellHud,inventoryName,cycleSpell} from './backpack.js';
 import {LoadingProgress} from './loading-progress.js';
 import {linkPose} from './link-poses.js';
 import {legacyProfiles} from './legacy.js';
-import {regionNames} from './world.js';
+import {regionNames,createTravel} from './world.js';
 import {buildLibrary} from './library.js';
 import {readSlot,changeSlot,packSave,unpackSave,download} from '../storage.js';
 import {mountTouchJoystick,mountTouchWheel} from './touch-directions.js';
 import {createGamepadPoller} from './gamepad.js';
+import {consumeHitstop} from './hit-feedback.js';
+import {createStageOverlays} from './stage-overlays.js';
+import {renderJournal} from './journal.js';
+import {BOSS_STAGES,createTrialProfile,formatTrialTime,renderBossRushMenu,trialContext} from './boss-rush.js';
 
 const el=id=>document.getElementById(id),lib=new ArtLibrary(),audio=new NativeMusic();
 const slots=[null,null,null],held=new Map(),profileKeys=[0,1,2].map(i=>'hyrule.native.profile.'+i);
@@ -26,7 +30,7 @@ const records=[null,null,null],rawRecords=[null,null,null];
 let game,stage,active=0,running=false,busy=false,last=0,debt=0,animation,libraryOpen=false,libraryBuilt=false,modalType='';
 let backpackKey,backpackWasRunning=false,backpackFromMenu=false;
 let storageReady=false;
-let noticeTimer,awardPose=false;
+let noticeTimer,awardPose=false,bossTrial=null,trialAdvanceTimer=0;
 let atlasWasRunning=false,atlasFromMenu=false,levelProfile;
 const saveLibrary=el('save-library');
 const loadingProgress=new LoadingProgress(el('screen-message'));
@@ -34,6 +38,7 @@ const viewToggle=el('view-toggle'),renderStages=new Map();
 const levelOffer=el('level-offer');
 let paperView=new URLSearchParams(location.search).get('paper')!=='0';
 const scroll=interactionScroll(el('screen'));
+const overlays=createStageOverlays(el('display'));
 const worldAtlas=mountWorldAtlas(el('display'),closeWorldAtlas);
 const guide=document.createElement('p');guide.id='route-guide';guide.className='helper';guide.hidden=true;el('panel-park').append(guide);
 const paperTitle=mountTitle(el('display'),{start:profilePanel,newGame:newProfilePanel,saves:snapshotPanel});
@@ -63,7 +68,7 @@ function clearInput(){
   document.querySelectorAll('.held').forEach(x=>x.classList.remove('held'));
 }
 function saveProfile(){
-  if(!activeGame() || game.loading || game.state.side?.dead || game.state.side?.transition || busy || awardPose)return;
+  if(bossTrial||!activeGame() || game.loading || game.state.side?.dead || game.state.side?.transition || busy || awardPose)return;
   try{
     if(localStorage.getItem(profileKeys[active])!==rawRecords[active]){notice('角色档案已在另一页面修改。本页可另存为即时存档。');return;}
     const entry={name:game.state.profile.name,state:game.snapshot()};
@@ -72,10 +77,19 @@ function saveProfile(){
     localStorage.setItem('hyrule.native.active',String(active));
   }catch(e){notice('角色记录写入失败。'+e.message);}
 }
+function switchSpell(delta){
+  if(!activeGame()||busy||game.loading||libraryOpen||scroll.open||el('game-menu').open||el('choice').open||worldAtlas.open||!levelOffer.hidden)return;
+  const next=cycleSpell(game.state.profile,delta);
+  if(!next)return;
+  audio.sfx('select');
+  hud();
+  saveProfile();
+}
 function hud(){
   const s=game?.state,p=s?.profile,node=el('hud');
   node.hidden=!p||s.mode==='title';
-  updateSpellHud(el('equipped-magic'),node.hidden?null:p);
+  updateSpellHud(el('equipped-magic'),node.hidden?null:p,switchSpell);
+  overlays.updateBoss(s);
   if(paperView&&!node.hidden){campaignHud(node,s,lib);return;}
   guide.hidden=true;
   if(node.hidden)return;
@@ -139,8 +153,11 @@ let paperQuality='high';
 try{
   const savedQuality=localStorage.getItem(qualitySetting);
   if(qualityOrder.includes(savedQuality))paperQuality=savedQuality;
-  const savedVolume=Number(localStorage.getItem(volumeSetting));
-  if(Number.isFinite(savedVolume)&&savedVolume>=0&&savedVolume<=1)audio.setVolume(savedVolume);
+  const rawVolume=localStorage.getItem(volumeSetting);
+  if(rawVolume!==null){
+    const savedVolume=Number(rawVolume);
+    if(Number.isFinite(savedVolume)&&savedVolume>=0&&savedVolume<=1)audio.setVolume(savedVolume);
+  }
 }catch{}
 async function makeStage(paper,canvas){
   const View=paper?(await import('../paper/campaign-stage.js')).CampaignStage:Stage;
@@ -158,6 +175,16 @@ function scheduleIdle(fn){
 }
 function warmAtlas(){
   scheduleIdle(()=>{worldAtlas.prepare().catch(error=>console.warn('手绘地图预加载失败',error));});
+}
+function warmUiAndAudio(){
+  scheduleIdle(()=>{
+    fetch(artUrl('interface/spells.svg')).catch(()=>{});
+    if(lib.catalog?.items?.image){
+      const img=new Image();img.src=artUrl(lib.catalog.items.image);img.decode().catch(()=>{});
+    }
+    audio.warmTracks().catch(()=>{});
+    if(paperView)stage?.warmRegion?.(game?.state?.travel?.region??'west-hyrule');
+  });
 }
 function ensureLibrary(){
   if(libraryBuilt||!lib.manifest)return;
@@ -180,7 +207,7 @@ async function switchView(){
   if(pausedMenu)dialog.inert=true;
   el('status').textContent='切换画面中';
   try{
-    await loadingProgress.run('正在切换画面',4,async advance=>{
+    await loadingProgress.run('正在切换画面',5,async advance=>{
       let next=renderStages.get(paper);
       if(!next){
         const canvas=stage.canvas.cloneNode(false);
@@ -229,9 +256,11 @@ function tick(now){
   try{
     while(debt>=period&&running){
       if(!game.loading){
-        for(const k in frameInput)delete frameInput[k];
-        for(const k of held.keys())frameInput[k]=true;
-        game.tick(frameInput);
+        if(!consumeHitstop(game.state.side)){
+          for(const k in frameInput)delete frameInput[k];
+          for(const k of held.keys())frameInput[k]=true;
+          game.tick(frameInput);
+        }
       }
       debt-=period;
     }
@@ -242,6 +271,7 @@ function tick(now){
 }
 async function openProfile(index,profile){
   if(busy)return;
+  clearTimeout(trialAdvanceTimer);bossTrial=null;overlays.reset();
   pause();closePanel(false);busy=true;sync();const old=active;
   try{
     const record=records[index];
@@ -302,7 +332,10 @@ function pauseMenu(){
     action('开始游戏',profilePanel,'primary');
   options.append(primary,action('存档管理',profilePanel),action('操作提示',operationPanel));
   if(playing)options.append(action('冒险背包',()=>{closePanel(false);inventory(true);}));
-  if(playing)options.append(action('世界地图',()=>{closePanel(false);toggleWorldAtlas(true);}));
+  if(playing&&!bossTrial)options.append(action('世界地图',()=>{closePanel(false);toggleWorldAtlas(true);}));
+  if(playing&&!bossTrial)options.append(action('冒险日志',journalPanel));
+  options.append(action('首领试炼',bossRushPanel));
+  if(bossTrial)options.append(action('退出试炼',exitBossTrial));
   if(paperView)options.append(action(stage.closeUp?'切到全景':'角色特写',()=>{
     stage.closeUp=!stage.closeUp;game.draw();pauseMenu();
   }));
@@ -341,6 +374,86 @@ function operationPanel(){
   if(paperView)box.append(guide);
   const back=action('返回菜单',pauseMenu);
   controls(box,back);back.focus({preventScroll:true});
+}
+function journalPanel(){
+  const box=showPanel('海拉鲁冒险日志','journal');
+  renderJournal(box,game.state);
+  const back=action('返回菜单',pauseMenu);
+  controls(box,back);back.focus({preventScroll:true});
+}
+const bossBestKey='hyrule.bossrush.best';
+function readBossBest(){
+  try{const n=Number(localStorage.getItem(bossBestKey));return Number.isFinite(n)&&n>0?n:0;}catch{return 0;}
+}
+function bossRushPanel(){
+  const box=showPanel('首领试炼','boss-rush');
+  renderBossRushMenu(box,{
+    bestMs:readBossBest(),
+    onStartRush:()=>startBossTrial(0,true),
+    onStartSingle:index=>startBossTrial(index,false),
+    onBack:pauseMenu,
+  });
+}
+async function startBossTrial(index,rush){
+  if(busy)return;
+  clearTimeout(trialAdvanceTimer);
+  pause(false);closePanel(false);busy=true;sync();
+  try{
+    const stageDef=BOSS_STAGES[index];
+    bossTrial={rush,index,startedAt:performance.now()};
+    overlays.reset();
+    const profile=createTrialProfile(index);
+    game.state={format:nativeFormat,mode:'title',profile,travel:createTravel(),side:null,context:null};
+    await game.enter(trialContext(stageDef));
+  }finally{busy=false;sync();}
+  resume();
+}
+function exitBossTrial(){
+  clearTimeout(trialAdvanceTimer);
+  bossTrial=null;
+  overlays.reset();
+  closePanel(false);
+  game.state={mode:'title'};game.track=null;audio.stop();game.draw();
+  sync();focusTitle();
+}
+function handleTrialVictory(){
+  if(!bossTrial)return;
+  const trial=bossTrial;
+  if(trial.rush&&trial.index+1<BOSS_STAGES.length){
+    const nextIdx=trial.index+1,nextStage=BOSS_STAGES[nextIdx];
+    notice('首领已击败！即将进入第 '+(nextIdx+1)+'/8 战：'+nextStage.name,1400);
+    clearTimeout(trialAdvanceTimer);
+    trialAdvanceTimer=setTimeout(async()=>{
+      if(!bossTrial||bossTrial!==trial)return;
+      pause(false,{keepMusic:true});busy=true;sync();
+      try{
+        trial.index=nextIdx;
+        const p=game.state.profile;
+        p.hp=p.maxHp;p.mp=p.maxMp;p.attackLevel=p.magicLevel=p.lifeLevel=nextIdx>=5?8:6;
+        p.selectedSpell=nextStage.id==='carock'?'reflect':nextStage.id==='thunderbird'?'thunder':'shield';
+        p.defeatedBosses={};
+        await game.enter(trialContext(nextStage));
+      }finally{busy=false;sync();}
+      resume();
+    },1100);
+    return;
+  }
+  const elapsed=performance.now()-trial.startedAt;
+  let recordNote='';
+  if(trial.rush){
+    const prev=readBossBest();
+    if(!prev||elapsed<prev){
+      try{localStorage.setItem(bossBestKey,String(Math.round(elapsed)));}catch{}
+      recordNote='（刷新最佳纪录！）';
+    }
+  }
+  const box=showPanel(trial.rush?'8 首领连战制霸！':'试炼胜利','death');
+  para(box,(trial.rush?'全部 8 位宫殿守卫已击败！':'已击败 '+BOSS_STAGES[trial.index].name+'！')+' 用时 '+formatTrialTime(elapsed)+recordNote);
+  controls(box,
+    action('再来一次',()=>startBossTrial(trial.rush?0:trial.index,trial.rush),'primary'),
+    action('试炼菜单',bossRushPanel),
+    action('退出试炼',exitBossTrial)
+  );
 }
 function menuBack(){
   if(modalType==='death')return;
@@ -518,17 +631,34 @@ function presentAcquisition({rewards,dialogue,level}){
   else next();
 }
 function onEvent(e){
-  if(e.type==='scene'){scroll.hide();sync();if(!busy)queueMicrotask(saveProfile);return;}
+  if(e.type==='scene'){scroll.hide();overlays.onScene(game.state);sync();if(!busy)queueMicrotask(saveProfile);return;}
+  if(e.type==='xp'){overlays.spawnXp(e.value);return;}
+  if(e.type==='boss'&&bossTrial){
+    const alive=game.state.side?.actors?.some(a=>a.boss&&!a.dead);
+    if(!alive)handleTrialVictory();
+    return;
+  }
   if(e.type==='dialog')storyPages(e.source==='sign'?'路牌':'对白',String(e.text).split('\f'));
   if(e.type==='error'){pause(false);notice(e.text);}
   if(e.type==='notice')notice(e.text);
-  if(e.type==='level')levelPanel();
+  if(e.type==='level'&&!bossTrial)levelPanel();
   if(e.type==='death'){
+    if(bossTrial){
+      const box=showPanel('试炼失败','death');
+      para(box,'在 '+BOSS_STAGES[bossTrial.index].name+' 一战中倒下。');
+      controls(box,
+        action('重试本战',()=>startBossTrial(bossTrial.index,bossTrial.rush),'primary'),
+        action('试炼菜单',bossRushPanel),
+        action('退出试炼',exitBossTrial)
+      );
+      return;
+    }
     const box=showPanel('林克倒下了','death');
     para(box,game.state.profile.lives>1?'余命 '+(game.state.profile.lives-1):'继续冒险将从北方神殿重新出发。');
     controls(box,action('继续冒险',async()=>{closePanel(false);await game.respawn();resume();},'primary'));
   }
   if(e.type==='ending'){
+    if(bossTrial){handleTrialVictory();return;}
     const box=showPanel('冒险完成','ending');para(box,'海拉鲁恢复了和平。');
     controls(box,action('新的冒险',async()=>{
       const old=game.state.profile,next=createProfile(old.name,old.difficulty);
@@ -537,7 +667,6 @@ function onEvent(e){
     },'primary'),action('返回角色档案',profilePanel));saveProfile();
   }
   if(e.type==='acquisition')presentAcquisition(e);
-  if(e.type==='crystal')notice('已放置第 '+e.palace+' 座宫殿的水晶。');
 }
 function ask(title,text,selectSlot=false){
   const d=el('choice');el('choice-title').textContent=title;el('choice-text').textContent=text;
@@ -720,6 +849,9 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyB'&&!scroll.open&&!e.target.closest('input,select,textarea,[contenteditable=true]')&&activeGame()&&!libraryOpen){
     e.preventDefault();if(!e.repeat)inventory();return;
   }
+  if((e.code==='KeyQ'||e.code==='KeyE')&&!scroll.open&&!e.target.closest('input,select,textarea,[contenteditable=true]')&&activeGame()&&!libraryOpen){
+    e.preventDefault();if(!e.repeat)switchSpell(e.code==='KeyQ'?-1:1);return;
+  }
   if(e.code==='Escape'&&!libraryOpen){e.preventDefault();if(!e.repeat)pauseMenu();return;}
   if(e.target.closest('input,select,button,a')||!keys[e.code])return;
   if(!running&&e.code!=='Enter')return;
@@ -749,6 +881,7 @@ const touchJoystick=mountTouchJoystick(stick,directionInput),touchWheel=mountTou
 const gamepad=createGamepadPoller({
   onPress:(name,source)=>{
     if(busy||el('game-menu').open||el('choice').open||worldAtlas.open||libraryOpen)return;
+    if(name==='prevSpell'||name==='nextSpell'){switchSpell(name==='prevSpell'?-1:1);return;}
     if(!running&&activeGame()&&name==='start'){resume();return;}
     key(name,source,true);
   },
@@ -816,7 +949,7 @@ function route(){
 }
 window.addEventListener('hashchange',route);route();
 async function boot(){
-  await loadingProgress.run('正在加载游戏',11,async advance=>{
+  await loadingProgress.run('正在加载游戏',12,async advance=>{
     const effects=audio.prepareEffects().then(()=>advance('战斗音效已就绪'),error=>{
       console.warn('音效预载失败',error);advance('音效预载结束');
     });
@@ -840,6 +973,7 @@ async function boot(){
   storageReady=true;
   renderSlots();sync();
   if(paperView)warmAtlas();
+  warmUiAndAudio();
   if(!libraryOpen)focusTitle();
   const url=new URL(location.href);
   if(url.searchParams.get('new')==='1'){

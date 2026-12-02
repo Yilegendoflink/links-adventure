@@ -58,6 +58,16 @@ export class DarkLinkMist {
     this.marker=new T.Object3D();
     this.trail=[];
   }
+  warm(){
+    const backCount=this.back.count,frontCount=this.front.count;
+    const bs=this.back.scale.clone(),fs=this.front.scale.clone();
+    this.back.count=Math.max(1,backCount);this.front.count=Math.max(1,frontCount);
+    this.back.scale.setScalar(0);this.front.scale.setScalar(0);
+    return ()=>{
+      this.back.count=backCount;this.front.count=frontCount;
+      this.back.scale.copy(bs);this.front.scale.copy(fs);
+    };
+  }
 
   mark(mesh,x,y,z,width,height,angle,opacity,seed){
     const i=mesh.count++,m=this.marker;

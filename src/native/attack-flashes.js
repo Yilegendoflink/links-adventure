@@ -36,6 +36,11 @@ export class AttackFlashes {
     mesh.renderOrder=7;mesh.layers.set(this.layer);this.group.add(mesh);
     return mesh;
   }
+  warm(target){
+    const mesh=new T.Mesh(geometry,material);
+    mesh.frustumCulled=false;mesh.layers.set(this.layer);
+    target.add(mesh);
+  }
   draw(side,profile){
     const actors=profile?.difficulty==='master'?[]:side?.actors??[];
     let count=0;

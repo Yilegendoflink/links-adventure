@@ -26,7 +26,9 @@ export function material(color){
       s.vertexShader='varying vec2 paperUv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 worldPaper=(modelMatrix*vec4(position,1.)).xyz;paperUv=(worldPaper.xy+worldPaper.z*vec2(.29,.86))*.064;');
       s.fragmentShader='varying vec2 paperUv; uniform sampler2D paperFibre;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(.49,1.045,texture2D(paperFibre,paperUv).r);');
     };
-    materials.set(color,cloudLight(m));
+    const wrapped=cloudLight(m);
+    wrapped.customProgramCacheKey=()=>'paper-fibre-cloud-v1';
+    materials.set(color,wrapped);
   }
   return materials.get(color);
 }

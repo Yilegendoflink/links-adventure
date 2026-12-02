@@ -51,6 +51,8 @@ export class Adventure {
     else if(mode==='world')await stage.prepare([this.lib.maps[travel.region].atlas]);
     else if(mode==='ending')await this.prepareCutscenes(stage);
     advance('当前场景素材已就绪');
+    stage.warmShaders?.();
+    advance('着色器预编译完成');
     if(typeof window!=='undefined'){
       const schedule=globalThis.requestIdleCallback??(fn=>setTimeout(fn,200));
       schedule(()=>{this.prepareCutscenes(stage).catch(()=>{});});
@@ -160,8 +162,8 @@ export class Adventure {
     }
     if(e.type==='sound'){this.music.sfx(e.name==='boss'?'victory':e.name);return;}
     if(e.type==='spell'){this.stage.spellCast?.(s.side,e);return;}
-    if(e.type==='boss'){this.syncMusic();return;}
-    if(e.type==='notice'||e.type==='dialog'||e.type==='level'||e.type==='acquisition'||e.type==='crystal')this.event(e);
+    if(e.type==='boss'){this.syncMusic();this.event(e);return;}
+    if(e.type==='notice'||e.type==='dialog'||e.type==='level'||e.type==='acquisition'||e.type==='crystal'||e.type==='xp')this.event(e);
   }
   tick(input) {
     const s=this.state;if(this.loading || s.mode==='title')return;

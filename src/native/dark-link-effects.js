@@ -77,6 +77,14 @@ export class DarkLinkEffects {
     mesh.layers.set(this.layer);mesh.renderOrder=order;mesh.visible=false;this.group.add(mesh);
     return mesh;
   }
+  warm(target){
+    const sample=new T.Mesh(geometry,material);
+    sample.frustumCulled=false;sample.layers.set(this.layer);
+    target.add(sample);
+    const cage=this.shield.cage,wasVisible=cage.visible,scale=cage.scale.clone();
+    cage.visible=true;cage.scale.setScalar(0);
+    return ()=>{cage.visible=wasVisible;cage.scale.copy(scale);};
+  }
 
   draw(side){
     const actor=side?.actors.find(a=>a.kind==='dark_link'&&!a.dead&&!a.hidden&&!a.invisible);

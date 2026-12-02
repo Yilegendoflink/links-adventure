@@ -36,6 +36,12 @@ export class CaveContours {
     this.mesh.name='Unlit cave contours';this.mesh.visible=false;
     parent.add(this.mesh);
   }
+  warm(target){
+    const sample=new T.Mesh(new T.PlaneGeometry(1,1),material);
+    sample.frustumCulled=false;
+    target.add(sample);
+    return ()=>sample.geometry.dispose();
+  }
   draw(room,side){
     this.mesh.visible=Boolean(room);
     if(!room)return;

@@ -14,7 +14,8 @@ import * as T from 'three';
 import {artUrl} from '../native/art.js';
 import {drawSideCast,travelerSprite} from '../native/cast.js';
 import {terrainAt,travelPosition} from '../native/world.js';
-import {group} from './card.js';
+import {group,material as paperMaterial} from './card.js';
+import {createSkyMaterial} from './scenic-prints.js';
 import {palace,loadPalaceGlass} from './palace.js';
 import {foldedMap,cell,bridgeHeight} from './map.js';
 import {aliasesHallArt,battlefieldTheme,encounterArtSlot,fitEncounterArt,outdoorColors} from './battlefield.js';
@@ -29,7 +30,7 @@ import {FallingStoneBridge} from '../native/stone-bridge-art.js';
 import {stoneBridgeLayout} from '../native/stone-bridge.js';
 import {CaveContours} from '../native/cave-contours.js';
 import {CombatPreload} from '../native/combat-preload.js';
-import {cameraKick} from '../native/hit-feedback.js';
+import {cameraKick,roomHits} from '../native/hit-feedback.js';
 import {platforms,roomBackdrop,releaseGeometry,townDoors} from './rooms.js';
 
 export const QUALITY_PRESETS={
@@ -76,6 +77,7 @@ export class CampaignStage {
     this.motion=new StageMotion(this.theatre);
     this.headLamp=headLamp(this.theatre);
     this.practical=new T.PointLight('#ffc082',0,135,2);this.theatre.add(this.practical);
+    this.combatLight=new T.PointLight('#ffe0a0',0,125,2);this.theatre.add(this.combatLight);
     const key=this.key=new T.DirectionalLight('#fff0da',2.1);key.castShadow=true;key.shadow.mapSize.set(preset.shadowSize,preset.shadowSize);
     Object.assign(key.shadow.camera,{left:-155,right:155,top:130,bottom:-130,far:390});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.0005;key.shadow.normalBias=.18;
     this.theatre.add(key,key.target);
@@ -126,6 +128,46 @@ export class CampaignStage {
     const thumb=document.createElement('canvas');thumb.width=128;thumb.height=104;
     thumb.getContext('2d').drawImage(this.canvas,0,0,128,104);
     return thumb.toDataURL('image/png');
+  }
+  warmShaders(){
+    if(this._shadersWarmed||this.contextLost)return;
+    this._shadersWarmed=true;
+    const warm=new T.Group();warm.scale.setScalar(0);
+    const cleanups=[];
+    const unit=new T.PlaneGeometry(1,1);
+    const dummyTex=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);dummyTex.needsUpdate=true;
+    const skyMat=createSkyMaterial(dummyTex,dummyTex);
+    const addSample=(mat,layer=0)=>{
+      const m=new T.Mesh(unit,mat);m.frustumCulled=false;m.layers.set(layer);warm.add(m);
+    };
+    addSample(paperMaterial('#aaba7c'),0);
+    addSample(this.figures.material,0);
+    addSample(this.figures.whiteInk,0);
+    addSample(this.figures.surface('#382744',false),0);
+    addSample(skyMat,0);
+    this.paperImpacts.prepare(warm);
+    this.paperAttackFlashes.warm(warm);
+    cleanups.push(this.paperDarkLinkEffects.warm(warm));
+    cleanups.push(this.paperDarkLinkMist.warm());
+    cleanups.push(this.paperStoneBridge.warm());
+    cleanups.push(this.paperCaveContours.warm(warm));
+    const trails=this.beams.prepare(warm);
+    this.theatre.add(warm);
+    const w=Math.max(1,this.canvas.clientWidth||256),h=Math.max(1,this.canvas.clientHeight||208);
+    if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
+    try{
+      this.spellEffects.warm(()=>this.tiltShift.render(this.theatre,this.lens,0,0,0,true));
+    }finally{
+      this.beams.finishPrepare(trails);
+      this.theatre.remove(warm);
+      for(const fn of cleanups)fn?.();
+      skyMat.dispose();dummyTex.dispose();unit.dispose();
+    }
+  }
+  warmRegion(region){
+    if(!region||this.regions.has(region)||!this.lib.maps?.[region])return;
+    const root=group(this.land);root.visible=false;
+    this.regions.set(region,{root,update:foldedMap(root,this.lib.maps[region],true,region)});
   }
   async prepareRoomArt(room,context,travel){
     if(!aliasesHallArt(room)||(room.slot===0&&context.areaSlot!==-1))return;
@@ -225,13 +267,15 @@ export class CampaignStage {
       this.endingPage.textContent=caption;this.endingPage.hidden=false;
     }else this.endingPage.classList.remove('interlude-print');
     skyStrength.value=world ? .58 : 0;this.renderer.setViewport(0,0,w,h);this.hall.visible=hall;this.land.visible=world;this.roomGroup.visible=!world&&!hall&&!dark;
-    this.figures.begin();
+    const reduced=Boolean(capture)||this.motion.motionQuery.matches;
+    if(this.lastPaperSide!==side){this.beams.reset();this.figures.resetTurns();this.lastPaperSide=side;}
+    this.figures.begin(side?.tick??0,world||ending||reduced);
     const hasImpacts=this.paperImpacts.draw(mode==='side'?side:null);
-    if(this.lastPaperSide!==side){this.beams.reset();this.lastPaperSide=side;}
     this.beams.root.visible=!world;
     const aspect=w/h;
     let x,y,z,viewH;
     this.ambient.intensity=1.4;this.key.intensity=2.25;this.practical.intensity=0;this.practical.color.setHex(0xffc082);
+    this.combatLight.intensity=0;
     const stoneLight=theme==='palace'||theme==='cellar';
     this.key.color.setHex(stoneLight?0xf6f5ff:0xfff0da);
     this.ambient.color.setHex(stoneLight?0xf1f4ff:0xfff9eb);
@@ -305,8 +349,57 @@ export class CampaignStage {
       if(!ending&&!dark&&!capture&&!this.motion.motionQuery.matches)viewH*=1+.065*Math.max(0,1-side.tick/46)**3;
       viewH=Math.min(viewH,roomWidth/aspect);
       const half=Math.min(room?.widthPx/2||384,viewH*aspect/2);
-      x=T.MathUtils.clamp(capture?.focusX??side?.hero.x??384,half,(room?.widthPx??768)-half)+cameraKick(side);
-      y=-T.MathUtils.clamp((side?.hero.y??176)-34,viewH/2,208-viewH/2);z=-2;
+      const maxX=(room?.widthPx??768)-half;
+      const baseX=capture?.focusX??side?.hero.x??384;
+      const baseY=T.MathUtils.clamp((side?.hero.y??176)-34,viewH/2,208-viewH/2);
+      if(capture||ending||!side||reduced){
+        this._camSide=side;this._lookAhead=0;
+        this._camX=T.MathUtils.clamp(baseX,half,maxX);
+        this._camY=baseY;
+      }else{
+        const targetAhead=(side.hero.facing||1)*20;
+        if(this._camSide!==side){
+          this._camSide=side;
+          this._lookAhead=targetAhead;
+          this._camX=T.MathUtils.clamp(baseX+targetAhead,half,maxX);
+          this._camY=baseY;
+        }else{
+          this._lookAhead+=(targetAhead-this._lookAhead)*.09;
+          const targetX=T.MathUtils.clamp(baseX+this._lookAhead,half,maxX);
+          this._camX+=(targetX-this._camX)*.18;
+          this._camY+=(baseY-this._camY)*.15;
+        }
+      }
+      x=this._camX+cameraKick(side);
+      y=-this._camY;z=-2;
+      if(!dark&&!ending&&side&&this.quality!=='low'){
+        const hits=roomHits(side);
+        let lit=false;
+        for(let i=hits.length-1;i>=0;i--){
+          const hit=hits[i],age=side.tick-hit.tick;
+          if(age>=0&&age<9){
+            const fade=1-age/9;
+            this.combatLight.color.setHex(hit.shield?0xb8e8ff:hit.hero?0xff9478:0xffd88a);
+            this.combatLight.position.set(hit.x,-hit.y,13);
+            this.combatLight.intensity=(hit.shield?440:380)*fade*fade;
+            lit=true;break;
+          }
+        }
+        if(!lit&&side.flash>0){
+          this.combatLight.color.setHex(0xcbe8ff);
+          this.combatLight.position.set(side.hero.x,-side.hero.y+18,16);
+          this.combatLight.intensity=480;
+          lit=true;
+        }
+        if(!lit&&side.shots?.length){
+          const shot=side.shots.findLast(s=>s.friendly);
+          if(shot){
+            this.combatLight.color.setHex(shot.kind==='fire'?0xff9b48:0xffe49e);
+            this.combatLight.position.set(shot.x,-shot.y,14);
+            this.combatLight.intensity=260;
+          }
+        }
+      }
     }
     const climate=world?travel.region:ending?'north-castle':theme;
     const time=(world?travel.clock:ending?state.endingFrame:side.tick)/60;

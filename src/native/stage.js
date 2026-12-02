@@ -253,4 +253,22 @@ export class Stage {
     thumb.getContext('2d').drawImage(this.canvas,0,0,128,104);
     return thumb.toDataURL('image/png');
   }
+  warmShaders(){
+    if(this._shadersWarmed||this.contextLost)return;
+    this._shadersWarmed=true;
+    const warm=new THREE.Group();warm.scale.setScalar(0);
+    const cleanups=[];
+    this.impacts.prepare(warm);
+    this.attackFlashes.warm(warm);
+    cleanups.push(this.darkLinkEffects.warm(warm));
+    cleanups.push(this.darkLinkMist.warm());
+    cleanups.push(this.stoneBridge.warm());
+    cleanups.push(this.caveContours.warm(warm));
+    this.scene.add(warm);
+    try{this.renderer.compile(this.scene,this.camera);}
+    finally{
+      this.scene.remove(warm);
+      for(const fn of cleanups)fn?.();
+    }
+  }
 }

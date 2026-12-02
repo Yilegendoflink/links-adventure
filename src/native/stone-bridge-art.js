@@ -59,6 +59,17 @@ export class FallingStoneBridge {
       mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);this.root.add(mesh);
     }
   }
+  warm(){
+    if(!this.stones)this.prepare();
+    const visible=this.root.visible,sc=this.stones.count,pc=this.sparks.count;
+    const scale=this.root.scale.clone();
+    this.root.visible=true;this.root.scale.setScalar(0);
+    this.stones.count=Math.max(1,sc);this.sparks.count=Math.max(1,pc);
+    return ()=>{
+      this.stones.count=sc;this.sparks.count=pc;
+      this.root.scale.copy(scale);this.root.visible=visible;
+    };
+  }
   draw(room,side){
     const bridge=stoneBridgeLayout(room,side);
     this.root.visible=Boolean(bridge);

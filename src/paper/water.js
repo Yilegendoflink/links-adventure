@@ -61,6 +61,7 @@ export function lakeSurface(width,height,position,canvas,lakes){
     s.vertexShader='varying vec2 maskUv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmaskUv=uv;');
     s.fragmentShader='uniform sampler2D waterMask;varying vec2 maskUv;\n'+s.fragmentShader.replace('#include <logdepthbuf_fragment>','#include <logdepthbuf_fragment>\nif(texture2D(waterMask,maskUv).r<.24)discard;');
   };
+  shadow.customProgramCacheKey=()=>'water-shadow-mask-v1';
   const receiver=new T.Mesh(water.geometry,shadow);receiver.position.z=.025;receiver.receiveShadow=true;water.add(receiver);
   return water;
 }

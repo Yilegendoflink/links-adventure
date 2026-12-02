@@ -51,7 +51,7 @@ export function mountWorldAtlas(display,onClose){
   const label=dialog.querySelector('.atlas-location');
   const regionList=dialog.querySelector('.atlas-regions');
   const buttons=new Map();
-  let zoom=0,location=null,region=null,loading;
+  let zoom=0,location=null,region=null,loading,decodedImages=[];
 
   function centerMarker(){
     if(marker.hidden)return;
@@ -100,8 +100,9 @@ export function mountWorldAtlas(display,onClose){
     dialog,
     prepare(){
       loading??=Promise.all(Object.values(charts).map(url=>{
-        const img=new Image();img.src=url;return img.decode();
-      })).catch(error=>{loading=null;throw error;});
+        const img=new Image();img.src=url;
+        return img.decode().then(()=>img);
+      })).then(imgs=>{decodedImages=imgs;}).catch(error=>{loading=null;throw error;});
       return loading;
     },
     show(state,maps){

@@ -14,7 +14,39 @@ const landscapes = {
 };
 function rng(seed){
   let state=seed>>>0;
-  return ()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  return ()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+}
+let grainPatternCanvas;
+function grainTile(){
+  if(grainPatternCanvas)return grainPatternCanvas;
+  const g=document.createElement('canvas');g.width=g.height=256;
+  const c=g.getContext('2d'),r=rng(1777);
+  for(let i=0;i<900;i++){
+    c.fillStyle=i%2?'#fff0c31c':'#26384310';
+    c.fillRect(r()*256,r()*256,1+r()*3,1);
+  }
+  return (grainPatternCanvas=g);
+}
+const skyCache=new Map();
+function cachedSkyTexture(theme,night){
+  const key=theme+':'+(night?1:0);
+  let tex=skyCache.get(key);
+  if(!tex){
+    tex=new T.CanvasTexture(panorama(theme,theme.length*7+theme.charCodeAt(0),night));
+    tex.colorSpace=T.SRGBColorSpace;
+    skyCache.set(key,tex);
+  }
+  return tex;
+}
+export function createSkyMaterial(dayMap,nightMap,dusk={value:0}){
+  const material=new T.MeshBasicMaterial({map:dayMap,fog:false});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.nightPlate={value:nightMap};shader.uniforms.dusk=dusk;
+    shader.fragmentShader='uniform sampler2D nightPlate;uniform float dusk;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(nightPlate,vMapUv).rgb,dusk);');
+  };
+  material.customProgramCacheKey=()=>'sky-print-dusk-v1';
+  return material;
 }
 function polygon(c,ink,points){
   c.fillStyle=ink;c.beginPath();c.moveTo(...points[0]);
@@ -78,28 +110,20 @@ function panorama(theme,seed,night=false){
     }
   }
   c.globalAlpha=1;
-  // Print grain is baked once per room, not sampled as flickering screen noise.
-  for(let i=0;i<10000;i++){
-    c.fillStyle=i%2?'#fff0c31c':'#26384310';
-    c.fillRect(rand()*w,rand()*h,1+rand()*3,1);
-  }
+  // Tile a pre-baked grain swatch instead of drawing 10,000 individual rects.
+  const pat=c.createPattern(grainTile(),'repeat');
+  if(pat){c.fillStyle=pat;c.fillRect(0,0,w,h);}
   return canvas;
 }
 export function skyPrint(root,room,theme){
   if(!landscapes[theme])return;
-  const texture=new T.CanvasTexture(panorama(theme,room.slot));
-  texture.colorSpace=T.SRGBColorSpace;
-  const nightMap=new T.CanvasTexture(panorama(theme,room.slot,true));nightMap.colorSpace=T.SRGBColorSpace;
+  const texture=cachedSkyTexture(theme,false);
+  const nightMap=cachedSkyTexture(theme,true);
   const dusk={value:0};
-  const material=new T.MeshBasicMaterial({map:texture,fog:false});
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.nightPlate={value:nightMap};shader.uniforms.dusk=dusk;
-    shader.fragmentShader='uniform sampler2D nightPlate;uniform float dusk;\n'+shader.fragmentShader.replace('#include <map_fragment>',
-      '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(nightPlate,vMapUv).rgb,dusk);');
-  };
+  const material=createSkyMaterial(texture,nightMap,dusk);
   const plane=new T.Mesh(new T.PlaneGeometry(room.widthPx+740,275),material);
   plane.position.set(room.widthPx/2,-103,theme==='town'?-184:-186);
-  plane.userData.disposePrint=()=>{material.dispose();texture.dispose();nightMap.dispose();};
+  plane.userData.disposePrint=()=>{material.dispose();};
   root.add(plane);return dusk;
 }
 

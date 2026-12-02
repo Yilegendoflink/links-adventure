@@ -11,7 +11,8 @@ const songs = new Set(('title overworld battle town house palace boss greatPalac
   'encounter fall dialogue breakBlock unlockDoor flyingBlade exit cursor letter erase letterMove ' +
   'sfx-ec-08 sfx-ec-10 sfx-ee-20 sfx-ef-10 sfx-ed-02 sfx-ed-80 sfx-ed-10 sfx-ee-10 sfx-ef-20 sfx-ef-04').split(' '));
 const idOf = name => aliases[name] || name;
-const combatSounds = ['hurt','sfx-ed-10','sword','shield','spell','item','death','breakBlock','unlockDoor','flyingBlade','crystal','victory'];
+const combatSounds = ['hurt','sfx-ed-10','sword','shield','spell','item','death','breakBlock','unlockDoor','flyingBlade','crystal','victory','cursor','letter','erase','exit','encounter','dialogue','fall','drop'];
+const commonTracks = ['title','overworld','battle','town','house','palace','boss'];
 async function asset(file) {
   const response = await fetch(audioRoot + file);
   if (!response.ok) throw Error('无法读取音频资产 ' + file + ' (' + response.status + ')');
@@ -61,6 +62,14 @@ export class NativeMusic {
   async prepareEffects() {
     await this.prepare();
     if(this.node)await Promise.all(combatSounds.map(id=>this.load(id)));
+  }
+  async warmTracks() {
+    await this.prepare();
+    if(!this.node)return;
+    for(const id of commonTracks){
+      if(this.disposed)return;
+      await this.load(id).catch(()=>{});
+    }
   }
   async unlock() {
     const setup=this.prepare();
