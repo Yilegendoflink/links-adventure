@@ -32,10 +32,18 @@ function frameRect(sheet,id) {
   const {frameWidth:width,frameHeight:height,columns}=sheet;
   return {x:(id%columns)*width,y:Math.floor(id/columns)*height,width,height};
 }
+function isEmptyObj(obj){
+  if(!obj)return true;
+  for(const _ in obj)return false;
+  return true;
+}
 export class Stage {
   constructor(canvas,library,{printed=false}={}) {
     this.lib=library;
-    this.renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:printed,preserveDrawingBuffer:true});
+    this.renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:printed,preserveDrawingBuffer:false});
+    this.contextLost=false;
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;});
+    canvas.addEventListener('webglcontextrestored',()=>{this.contextLost=false;if(this.frameState)this.draw(this.frameState,this.frameMap);});
     this.renderer.localClippingEnabled=true;
     if(printed)this.renderer.setPixelRatio(3);
     this.renderer.setSize(W,H,false);this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -170,6 +178,8 @@ export class Stage {
     }
   }
   draw(state,map) {
+    this.frameState=state;this.frameMap=map;
+    if(this.contextLost)return;
     const {mode,side,travel}=state;
     const dark=mode==='side'&&!state.interlude&&Boolean(side.dark??(map.darkWithoutCandle&&!state.profile.inventory.candle));
     const effectSide=mode==='side'&&!state.interlude&&!dark?side:null;
@@ -202,7 +212,7 @@ export class Stage {
         const bridge=stoneBridgeLayout(map,side);
         if(bridge)for(const tile of bridge.tiles.keys())overrides[tile]=0;
       }
-      const revision=JSON.stringify(overrides);
+      const revision=isEmptyObj(overrides)?'':JSON.stringify(overrides);
       if(!dark&&(this.lastMap!==map || this.lastRevision!==revision)){this.mapMesh(map,overrides);this.lastMap=map;this.lastRevision=revision;}
       this.scene.background.set(map.backgroundcolor??'#000000');
       if(mode==='world')this.drawWorld(state,map);else this.drawRoom(state,map,dark);
@@ -238,6 +248,7 @@ export class Stage {
     if(!dark)this.light?.draw(side.shots,side.tick,0,0);
   }
   thumbnail(){
+    if(this.frameState&&!this.contextLost)this.draw(this.frameState,this.frameMap);
     const thumb=document.createElement('canvas');thumb.width=128;thumb.height=104;
     thumb.getContext('2d').drawImage(this.canvas,0,0,128,104);
     return thumb.toDataURL('image/png');

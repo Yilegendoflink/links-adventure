@@ -5,13 +5,15 @@ import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 // actor, so a distant roof and a nearby character at the same screen Y can
 // have different circles of confusion.
 export class TiltShift {
-  constructor(renderer){
+  constructor(renderer,{samples=4,blurScale=1}={}){
     this.renderer=renderer;
     this.effectLayer=2;
+    this.blurScale=blurScale;
     this.size=new T.Vector2();
     this.focus=new T.Vector3();
+    this.samples=Math.min(samples,renderer.capabilities.maxSamples);
     this.target=new T.WebGLRenderTarget(1,1,{
-      samples:Math.min(4,renderer.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,
+      samples:this.samples,colorSpace:T.SRGBColorSpace,
       depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
     });
     this.uniforms={
@@ -107,7 +109,7 @@ export class TiltShift {
     const distance=-this.focus.z;
     this.focus.applyMatrix4(camera.projectionMatrix);
     u.lens.value.set(camera.near,camera.far,distance,this.focus.y*.5+.5);
-    u.pixel.value.set(1/t.width,1/t.height);u.radius.value=Math.min(13,t.height*.010);
+    u.pixel.value.set(1/t.width,1/t.height);u.radius.value=Math.min(13,t.height*.010)*this.blurScale;
     renderer.setRenderTarget(t);
     try{renderer.render(scene,camera);}finally{renderer.setRenderTarget(null);}
     this.pass.render(renderer);
@@ -131,5 +133,20 @@ export class TiltShift {
       shadows.autoUpdate=shadowAutoUpdate;shadows.needsUpdate=shadowNeedsUpdate;
       for(const light of lights)light.layers.disable(this.effectLayer);
     }
+  }
+  setQuality({samples=4,blurScale=1}={}){
+    this.blurScale=blurScale;
+    const next=Math.min(samples,this.renderer.capabilities.maxSamples);
+    if(next!==this.samples){
+      this.samples=next;
+      this.target.samples=next;
+      this.target.dispose();
+    }
+  }
+  dispose(){
+    this.target.depthTexture?.dispose();
+    this.target.dispose();
+    this.pass.material.dispose();
+    this.pass.dispose();
   }
 }

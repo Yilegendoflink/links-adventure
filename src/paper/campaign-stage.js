@@ -11,7 +11,6 @@ import {roomStock,skyInk} from './room-art.js';
 import {streetEntrances,townSkyColor} from './town-street.js';
 import {skyStrength,skyTime,sunDirection} from './daylight.js';
 import * as T from 'three';
-import {Stage} from '../native/stage.js';
 import {artUrl} from '../native/art.js';
 import {drawSideCast,travelerSprite} from '../native/cast.js';
 import {terrainAt,travelPosition} from '../native/world.js';
@@ -33,18 +32,51 @@ import {CombatPreload} from '../native/combat-preload.js';
 import {cameraKick} from '../native/hit-feedback.js';
 import {platforms,roomBackdrop,releaseGeometry,townDoors} from './rooms.js';
 
-export class CampaignStage extends Stage{
-  constructor(canvas,lib){
-    super(canvas,lib,{printed:true});
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
-    this.tiltShift=new TiltShift(this.renderer);
+export const QUALITY_PRESETS={
+  high:{label:'高',pixelRatio:1.6,shadowSize:2048,samples:4,blurScale:1},
+  medium:{label:'中',pixelRatio:1.25,shadowSize:1024,samples:2,blurScale:.65},
+  low:{label:'低',pixelRatio:1,shadowSize:512,samples:0,blurScale:0},
+};
+function isEmptyObj(obj){
+  if(!obj)return true;
+  for(const _ in obj)return false;
+  return true;
+}
+function floorRevisionKey(room,side){
+  const bridgeTiles=stoneBridgeLayout(room,side)?.tiles;
+  const noBroken=isEmptyObj(side.broken);
+  const noAdded=isEmptyObj(side.added);
+  const noDecor=isEmptyObj(side.decor);
+  const noDoors=!side.openDoors?.length;
+  if(noBroken&&noAdded&&noDecor&&noDoors)return '';
+  const broken=bridgeTiles&&!noBroken?Object.keys(side.broken).filter(i=>!bridgeTiles.has(Number(i))):side.broken;
+  return JSON.stringify([broken,side.added,side.decor,side.openDoors]);
+}
+
+export class CampaignStage {
+  constructor(canvas,lib,{quality='high'}={}){
+    this.lib=lib;
+    this.canvas=canvas;
+    this.materials=new Map();
+    this.quality=Object.hasOwn(QUALITY_PRESETS,quality)?quality:'high';
+    const preset=QUALITY_PRESETS[this.quality];
+    this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,preserveDrawingBuffer:false});
+    this.renderer.localClippingEnabled=true;
+    this.renderer.outputColorSpace=T.SRGBColorSpace;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,preset.pixelRatio));
+    this.contextLost=false;
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;});
+    canvas.addEventListener('webglcontextrestored',()=>{this.contextLost=false;if(this.frameState)this.draw(this.frameState,this.frameMap);});
+    this.tiltShift=new TiltShift(this.renderer,{samples:preset.samples,blurScale:preset.blurScale});
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;
     this.theatre=new T.Scene();this.lens=new T.PerspectiveCamera(31,1,.5,1200);this.theatre.fog=new T.Fog('#a9b6b0',180,350);
+    this._bgColor=new T.Color();this.theatre.background=this._bgColor;
+    this._atlasLightOffset=new T.Vector3(-225,400,390);
     this.ambient=new T.HemisphereLight('#fff9eb','#a99ca6',1.35);this.theatre.add(this.ambient);
     this.motion=new StageMotion(this.theatre);
     this.headLamp=headLamp(this.theatre);
     this.practical=new T.PointLight('#ffc082',0,135,2);this.theatre.add(this.practical);
-    const key=this.key=new T.DirectionalLight('#fff0da',2.1);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+    const key=this.key=new T.DirectionalLight('#fff0da',2.1);key.castShadow=true;key.shadow.mapSize.set(preset.shadowSize,preset.shadowSize);
     Object.assign(key.shadow.camera,{left:-155,right:155,top:130,bottom:-130,far:390});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.0005;key.shadow.normalBias=.18;
     this.theatre.add(key,key.target);
     this.hall=group(this.theatre,384,-176,0);
@@ -66,9 +98,34 @@ export class CampaignStage extends Stage{
     this.resize=new ResizeObserver(()=>{if(!canvas.hidden&&this.frameState)this.draw(this.frameState,this.frameMap);});
     this.resize.observe(canvas);
   }
+  setQuality(level){
+    if(!Object.hasOwn(QUALITY_PRESETS,level)||level===this.quality)return;
+    this.quality=level;
+    const preset=QUALITY_PRESETS[level];
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,preset.pixelRatio));
+    this.tiltShift.setQuality({samples:preset.samples,blurScale:preset.blurScale});
+    if(this.key.shadow.mapSize.x!==preset.shadowSize){
+      this.key.shadow.mapSize.set(preset.shadowSize,preset.shadowSize);
+      this.key.shadow.map?.dispose();
+      this.key.shadow.map=null;
+    }
+    if(this.frameState&&!this.canvas.hidden)this.draw(this.frameState,this.frameMap);
+  }
   async prepare(files){
-    const [maps]=await Promise.all([loadPalaceGlass(),super.prepare(files)]);
+    const [maps]=await Promise.all([
+      loadPalaceGlass(),
+      Promise.all(files.filter(Boolean).map(async p=>{
+        const texture=await this.lib.texture(p),key=texture.userData.url;
+        if(!this.materials.has(key))this.materials.set(key,{map:texture});
+      })),
+    ]);
     this.fire??=palace(this.hall,maps);
+  }
+  thumbnail(){
+    if(this.frameState&&!this.contextLost)this.draw(this.frameState,this.frameMap);
+    const thumb=document.createElement('canvas');thumb.width=128;thumb.height=104;
+    thumb.getContext('2d').drawImage(this.canvas,0,0,128,104);
+    return thumb.toDataURL('image/png');
   }
   async prepareRoomArt(room,context,travel){
     if(!aliasesHallArt(room)||(room.slot===0&&context.areaSlot!==-1))return;
@@ -103,9 +160,7 @@ export class CampaignStage extends Stage{
     }
     for(const lift of this.lifts)lift.sync();
     for(const door of this.lockedDoors)door.sync(doorProgress(side,door.actor));
-    const bridgeTiles=stoneBridgeLayout(room,side)?.tiles;
-    const broken=bridgeTiles?Object.keys(side.broken).filter(i=>!bridgeTiles.has(Number(i))):side.broken;
-    const revision=JSON.stringify([broken,side.added,side.decor,side.openDoors]);
+    const revision=floorRevisionKey(room,side);
     if(!this.floor||revision!==this.floorRevision){
       if(this.floor){this.roomGroup.remove(this.floor);releaseGeometry(this.floor);}
       this.floor=platforms(this.roomGroup,this.drawingRoom,side,theme,this.stock);
@@ -136,9 +191,10 @@ export class CampaignStage extends Stage{
   }
   draw(state,room,capture){
     if(!capture){this.frameState=state;this.frameMap=room;}
+    if(this.contextLost)return;
     const w=capture?.width??Math.max(1,this.canvas.clientWidth);
     const h=capture?.height??Math.max(1,this.canvas.clientHeight);
-    const ratio=Math.min(devicePixelRatio,1.6);
+    const ratio=Math.min(devicePixelRatio,QUALITY_PRESETS[this.quality].pixelRatio);
     if(!capture&&this.renderer.getPixelRatio()!==ratio)this.renderer.setPixelRatio(ratio);
     if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
     const {mode,travel,side,context}=state;
@@ -196,7 +252,7 @@ export class CampaignStage extends Stage{
       };
       travelerSprite(travel,this.lib.manifest.actors,draw,x,z+2);
       travel.demons.forEach((d,i)=>draw('encounter'+i,this.lib.manifest.actors,this.lib.manifest.actors.frames[d.kind][(travel.clock>>3)&1],(d.x/16-.5)*cell,(d.y/16-.5)*cell));
-      viewH=Math.max(112,Math.min(144,110/aspect));this.theatre.background=new T.Color('#d2c4a2');
+      viewH=Math.max(112,Math.min(144,110/aspect));this._bgColor.set('#d2c4a2');this.theatre.background=this._bgColor;
     }else{
       if(!hall&&!dark){
         this.roomSet(room,side,theme);
@@ -205,7 +261,8 @@ export class CampaignStage extends Stage{
         if(this.streetWater)this.streetWater.material.uniforms.time.value=side.tick/60;
       }
       const townSky={town:townSkyColor(side?.townId),house:'#a29278',cellar:'#536469'};
-      this.theatre.background=new T.Color(hall?'#cdbda4':dark?'#000000':theme==='palace'?(side.slot===0?'#b5c9d4':'#535e5c'):theme==='cave'?'#363646':townSky[theme]??outdoorColors[theme]?.sky??room.backgroundcolor);
+      this._bgColor.set(hall?'#cdbda4':dark?'#000000':theme==='palace'?(side.slot===0?'#b5c9d4':'#535e5c'):theme==='cave'?'#363646':townSky[theme]??outdoorColors[theme]?.sky??room.backgroundcolor);
+      this.theatre.background=this._bgColor;
       if(!hall&&!dark){
         const sky=skyInk(this.drawingRoom.backgroundcolor);
         this.theatre.background.lerp(sky,outdoorColors[theme]||theme==='town'?.14:.67);
@@ -327,7 +384,7 @@ export class CampaignStage extends Stage{
     Object.assign(shadow,{left:-span,right:span,top:span,bottom:-span,far:1200});
     shadow.updateProjectionMatrix();
     this.key.target.position.set(width/2,-height/2,0);
-    this.key.position.copy(this.key.target.position).add(new T.Vector3(-225,400,390));
+    this.key.position.copy(this.key.target.position).add(this._atlasLightOffset);
     try{this.renderer.render(this.theatre,lens);}
     finally{
       this.theatre.fog=fog;
