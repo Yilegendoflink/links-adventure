@@ -11,7 +11,8 @@
     "play": "vite preview --open",
     "build:native": "vite build",
     "build:pages": "vite build --mode pages",
-    "build:classic": "vite build --mode classic"
+    "build:classic": "vite build --mode classic",
+    "test": "node scripts/check-native-routing.mjs && node scripts/check-native-enemies.mjs && node scripts/check-palace-map.mjs && node scripts/check-paper-treads.mjs && node scripts/check-paper-campaign.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

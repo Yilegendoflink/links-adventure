@@ -3,6 +3,8 @@ name: 发布网页版
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +17,6 @@ concurrency:
 jobs:
   build:
     name: 构建网页
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -25,10 +26,10 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: node scripts/check-native-routing.mjs
-      - run: node scripts/check-paper-campaign.mjs
+      - run: npm test
       - run: npm run build:pages
       - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: web-dist
           path: dist-pages
@@ -36,6 +37,7 @@ jobs:
 
   github-pages:
     name: 发布到 GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -59,6 +61,7 @@ jobs:
 
   cloudflare-pages:
     name: 发布到 Cloudflare Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
