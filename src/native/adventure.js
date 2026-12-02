@@ -35,18 +35,42 @@ export class Adventure {
     this.draw();
     advance('标题画面已绘制');
   }
+  async prepareCutscenes(stage=this.stage) {
+    const c=this.lib.scenes,e=c?.ending;
+    if(!stage?.prepare||!c)return;
+    await stage.prepare([this.lib.font?.image,c.gameOver?.image,c.revive?.image,e?.emptyStage,e?.dialogue,e?.credits,...[e?.link,e?.zelda,e?.raised,e?.triforce,e?.sleepingLayer,e?.awakeLayer].map(l=>l?.image)].filter(Boolean));
+  }
   async prepareStage(stage,advance=silentStep) {
-    await stage.prepare(this.lib.title.layers.map(l=>l.image));
-    advance('标题素材已就绪');
-    await stage.prepare([this.lib.catalog.hero.image,this.lib.catalog.items?.image,this.lib.catalog.weapons?.image,this.lib.catalog.projectiles?.image,this.lib.catalog.decorations?.image,this.lib.manifest.actors.image]);
-    advance('角色与战斗素材已就绪');
-    const c=this.lib.scenes;
-    await stage.prepare([this.lib.font.image,c.gameOver.image,c.revive.image,c.ending.emptyStage,c.ending.dialogue,c.ending.credits,...[c.ending.link,c.ending.zelda,c.ending.raised,c.ending.triforce,c.ending.sleepingLayer,c.ending.awakeLayer].map(l=>l.image)]);
-    advance('剧情演出素材已就绪');
+    await Promise.all([
+      stage.prepare(this.lib.title.layers.map(l=>l.image)),
+      stage.prepare([this.lib.catalog.hero.image,this.lib.catalog.items?.image,this.lib.catalog.weapons?.image,this.lib.catalog.projectiles?.image,this.lib.catalog.decorations?.image,this.lib.manifest.actors.image,this.lib.scenes.ending.sleepingLayer.image]),
+    ]);
+    advance('标题与角色素材已就绪');
     const {mode,context,travel}=this.state;
     if(mode==='side')await this.roomArt(context,travel,stage);
     else if(mode==='world')await stage.prepare([this.lib.maps[travel.region].atlas]);
+    else if(mode==='ending')await this.prepareCutscenes(stage);
     advance('当前场景素材已就绪');
+    if(typeof window!=='undefined'){
+      const schedule=globalThis.requestIdleCallback??(fn=>setTimeout(fn,200));
+      schedule(()=>{this.prepareCutscenes(stage).catch(()=>{});});
+    }
+  }
+  prefetchAdjacent(room,context){
+    if(typeof window==='undefined')return;
+    const exits=room?.exits;
+    if(!Array.isArray(exits))return;
+    const seen=new Set([context.slot]);
+    const schedule=globalThis.requestIdleCallback??(fn=>setTimeout(fn,120));
+    schedule(()=>{
+      for(const exit of exits){
+        const slot=typeof exit==='object'?exit?.target:exit;
+        if(slot===null||slot===undefined||seen.has(slot))continue;
+        seen.add(slot);
+        const next={...context,slot,castle:false};
+        if(this.lib.hasRoom(next))Promise.resolve(this.lib.room(next)).catch(()=>{});
+      }
+    });
   }
   async start(profile=createProfile('林克')) {
     this.state={format:nativeFormat,mode:'title',profile,travel:createTravel(),side:null,context:null};
@@ -73,6 +97,7 @@ export class Adventure {
         state.side.dark=isDarkRoom(room,state.profile);
         this.room=room;state.context={...context};state.mode='side';
         this.draw();this.syncMusic();advance('场景已绘制');
+        this.prefetchAdjacent(room,context);
       });
     }finally{this.loading=false;}
     this.event({type:'scene'});
@@ -127,9 +152,10 @@ export class Adventure {
       return this.enter(c);
     }
     if(e.type==='death') {
-      this.music.sfx('death');if(s.profile.lives<=1)s.interlude='gameover';this.draw();this.event(e);return;
+      this.music.sfx('death');if(s.profile.lives<=1){await this.prepareCutscenes();s.interlude='gameover';}this.draw();this.event(e);return;
     }
     if(e.type==='ending'){
+      await this.prepareCutscenes();
       s.mode='ending';s.endingFrame=0;s.side=null;this.syncMusic();this.draw();return;
     }
     if(e.type==='sound'){this.music.sfx(e.name==='boss'?'victory':e.name);return;}
@@ -171,6 +197,7 @@ export class Adventure {
     for(const event of castSpell(s.side,s.profile,s.profile.selectedSpell))this.handle(event);
   }
   async respawn() {
+    await this.prepareCutscenes();
     const s=this.state,p=s.profile;s.interlude="revive";s.reviveTime=this.lib.scenes.revive.durationFrames;
     if(--p.lives<=0){p.lives=startingLives[p.difficulty??'normal'];p.xp=0;s.travel=createTravel();p.hp=p.maxHp;p.mp=p.maxMp;return this.enter(home());}
     p.hp=p.maxHp;p.mp=p.maxMp;return this.enter(s.context??home());
