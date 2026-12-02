@@ -18,11 +18,12 @@ import {regionNames} from './world.js';
 import {buildLibrary} from './library.js';
 import {readSlot,changeSlot,packSave,unpackSave,download} from '../storage.js';
 import {mountTouchJoystick,mountTouchWheel} from './touch-directions.js';
+import {createGamepadPoller} from './gamepad.js';
 
 const el=id=>document.getElementById(id),lib=new ArtLibrary(),audio=new NativeMusic();
 const slots=[null,null,null],held=new Map(),profileKeys=[0,1,2].map(i=>'hyrule.native.profile.'+i);
 const records=[null,null,null],rawRecords=[null,null,null];
-let game,stage,active=0,running=false,busy=false,last=0,debt=0,animation,libraryOpen=false,modalType='';
+let game,stage,active=0,running=false,busy=false,last=0,debt=0,animation,libraryOpen=false,libraryBuilt=false,modalType='';
 let backpackKey,backpackWasRunning=false,backpackFromMenu=false;
 let storageReady=false;
 let noticeTimer,awardPose=false;
@@ -57,7 +58,7 @@ function action(label,fn,cls=''){
 }
 function clearInput(){
   held.clear();
-  touchJoystick.reset();touchWheel.reset();
+  touchJoystick.reset();touchWheel.reset();gamepad.reset();
   if(game?.state.side)game.state.side.previous={};
   document.querySelectorAll('.held').forEach(x=>x.classList.remove('held'));
 }
@@ -132,19 +133,36 @@ function resume(){
   audio.resume();audio.unlock().catch(()=>notice('浏览器尚未开启声音，可点击声音按钮重试。'));
   game.syncMusic();running=true;last=performance.now();debt=0;sync();el('screen').focus({preventScroll:true});animation=requestAnimationFrame(tick);
 }
+const qualitySetting='hyrule.paper.quality',qualityOrder=['high','medium','low'],qualityLabels={high:'高',medium:'中',low:'低'};
+const volumeSetting='hyrule.native.volume';
+let paperQuality='high';
+try{
+  const savedQuality=localStorage.getItem(qualitySetting);
+  if(qualityOrder.includes(savedQuality))paperQuality=savedQuality;
+  const savedVolume=Number(localStorage.getItem(volumeSetting));
+  if(Number.isFinite(savedVolume)&&savedVolume>=0&&savedVolume<=1)audio.setVolume(savedVolume);
+}catch{}
 async function makeStage(paper,canvas){
   const View=paper?(await import('../paper/campaign-stage.js')).CampaignStage:Stage;
   canvas.classList.toggle('paper-view',paper);canvas.classList.toggle('pixel-view',!paper);
-  return new View(canvas,lib);
+  return paper?new View(canvas,lib,{quality:paperQuality}):new View(canvas,lib);
 }
 function setView(paper){
   paperView=paper;
   document.documentElement.classList.toggle('paper-campaign',paper);
   delete el('hud').dataset.key;
 }
-async function prepareAtlas(advance){
-  try{await worldAtlas.prepare();advance('手绘地图已读取');}
-  catch(error){console.warn('手绘地图预加载失败',error);advance('手绘地图预载结束');}
+function scheduleIdle(fn){
+  const run=globalThis.requestIdleCallback??(cb=>setTimeout(cb,250));
+  run(fn);
+}
+function warmAtlas(){
+  scheduleIdle(()=>{worldAtlas.prepare().catch(error=>console.warn('手绘地图预加载失败',error));});
+}
+function ensureLibrary(){
+  if(libraryBuilt||!lib.manifest)return;
+  libraryBuilt=true;
+  buildLibrary(el('library'),lib);
 }
 function activateStage(next){
   stage.canvas.hidden=true;stage.canvas.removeAttribute('id');
@@ -162,7 +180,7 @@ async function switchView(){
   if(pausedMenu)dialog.inert=true;
   el('status').textContent='切换画面中';
   try{
-    await loadingProgress.run('正在切换画面',paper?7:6,async advance=>{
+    await loadingProgress.run('正在切换画面',4,async advance=>{
       let next=renderStages.get(paper);
       if(!next){
         const canvas=stage.canvas.cloneNode(false);
@@ -174,8 +192,9 @@ async function switchView(){
       await game.prepareStage(next,advance);
       activateStage(next);
       setView(paper);
-      try{if(paper)await prepareAtlas(advance);game.draw();}
+      try{game.draw();}
       catch(error){activateStage(previous);setView(previousPaper);game.draw();throw error;}
+      if(paper)warmAtlas();
       advance('画面已绘制');
     });
   }finally{
@@ -203,12 +222,17 @@ function closeWorldAtlas(){
   else if(play)resume();
   else if(!libraryOpen)el('screen').focus({preventScroll:true});
 }
+const frameInput={};
 function tick(now){
   if(!running)return;
   debt+=Math.min(now-last,period*4);last=now;
   try{
     while(debt>=period&&running){
-      if(!game.loading)game.tick(Object.fromEntries([...held.keys()].map(k=>[k,true])));
+      if(!game.loading){
+        for(const k in frameInput)delete frameInput[k];
+        for(const k of held.keys())frameInput[k]=true;
+        game.tick(frameInput);
+      }
       debt-=period;
     }
     if(!game.loading)game.draw();
@@ -282,6 +306,26 @@ function pauseMenu(){
   if(paperView)options.append(action(stage.closeUp?'切到全景':'角色特写',()=>{
     stage.closeUp=!stage.closeUp;game.draw();pauseMenu();
   }));
+  if(paperView)options.append(action('纸艺画质：'+qualityLabels[paperQuality],()=>{
+    paperQuality=qualityOrder[(qualityOrder.indexOf(paperQuality)+1)%qualityOrder.length];
+    try{localStorage.setItem(qualitySetting,paperQuality);}catch{}
+    stage.setQuality?.(paperQuality);
+    pauseMenu();
+  }));
+  const volumeRow=document.createElement('label');volumeRow.className='volume-control';
+  const volumeTitle=document.createElement('span');volumeTitle.textContent='音量';
+  const volumeRange=document.createElement('input');volumeRange.type='range';volumeRange.min='0';volumeRange.max='100';
+  volumeRange.value=String(Math.round(audio.volume*100));volumeRange.setAttribute('aria-label','音量');
+  const volumeValue=document.createElement('output');volumeValue.textContent=volumeRange.value+'%';
+  volumeRange.oninput=()=>{
+    const pct=Number(volumeRange.value),vol=pct/100;
+    volumeValue.textContent=pct+'%';
+    audio.setVolume(vol);
+    if(vol>0&&audio.muted){audio.setMuted(false);audio.unlock().catch(()=>{});sync();}
+    try{localStorage.setItem(volumeSetting,String(vol));}catch{}
+  };
+  volumeRow.append(volumeTitle,volumeRange,volumeValue);
+  options.append(volumeRow);
   const directionOption=action('',()=>{
     useJoystick=!useJoystick;showTouchDirection();
     try{localStorage.setItem(directionSetting,useJoystick?'joystick':'dpad');}catch{}
@@ -702,6 +746,18 @@ const directionInput={
 };
 const touchDpad=el('touch-dpad'),stick=el('touch-joystick');
 const touchJoystick=mountTouchJoystick(stick,directionInput),touchWheel=mountTouchWheel(touchDpad,directionInput);
+const gamepad=createGamepadPoller({
+  onPress:(name,source)=>{
+    if(busy||el('game-menu').open||el('choice').open||worldAtlas.open||libraryOpen)return;
+    if(!running&&activeGame()&&name==='start'){resume();return;}
+    key(name,source,true);
+  },
+  onRelease:(name,source)=>release(name,source),
+  onScrollAdvance:()=>scroll.advance(),
+  onLevelInput:name=>levelInput(name),
+  isScrollOpen:()=>scroll.open,
+  isLevelOpen:()=>!levelOffer.hidden,
+});
 const directionSetting='hyrule.native.touch-direction';
 let useJoystick=false;
 try{useJoystick=localStorage.getItem(directionSetting)==='joystick';}catch{}
@@ -746,6 +802,7 @@ document.addEventListener('visibilitychange',()=>{
 function route(){
   const wasLibrary=libraryOpen;
   libraryOpen=location.hash==='#archive';if(libraryOpen){
+    ensureLibrary();
     const wasReading=worldAtlas.open||scroll.open;
     if(el('choice').open)el('choice').close('cancel');
     if(worldAtlas.open)closeWorldAtlas();
@@ -759,7 +816,7 @@ function route(){
 }
 window.addEventListener('hashchange',route);route();
 async function boot(){
-  await loadingProgress.run('正在加载游戏',16,async advance=>{
+  await loadingProgress.run('正在加载游戏',11,async advance=>{
     const effects=audio.prepareEffects().then(()=>advance('战斗音效已就绪'),error=>{
       console.warn('音效预载失败',error);advance('音效预载结束');
     });
@@ -767,7 +824,8 @@ async function boot(){
     setView(paperView);
     stage=await makeStage(paperView,el('screen'));renderStages.set(paperView,stage);
     advance('渲染器已就绪');
-    game=new Adventure(lib,stage,audio,onEvent,loadingProgress);await game.init(advance);buildLibrary(el('library'),lib);
+    game=new Adventure(lib,stage,audio,onEvent,loadingProgress);await game.init(advance);
+    if(libraryOpen)ensureLibrary();
     try{
       const pref=Number(localStorage.getItem('hyrule.native.active'));if([0,1,2].includes(pref))active=pref;
     }catch(error){notice('浏览器档案读取失败。'+error.message);}
@@ -778,15 +836,18 @@ async function boot(){
         advance('存档 '+(i+1)+' 已读取');
       }catch(error){notice('浏览器档案读取失败。'+error.message);advance('存档 '+(i+1)+' 检查结束');}
     }
-    await prepareAtlas(advance);
   });
   storageReady=true;
   renderSlots();sync();
+  if(paperView)warmAtlas();
   if(!libraryOpen)focusTitle();
   const url=new URL(location.href);
   if(url.searchParams.get('new')==='1'){
     url.searchParams.delete('new');history.replaceState(null,'',url);
     newProfilePanel();
+  }
+  if(import.meta.env.PROD&&'serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
   }
 }
 boot().catch(e=>{const message=el('screen-message');message.textContent='无法启动原生场景。'+e.message;message.hidden=false;el('status').textContent='加载失败';console.error(e);});

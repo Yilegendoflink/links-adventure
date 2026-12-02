@@ -1,0 +1,19 @@
+{
+  "name": "林克的冒险 · 海拉鲁游戏室",
+  "short_name": "林克的冒险",
+  "description": "塞尔达传说Ⅱ：林克的冒险 Three.js 纸艺与像素双视图重制版",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101715",
+  "theme_color": "#101715",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath fill='%23ddba72' d='M16 0l8 14H8zM8 14l8 14H0zM24 14l8 14H16z'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
