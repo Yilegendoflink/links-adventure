@@ -7,6 +7,7 @@ import {DarkLinkEffects} from './dark-link-effects.js';
 import {FallingStoneBridge} from './stone-bridge-art.js';
 import {stoneBridgeLayout} from './stone-bridge.js';
 import {CaveContours} from './cave-contours.js';
+import {BossBarrier} from './boss-barrier.js';
 import {PixelPalaceDoors} from './pixel-door.js';
 import {CombatPreload} from './combat-preload.js';
 import {cameraKick} from './hit-feedback.js';
@@ -59,6 +60,7 @@ export class Stage {
     this.darkLinkEffects=new DarkLinkEffects(this.scene);
     this.stoneBridge=new FallingStoneBridge(this.scene);
     this.caveContours=new CaveContours(this.scene);
+    this.bossBarrier=new BossBarrier(this.scene,0,false);
     this.canvas=canvas;
     if(printed){
       this.litTileMaterials=new Map();
@@ -190,6 +192,7 @@ export class Stage {
     this.darkLinkMist.draw(effectSide);
     this.darkLinkEffects.draw(effectSide);
     this.stoneBridge.draw(map,effectSide);
+    this.bossBarrier.draw(map,effectSide);
     if(this.light && this.lastSide!==side){this.light.reset();this.lastSide=side;}
     if(this.light)this.light.root.visible=Boolean(effectSide);
     for(const obj of this.objects.values())obj.visible=false;
@@ -264,6 +267,7 @@ export class Stage {
     cleanups.push(this.darkLinkMist.warm());
     cleanups.push(this.stoneBridge.warm());
     cleanups.push(this.caveContours.warm(warm));
+    this.bossBarrier.warm(warm);
     this.scene.add(warm);
     try{this.renderer.compile(this.scene,this.camera);}
     finally{

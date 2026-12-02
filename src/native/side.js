@@ -275,6 +275,52 @@ function hurtEnemy(e,damage,side,p,events,kind,box){
 function drop(side,id,x,y,key=null) {
   side.items.push({id,x,y,key,dead:false,falling:true,vx:0,vy:-1,halfWidth:5,height:15});
 }
+function bossArenaBounds(room,boss){
+  if(room.widthPx<512)return null;
+  const origin=boss.originX??boss.x;
+  if(origin<256)return null;
+  return {left:256,right:512};
+}
+function hasUncollectedBossKey(side){
+  return side.items.some(item=>item.id===8&&item.key?.endsWith(':key')&&!item.dead);
+}
+function updateBossLock(side,room){
+  const aliveBoss=side.actors.find(a=>a.boss&&!a.dead);
+  const pendingKey=hasUncollectedBossKey(side);
+  if(!side.bossLock){
+    if(aliveBoss){
+      const bounds=bossArenaBounds(room,aliveBoss);
+      if(bounds&&side.hero.x>=bounds.left+12&&side.hero.x<=bounds.right-12){
+        side.bossLock={
+          left:bounds.left,right:bounds.right,engagedAt:side.tick,
+          requiresKey:!['thunderbird','dark_link'].includes(aliveBoss.kind),unlockedAt:null,
+        };
+        side.bossEngaged=true;
+      }
+    }else if(pendingKey&&room.widthPx>=512&&side.hero.x>=268&&side.hero.x<=500){
+      side.bossLock={left:256,right:512,engagedAt:side.tick,requiresKey:true,unlockedAt:null};
+      side.bossEngaged=true;
+    }
+    return;
+  }
+  if(side.bossLock.unlockedAt===null&&!aliveBoss&&(!side.bossLock.requiresKey||!pendingKey)){
+    side.bossLock.unlockedAt=side.tick;
+  }
+}
+function confineToBossArena(side){
+  const lock=side.bossLock;
+  if(!lock||lock.unlockedAt!==null)return;
+  const h=side.hero;
+  const minX=lock.left+h.halfWidth+2,maxX=lock.right-h.halfWidth-2;
+  if(h.x<minX){h.x=minX;if(h.vx<0)h.vx=0;}
+  else if(h.x>maxX){h.x=maxX;if(h.vx>0)h.vx=0;}
+  for(const a of side.actors){
+    if(!a.boss||a.dead)continue;
+    const bMin=lock.left+a.halfWidth+4,bMax=lock.right-a.halfWidth-4;
+    if(a.x<bMin){a.x=bMin;if((a.vx??0)<0)a.vx=0;if((a.vx16??0)<0)a.vx16=0;}
+    else if(a.x>bMax){a.x=bMax;if((a.vx??0)>0)a.vx=0;if((a.vx16??0)>0)a.vx16=0;}
+  }
+}
 export function enemyDropItems(group) {
   if (group === 2) return [17,12,17,12,12,17,12,17];
   return group ? [16,16,10,16,16,16,16,16] : [];
@@ -289,7 +335,10 @@ function dieEnemy(e,side,p,events){
     if(e.kind==='dark_link'){
       side.shots=[];side.victory={ticks:0,x:e.x,y:e.y};side.hero.invincible=200;
     }
-    else if(e.kind!=='thunderbird') drop(side,8,e.x,e.y,e.key+':key');
+    else if(e.kind!=='thunderbird'){
+      const dropX=side.bossLock?clamp(e.x,side.bossLock.left+16,side.bossLock.right-16):e.x;
+      drop(side,8,dropX,e.y,e.key+':key');
+    }
     events.push({type:'boss',name:e.kind},{type:'sound',name:'boss'});
   }else{
     if(e.kind==='giant_bot')for(const dx of [-18,0,18]){
@@ -630,6 +679,7 @@ export function stepSide(side,room,profile,input={},visuals) {
     side.ride=null;
   }
   stepHero(side,room,profile,input,events);
+  confineToBossArena(side);
   if(!side.dead&&!side.doorOpening){
     const currentCount=side.actors.length;
     for(let i=0;i<currentCount;i++){
@@ -640,13 +690,25 @@ export function stepSide(side,room,profile,input={},visuals) {
     syncSpawns(side,room,profile,visuals,false);
     if(!side.bossEngaged)side.bossEngaged=side.actors.some(e=>e.boss&&!e.dead&&Math.abs(e.x-side.hero.x)<150);
     touchObjects(side,room,profile,input,events);
+    updateBossLock(side,room);
+    confineToBossArena(side);
     if(events.some(e=>e.type==='pickup'||e.type==='learned'))side.dark=isDarkRoom(room,profile);
     else{
       tickShots(side,room,profile,events,visuals);
       if(!side.dead)changeRoom(side,room,input,events);
     }
   }
-  side.cameraX=clamp(side.hero.x-128,0,Math.max(0,room.widthPx-256));
+  const freeCameraX=clamp(side.hero.x-128,0,Math.max(0,room.widthPx-256));
+  if(side.bossLock&&side.bossLock.unlockedAt===null){
+    side.cameraX=approach(side.cameraX,side.bossLock.left,3.5);
+  }else if(side.bossLock&&side.bossLock.unlockedAt!==null){
+    side.cameraX=approach(side.cameraX,freeCameraX,4);
+    if(Math.abs(side.cameraX-freeCameraX)<0.5&&side.tick-side.bossLock.unlockedAt>=26){
+      delete side.bossLock;
+    }
+  }else{
+    side.cameraX=freeCameraX;
+  }
   side.previous={...input};
   return events;
 }

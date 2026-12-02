@@ -29,7 +29,9 @@ import {DarkLinkEffects} from '../native/dark-link-effects.js';
 import {FallingStoneBridge} from '../native/stone-bridge-art.js';
 import {stoneBridgeLayout} from '../native/stone-bridge.js';
 import {CaveContours} from '../native/cave-contours.js';
+import {BossBarrier} from '../native/boss-barrier.js';
 import {CombatPreload} from '../native/combat-preload.js';
+import {atlasPose,linkPose} from '../native/link-poses.js';
 import {cameraKick,roomHits} from '../native/hit-feedback.js';
 import {platforms,roomBackdrop,releaseGeometry,townDoors} from './rooms.js';
 
@@ -95,6 +97,7 @@ export class CampaignStage {
     this.paperDarkLinkEffects=new DarkLinkEffects(this.theatre,effectLayer,true);
     this.paperStoneBridge=new FallingStoneBridge(this.theatre,true);
     this.paperCaveContours=new CaveContours(this.theatre);
+    this.paperBossBarrier=new BossBarrier(this.theatre,effectLayer,true);
     this.spellEffects=new SpellEffects(this.theatre,effectLayer);
     this.paperCombat=new CombatPreload(this.theatre,lib,this.paperImpacts,this.beams,this.figures.combatFrame.bind(this.figures),effectLayer);
     this.resize=new ResizeObserver(()=>{if(!canvas.hidden&&this.frameState)this.draw(this.frameState,this.frameMap);});
@@ -132,32 +135,64 @@ export class CampaignStage {
   warmShaders(){
     if(this._shadersWarmed||this.contextLost)return;
     this._shadersWarmed=true;
-    const warm=new T.Group();warm.scale.setScalar(0);
+    const warm=new T.Group();warm.position.set(0,0,0);warm.scale.setScalar(.02);
     const cleanups=[];
     const unit=new T.PlaneGeometry(1,1);
     const dummyTex=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);dummyTex.needsUpdate=true;
     const skyMat=createSkyMaterial(dummyTex,dummyTex);
-    const addSample=(mat,layer=0)=>{
-      const m=new T.Mesh(unit,mat);m.frustumCulled=false;m.layers.set(layer);warm.add(m);
+    const addSample=(mat,layer=0,geo=unit)=>{
+      const m=new T.Mesh(geo,mat);m.frustumCulled=false;m.layers.set(layer);warm.add(m);
     };
     addSample(paperMaterial('#aaba7c'),0);
     addSample(this.figures.material,0);
     addSample(this.figures.whiteInk,0);
     addSample(this.figures.surface('#382744',false),0);
     addSample(skyMat,0);
+    const catalog=this.lib.catalog,hero=catalog?.hero;
+    let stabGeo=null,weaponGeo=null;
+    if(hero){
+      for(const dir of [-1,1])for(const pose of Object.values(linkPose).flat()){
+        const g=this.figures.geometry(hero,atlasPose(hero,pose,dir));
+        if(dir===1&&pose===linkPose.stab)stabGeo=g;
+      }
+    }
+    for(const sheet of [catalog?.items,catalog?.weapons,catalog?.projectiles]){
+      if(!sheet?.frames)continue;
+      for(const frame of Object.values(sheet.frames)){
+        for(const pose of frame.poses?.length?frame.poses:[frame]){
+          const g=this.figures.geometry(sheet,pose);
+          if(!weaponGeo&&sheet!==catalog?.items&&g)weaponGeo=g;
+        }
+      }
+    }
+    if(stabGeo)addSample(this.figures.material,0,stabGeo);
+    if(weaponGeo)addSample(this.figures.material,this.tiltShift.effectLayer,weaponGeo);
     this.paperImpacts.prepare(warm);
     this.paperAttackFlashes.warm(warm);
+    cleanups.push(this.motion.warm());
     cleanups.push(this.paperDarkLinkEffects.warm(warm));
     cleanups.push(this.paperDarkLinkMist.warm());
     cleanups.push(this.paperStoneBridge.warm());
     cleanups.push(this.paperCaveContours.warm(warm));
+    this.paperBossBarrier.warm(warm);
     const trails=this.beams.prepare(warm);
     this.theatre.add(warm);
     const w=Math.max(1,this.canvas.clientWidth||256),h=Math.max(1,this.canvas.clientHeight||208);
     if(w!==this.w||h!==this.h){this.w=w;this.h=h;this.renderer.setSize(w,h,false);}
+    const prevPos=this.lens.position.clone(),prevQuat=this.lens.quaternion.clone();
+    const prevAspect=this.lens.aspect,prevNear=this.lens.near,prevFar=this.lens.far;
+    const prevHallVisible=this.hall.visible;
+    this.lens.aspect=w/h;this.lens.near=.5;this.lens.far=200;
+    this.lens.position.set(0,0,20);this.lens.lookAt(0,0,0);this.lens.updateProjectionMatrix();
     try{
+      this.hall.visible=true;
       this.spellEffects.warm(()=>this.tiltShift.render(this.theatre,this.lens,0,0,0,true));
+      this.hall.visible=false;
+      this.tiltShift.render(this.theatre,this.lens,0,0,0,true);
     }finally{
+      this.hall.visible=prevHallVisible;
+      this.lens.position.copy(prevPos);this.lens.quaternion.copy(prevQuat);
+      this.lens.aspect=prevAspect;this.lens.near=prevNear;this.lens.far=prevFar;this.lens.updateProjectionMatrix();
       this.beams.finishPrepare(trails);
       this.theatre.remove(warm);
       for(const fn of cleanups)fn?.();
@@ -259,6 +294,7 @@ export class CampaignStage {
     const theme=mode==='side'?battlefieldTheme(room,context,this.lib.manifest,
       terrainAt(travel,this.lib.maps[travel.region],travel.x,travel.y)):null;
     const hall=ending||theme==='north-castle';
+    const hasBarrier=this.paperBossBarrier.draw(room,mode==='side'&&!state.interlude&&!dark&&!hall?side:null);
     if(!ending)this.endingPage.hidden=true;
     if(state.interlude){
       this.endingPage.classList.add('interlude-print');
@@ -352,21 +388,23 @@ export class CampaignStage {
       const maxX=(room?.widthPx??768)-half;
       const baseX=capture?.focusX??side?.hero.x??384;
       const baseY=T.MathUtils.clamp((side?.hero.y??176)-34,viewH/2,208-viewH/2);
+      const lock=side?.bossLock&&side.bossLock.unlockedAt===null?side.bossLock:null;
+      const arenaCenter=lock?(lock.left+lock.right)/2:baseX;
       if(capture||ending||!side||reduced){
         this._camSide=side;this._lookAhead=0;
-        this._camX=T.MathUtils.clamp(baseX,half,maxX);
+        this._camX=T.MathUtils.clamp(arenaCenter,half,maxX);
         this._camY=baseY;
       }else{
-        const targetAhead=(side.hero.facing||1)*20;
+        const targetAhead=lock?0:(side.hero.facing||1)*20;
         if(this._camSide!==side){
           this._camSide=side;
           this._lookAhead=targetAhead;
-          this._camX=T.MathUtils.clamp(baseX+targetAhead,half,maxX);
+          this._camX=T.MathUtils.clamp(arenaCenter+targetAhead,half,maxX);
           this._camY=baseY;
         }else{
           this._lookAhead+=(targetAhead-this._lookAhead)*.09;
-          const targetX=T.MathUtils.clamp(baseX+this._lookAhead,half,maxX);
-          this._camX+=(targetX-this._camX)*.18;
+          const targetX=T.MathUtils.clamp(arenaCenter+(lock?0:this._lookAhead),half,maxX);
+          this._camX+=(targetX-this._camX)*(lock?0.12:0.18);
           this._camY+=(baseY-this._camY)*.15;
         }
       }
@@ -392,7 +430,7 @@ export class CampaignStage {
           lit=true;
         }
         if(!lit&&side.shots?.length){
-          const shot=side.shots.findLast(s=>s.friendly);
+          const shot=side.shots.findLast(s=>s.owner==='hero'&&!s.dead);
           if(shot){
             this.combatLight.color.setHex(shot.kind==='fire'?0xff9b48:0xffe49e);
             this.combatLight.position.set(shot.x,-shot.y,14);
@@ -448,7 +486,7 @@ export class CampaignStage {
     }
     shadow.updateProjectionMatrix();
     const hasSpellEffects=this.spellEffects.draw(mode==='side'?side:null,lens,room,this.figures.meshes);
-    const hasEffects=hasAttackFlashes||hasMist||hasDarkLink||hasImpacts||hasSpellEffects||this.figures.hasEffects||!world&&!ending&&this.beams.trails.size>0;
+    const hasEffects=hasAttackFlashes||hasMist||hasDarkLink||hasImpacts||hasSpellEffects||hasBarrier||this.figures.hasEffects||!world&&!ending&&this.beams.trails.size>0;
     const draw=(warm=false)=>{
       const render=()=>this.tiltShift.render(this.theatre,lens,world?x:side?.hero.x??384,
         world?7:-(side?.hero.y??176)+15,world?z:4,warm||hasEffects);
