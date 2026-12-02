@@ -44,7 +44,9 @@ export function isDarkRoom(room,profile) {
 
 export function recoverSpawn(side,room) {
   const hero=side.hero;
-  if(!touches(room,side,hero,hero.x,hero.y))return false;
+  const unsafeFloor=hero.grounded&&(!touches(room,side,hero,hero.x,hero.y+1)||
+    (room.hazards?.water>1&&room.data?.[tileAt(room,hero.x,hero.y+1)]===room.hazards.water));
+  if(!touches(room,side,hero,hero.x,hero.y)&&!unsafeFloor)return false;
   const origin=hero.x;
   // Search nearest tile centres on both sides. Check the full body, including
   // a neighbouring column when the original entry sits against a wall.
@@ -88,8 +90,11 @@ export function createSide(room,entry,profile) {
   const side={group,slot,key,townId,palaceId,entryPage:page, widthPx:room.widthPx,tick:0,hero:null,actors:[],items:[],shots:[],cameraX:0,
     previous:{},effects:{},broken:{},added:{},openDoors:[],timers:{},flash:0,dead:false,transition:false,
     townReturn:entry.townReturn??null,entryLock:10,spawnSerial:0,attackWarningVersion};
-  const physicalPage=isSharedHouse(side)?page%Math.max(1,Math.ceil(room.widthPx/256)):page;
-  const x=clamp(entry.x??(entry.fromAbove||entry.fromBelow ? physicalPage*256+128 : castle ? room.widthPx/2 :
+  const isEncounter=entry.areaSlot===-1;
+  const widthInPages=Math.max(1,Math.ceil(room.widthPx/256));
+  const physicalPage=isSharedHouse(side)?page%widthInPages:isEncounter?Math.min(page,widthInPages-1):page;
+  const x=clamp(entry.x??(entry.fromAbove||entry.fromBelow ? physicalPage*256+128 :
+    isEncounter ? physicalPage*256+120 : castle ? room.widthPx/2 :
     physicalPage*256+(fromRight?239:16)),9,room.widthPx-9);
   side.random=profile.randomState??[0xa5,0x58,0,0,0,0,0,0,0];
   side.pits=[];

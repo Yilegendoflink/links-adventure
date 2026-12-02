@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createProfile, createSide, stepSide } from '../src/native/side.js';
+import { createProfile, createSide, recoverSpawn, stepSide } from '../src/native/side.js';
+import { touches } from '../src/native/side-physics.js';
 import { createTravel, readLocations, returnToMap, stepWorld, terrainAt, isPalaceSealed } from '../src/native/world.js';
 import { keyDisplay, palaceKeyCount, takeItem } from '../src/native/progression.js';
 import { Adventure } from '../src/native/adventure.js';
@@ -356,5 +357,53 @@ assert.equal(houseInput(264)?.target,2);
   const lavaColS42=fallThrough(gp42,{group:'great-palace',slot:42,palaceId:7},520,true);
   assert.equal(lavaColS42.side.dead,true,'Lava column fall on interior page 2 of S42 kills Link instead of taking exits[2]');
   assert.ok(lavaColS42.events.some(e=>e.type==='death'));
+}
+
+// PRG7 B7_CC47..B7_CC57: Overworld random encounters spawn centered on the entry page ($70+8=120)
+// on dry solid ground, and recoverSpawn rescues grounded pit/lava spawns while leaving airborne drops intact.
+{
+  const catalog=JSON.parse(fs.readFileSync(new URL('../public/game-art/catalog.json',import.meta.url)));
+  const worldManifest=JSON.parse(fs.readFileSync(new URL('../public/game-art/world/world.json',import.meta.url)));
+  const loadRoom=(region,slot)=>normalizeRoom(JSON.parse(fs.readFileSync(new URL('../public'+catalog.rooms[region][slot],import.meta.url))));
+  for(const region of ['west-hyrule','death-mountain','east-hyrule','maze-island']){
+    for(const [index,code] of worldManifest.encounters[region].rooms.entries()){
+      const slot=code&63, page=code>>6;
+      const encRoom=loadRoom(region,slot);
+      const profile=createProfile('QA');
+      const side=createSide(encRoom,{group:region,slot,page,areaSlot:-1,townId:0,palaceId:0},profile);
+      side.entryLock=0;
+      const h=side.hero;
+      assert.equal(h.grounded,true,`${region} encounter ${index} (S${slot}) starts grounded`);
+      assert.equal(touches(encRoom,side,h,h.x,h.y),false,`${region} encounter ${index} (S${slot}) spawns unobstructed`);
+      assert.equal(touches(encRoom,side,h,h.x,h.y+1),true,`${region} encounter ${index} (S${slot}) spawns on solid floor`);
+      const belowIdx=Math.floor((h.y+1)/16)*encRoom.width+Math.floor(h.x/16);
+      if(encRoom.hazards?.water>1){
+        assert.notEqual(encRoom.data[belowIdx],encRoom.hazards.water,`${region} encounter ${index} (S${slot}) avoids water/lava`);
+      }
+      for(let i=0;i<30;i++)stepSide(side,encRoom,profile,{});
+      assert.equal(side.dead,false,`${region} encounter ${index} (S${slot}) survives 30 idle ticks`);
+    }
+  }
+
+  for(const slot of [59,60]){
+    const lavaRoom=loadRoom('east-hyrule',slot);
+    const p=createProfile('QA');
+    const s=createSide(lavaRoom,{group:'east-hyrule',slot,page:1,areaSlot:-1,townId:0,palaceId:0},p);
+    assert.deepEqual([s.hero.x,s.hero.y],[376,128],`East Hyrule S${slot} spawns centered on island at (376, 128)`);
+    for(let i=0;i<30;i++)stepSide(s,lavaRoom,p,{});
+    assert.equal(s.dead,false,`East Hyrule S${slot} survives 30 idle ticks`);
+
+    // Grounded Link placed directly over the lava pit at x=272 is rescued by recoverSpawn.
+    const trapped=createSide(lavaRoom,{group:'east-hyrule',slot,page:1,areaSlot:-1,townId:0,palaceId:0,x:272},createProfile('QA'));
+    assert.notEqual(trapped.hero.x,272,'recoverSpawn moves grounded spawn out of lava pit at x=272');
+    assert.equal(touches(lavaRoom,trapped,trapped.hero,trapped.hero.x,trapped.hero.y+1),true);
+
+    // Airborne fromAbove drop-pit arrival is NOT snapped by recoverSpawn.
+    const dropRoom=loadRoom('palace-7',48);
+    const airborne=createSide(dropRoom,{group:'great-palace',slot:48,palaceId:7,page:2,fromAbove:true,x:584},createProfile('QA'));
+    assert.equal(airborne.hero.y,32);
+    assert.equal(airborne.hero.grounded,false);
+    assert.equal(recoverSpawn(airborne,dropRoom),false,'recoverSpawn leaves airborne fromAbove spawns untouched');
+  }
 }
 console.log('Side exit pages, elevator direction, paired exits and invalid destinations passed.');

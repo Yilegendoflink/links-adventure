@@ -34,10 +34,10 @@ export function battlefieldTheme(room,context,manifest,terrain){
     if(room.slot>=36&&room.slot<=43)return 'cellar';
     return room.slot===60||room.slot<25?'town':'house';
   }
-  if(room.darkWithoutCandle)return 'cave';
   const codes=manifest.encounters[room.group]?.rooms??[];
   const index=codes.findIndex(code=>(code&63)===room.slot);
-  if(index>=0)return encounterThemes[Math.floor(index/2)];
+  if(index>=0&&(context.areaSlot===-1||!room.darkWithoutCandle))return encounterThemes[Math.floor(index/2)];
+  if(room.darkWithoutCandle)return 'cave';
   if(room.hazards?.water>1&&room.data?.includes(room.hazards.water)&&room.backgroundcolor==='#53aeff')return 'river';
   if(terrain>=4&&terrain<=10)return encounterThemes[terrain-4];
   // Extra layouts between the encounter pairs include fixed battles and

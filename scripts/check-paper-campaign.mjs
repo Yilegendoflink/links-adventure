@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Group} from 'three';
-import {Adventure} from '../src/native/adventure.js';
+import {Adventure,isGreatPalaceRestart} from '../src/native/adventure.js';
 import {AttackFlashes} from '../src/native/attack-flashes.js';
 import {addPalaceKey,createProfile} from '../src/native/progression.js';
 import {createSide,stepSide} from '../src/native/side.js';
@@ -33,11 +33,13 @@ await game.start();
 assert.equal(game.state.profile.lives,5,'Normal mode starts with five lives');
 assert.equal(battlefieldTheme(game.room,game.state.context,manifest),'north-castle');
 const biomes=['desert','grassland','forest','swamp','graveyard','road','lava'];
-for(const [i,code] of manifest.encounters['west-hyrule'].rooms.entries()){
-  const ctx={group:'west-hyrule',slot:code&63,areaSlot:-1,palaceId:0};
-  const room=library.room(ctx);
-  for(const context of [ctx,{...ctx,castle:true}]){
-    assert.equal(battlefieldTheme(room,context,manifest),biomes[Math.floor(i/2)]);
+for(const region of ['west-hyrule','death-mountain','east-hyrule','maze-island']){
+  for(const [i,code] of manifest.encounters[region].rooms.entries()){
+    const ctx={group:region,slot:code&63,areaSlot:-1,palaceId:0};
+    const room=library.room(ctx);
+    for(const context of [ctx,{...ctx,castle:true}]){
+      assert.equal(battlefieldTheme(room,context,manifest),biomes[Math.floor(i/2)],`${region} encounter ${i} theme`);
+    }
   }
 }
 // Walk halfway onto grass or a road before a silhouette touches Link. Exercise
@@ -148,6 +150,60 @@ for(const [difficulty,lives] of [['easy',10],['normal',5],['master',1]]){
   await game.respawn();
   assert.equal(game.state.context.castle,true,'Exhausting the lives returns to the North Castle');
   assert.equal(game.state.profile.lives,lives,difficulty+' lives on restart');
+}
+// PRG7 B7_CAD0 / B7_CADE / B0_AA08: Game Over continues at Great Palace entrance only inside Great Palace;
+// all other locations restart at North Castle while preserving modified overworld tiles.
+{
+  const gpProfile=createProfile('校验','normal');
+  await game.start(gpProfile);
+  game.state.travel=createTravel('east-hyrule',4,43);
+  game.state.travel.modified['east-hyrule/45/70']=2;
+  await game.enter({group:'great-palace',slot:53,page:0,fromRight:false,castle:false,areaSlot:54,townId:0,palaceId:7});
+  assert.equal(isGreatPalaceRestart(game.state.context),true);
+  gpProfile.lives=1;gpProfile.xp=1234;gpProfile.hp=0;gpProfile.mp=0;
+  await game.respawn();
+  assert.equal(gpProfile.lives,5,'Great Palace Game Over restores normal starting lives');
+  assert.equal(gpProfile.xp,0,'Great Palace Game Over resets XP');
+  assert.equal(gpProfile.hp,gpProfile.maxHp,'Great Palace Game Over restores HP');
+  assert.equal(gpProfile.mp,gpProfile.maxMp,'Great Palace Game Over restores MP');
+  assert.deepEqual(game.state.context,
+    {group:'great-palace',slot:0,page:0,fromRight:false,castle:false,areaSlot:54,townId:0,palaceId:7},
+    'Great Palace Game Over restarts at Great Palace Room 0');
+  assert.equal(game.state.travel.region,'east-hyrule');
+  assert.deepEqual([game.state.travel.x,game.state.travel.y],[4,43]);
+  assert.equal(game.state.travel.modified['east-hyrule/45/70'],2,'Overworld modifications survive Great Palace Game Over');
+  await game.handle({type:'exit',direction:'left',target:null,page:0});
+  assert.equal(game.state.mode,'world');
+  assert.deepEqual([game.state.travel.region,game.state.travel.x,game.state.travel.y],['east-hyrule',4,43],
+    'Walking left from Great Palace Room 0 after Game Over exits onto East Hyrule (4, 43)');
+
+  const otherLocations=[
+    {group:'palaces-1-2-5',slot:4,page:0,palaceId:1,areaSlot:52},
+    {group:'palaces-1-2-5',slot:14,page:0,palaceId:2,areaSlot:53},
+    {group:'palaces-3-4-6',slot:0,page:0,palaceId:3,areaSlot:54},
+    {group:'palaces-3-4-6',slot:15,page:0,palaceId:4,areaSlot:52},
+    {group:'palaces-1-2-5',slot:35,page:0,palaceId:5,areaSlot:52},
+    {group:'palaces-3-4-6',slot:43,page:0,palaceId:6,areaSlot:53},
+    {group:'east-hyrule',slot:10,page:0,palaceId:0,areaSlot:-1},
+    {group:'death-mountain',slot:16,page:0,palaceId:0,areaSlot:16},
+    {group:'towns',slot:18,page:0,palaceId:0,townId:6,areaSlot:49},
+  ];
+  for(const ctx of otherLocations){
+    const p=createProfile('校验','normal');
+    await game.start(p);
+    game.state.travel=createTravel('east-hyrule',61,51);
+    game.state.travel.modified['east-hyrule/61/51']=0;
+    await game.enter(ctx);
+    assert.equal(isGreatPalaceRestart(game.state.context),false);
+    p.lives=1;p.xp=500;p.hp=0;p.mp=0;
+    await game.respawn();
+    assert.equal(game.state.context.castle,true,`Game Over in ${ctx.group}/${ctx.slot} returns to North Castle`);
+    assert.equal(game.state.context.slot,0);
+    assert.equal(game.state.context.palaceId,0);
+    assert.deepEqual([game.state.travel.region,game.state.travel.x,game.state.travel.y],['west-hyrule',23,22]);
+    assert.equal(game.state.travel.modified['east-hyrule/61/51'],0,'Overworld modifications survive Game Over');
+    assert.equal(p.xp,0);
+  }
 }
 for(const slot of [9,38]){
   const context={group:'palaces-1-2-5',palaceId:1,slot,x:210};

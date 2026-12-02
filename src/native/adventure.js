@@ -6,6 +6,8 @@ import { createTravel, returnToMap, stepWorld } from './world.js';
 import { difficultyNames, startingLives, questPickups } from './progression.js';
 
 const home=()=>({group:'west-hyrule',slot:0,page:2,fromRight:true,castle:true,areaSlot:0,townId:0,palaceId:0});
+const greatPalaceEntrance=()=>({group:'great-palace',slot:0,page:0,fromRight:false,castle:false,areaSlot:54,townId:0,palaceId:7});
+export const isGreatPalaceRestart=context=>Boolean(context&&(context.palaceId===7||context.group==='great-palace'));
 const object = value => value && typeof value==='object' && !Array.isArray(value);
 export const nativeFormat='hyrule.native.v1';
 const finite=n=>typeof n==='number' && Number.isFinite(n);
@@ -201,7 +203,17 @@ export class Adventure {
   async respawn() {
     await this.prepareCutscenes();
     const s=this.state,p=s.profile;s.interlude="revive";s.reviveTime=this.lib.scenes.revive.durationFrames;
-    if(--p.lives<=0){p.lives=startingLives[p.difficulty??'normal'];p.xp=0;s.travel=createTravel();p.hp=p.maxHp;p.mp=p.maxMp;return this.enter(home());}
+    if(--p.lives<=0){
+      p.lives=startingLives[p.difficulty??'normal'];p.xp=0;p.hp=p.maxHp;p.mp=p.maxMp;
+      const modified=s.travel?.modified??{};
+      if(isGreatPalaceRestart(s.context)){
+        const entrance=this.lib.maps?.['east-hyrule']?.locations?.find(l=>l.slot===54);
+        s.travel={...createTravel('east-hyrule',entrance?.x??4,entrance?.y??43),modified};
+        return this.enter(greatPalaceEntrance());
+      }
+      s.travel={...createTravel(),modified};
+      return this.enter(home());
+    }
     p.hp=p.maxHp;p.mp=p.maxMp;return this.enter(s.context??home());
   }
   snapshot(){const s=this.state;if(this.loading || s.mode==='title')throw Error('进入游戏后可以存档。');return structuredClone(s);}

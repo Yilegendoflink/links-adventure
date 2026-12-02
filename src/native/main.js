@@ -7,7 +7,7 @@ import '../style.css';
 import './play-layout.css';
 import {ArtLibrary,artUrl} from './art.js';
 import {Stage} from './stage.js';
-import {Adventure,nativeFormat,validateState} from './adventure.js';
+import {Adventure,nativeFormat,validateState,isGreatPalaceRestart} from './adventure.js';
 import {NativeMusic} from './music.js';
 import {createProfile,difficultyNames,startingLives,levelChoices,applyLevel,treasures,questPickups,keyDisplay} from './progression.js';
 import {openBackpack,updateSpellHud,inventoryName,cycleSpell} from './backpack.js';
@@ -654,7 +654,8 @@ function onEvent(e){
       return;
     }
     const box=showPanel('林克倒下了','death');
-    para(box,game.state.profile.lives>1?'余命 '+(game.state.profile.lives-1):'继续冒险将从北方神殿重新出发。');
+    para(box,game.state.profile.lives>1?'余命 '+(game.state.profile.lives-1):
+      isGreatPalaceRestart(game.state.context)?'继续冒险将从大宫殿入口重新出发。':'继续冒险将从北方神殿重新出发。');
     controls(box,action('继续冒险',async()=>{closePanel(false);await game.respawn();resume();},'primary'));
   }
   if(e.type==='ending'){
