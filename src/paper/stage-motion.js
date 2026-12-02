@@ -60,6 +60,25 @@ export class StageMotion{
     this.foil.visible=false;scene.add(this.foil);
     this.ripples=[];
   }
+  warm(){
+    const pose=this.pose,col=this.color.set('#ffe5ab');
+    const airVis=this.air.visible,airCount=this.air.count;
+    const chipVis=this.chips.visible,chipCount=this.chips.count;
+    const foilVis=this.foil.visible,foilPos=this.foil.position.clone(),foilScale=this.foil.scale.clone();
+    const foilFrustum=this.foil.frustumCulled;
+    pose.position.set(0,0,0);pose.rotation.set(0,0,0);pose.scale.setScalar(.02);pose.updateMatrix();
+    this.air.visible=true;this.air.count=1;this.air.setMatrixAt(0,pose.matrix);this.air.setColorAt(0,col);
+    this.air.instanceMatrix.needsUpdate=true;if(this.air.instanceColor)this.air.instanceColor.needsUpdate=true;
+    this.chips.visible=true;this.chips.count=1;this.chips.setMatrixAt(0,pose.matrix);this.chips.setColorAt(0,col);
+    this.chips.instanceMatrix.needsUpdate=true;if(this.chips.instanceColor)this.chips.instanceColor.needsUpdate=true;
+    this.foil.visible=true;this.foil.frustumCulled=false;this.foil.position.set(0,0,0);this.foil.scale.setScalar(.02);
+    return ()=>{
+      this.air.visible=airVis;this.air.count=airCount;
+      this.chips.visible=chipVis;this.chips.count=chipCount;
+      this.foil.visible=foilVis;this.foil.frustumCulled=foilFrustum;
+      this.foil.position.copy(foilPos);this.foil.scale.copy(foilScale);
+    };
+  }
   atmosphere(theme,x,y,z,t,world,dark,atlas){
     const mesh=this.air,kind=ecology[theme]??'mote';
     mesh.visible=!dark&&!atlas&&!this.motionQuery.matches;

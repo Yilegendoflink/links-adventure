@@ -110,12 +110,17 @@ export class SpellEffects {
   }
   warm(draw){
     if(this.warmed){draw();return;}
-    const {mesh}=this.pool,{cage}=this.shield,count=mesh.count,visible=cage.visible;
-    const scale=cage.scale.clone();
-    if(!count)mesh.count=1;
-    cage.visible=true;cage.scale.setScalar(0);
+    const {mesh,tint,style}=this.pool,{cage}=this.shield,count=mesh.count,visible=cage.visible;
+    const prevCount=this.count,scale=cage.scale.clone();
+    if(!count){
+      this.count=0;
+      this.mark(0,0,0,.02,.02,0,color.white,.05,shape.spark);
+      mesh.count=1;
+      mesh.instanceMatrix.needsUpdate=tint.needsUpdate=style.needsUpdate=true;
+    }
+    cage.visible=true;cage.scale.setScalar(.02);
     try{draw();this.warmed=true;}
-    finally{mesh.count=count;cage.visible=visible;cage.scale.copy(scale);}
+    finally{mesh.count=count;this.count=prevCount;cage.visible=visible;cage.scale.copy(scale);}
   }
   mark(x,y,z,width,height,angle,tint,alpha,look=shape.spark,pitch=0){
     const i=this.count;

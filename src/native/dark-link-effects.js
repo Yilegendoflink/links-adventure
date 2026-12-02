@@ -81,9 +81,9 @@ export class DarkLinkEffects {
     const sample=new T.Mesh(geometry,material);
     sample.frustumCulled=false;sample.layers.set(this.layer);
     target.add(sample);
-    const cage=this.shield.cage,wasVisible=cage.visible,scale=cage.scale.clone();
-    cage.visible=true;cage.scale.setScalar(0);
-    return ()=>{cage.visible=wasVisible;cage.scale.copy(scale);};
+    const cage=this.shield.cage,wasVisible=cage.visible,scale=cage.scale.clone(),pos=cage.position.clone();
+    cage.visible=true;cage.position.set(0,0,0);cage.scale.setScalar(.02);
+    return ()=>{cage.visible=wasVisible;cage.position.copy(pos);cage.scale.copy(scale);};
   }
 
   draw(side){

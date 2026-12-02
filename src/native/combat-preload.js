@@ -17,7 +17,12 @@ export class CombatPreload {
   render(renderer,camera,side,style,lighting,draw=()=>renderer.render(this.scene,camera)){
     const variant=!this.lighting.has(lighting);
     if(!variant&&this.side===side){draw(false);return;}
-    const warm=new T.Group();warm.scale.setScalar(0);
+    const warm=new T.Group();
+    const dir=new T.Vector3();
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(dir);
+    warm.position.copy(camera.position).addScaledVector(dir,20);
+    warm.scale.setScalar(.01);
     const uploaded=this.lighting.get(lighting)??new WeakSet();
     const add=(sheet,pose,appearance,force=false,layer=0)=>{
       const asset=this.frame(sheet,pose,appearance);

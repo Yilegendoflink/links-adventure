@@ -46,14 +46,18 @@ export class SwordLight{
     this.trails.clear();this.tick=null;
   }
   prepare(warm){
+    const m=this.transform;
+    m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.setScalar(1);m.updateMatrix();
     for(const v of this.free){
-      warm.add(v.g);v.g.visible=true;
+      warm.add(v.g);v.g.visible=true;v.lance.visible=true;
+      v.g.position.set(0,0,0);
+      v.dust.count=1;v.dust.setMatrixAt(0,m.matrix);v.dust.instanceMatrix.needsUpdate=true;
       v.g.traverse(o=>{if(o.isMesh)o.frustumCulled=false;});
     }
     return this.free;
   }
   finishPrepare(trails){
-    for(const v of trails??[]){v.g.visible=false;this.root.add(v.g);}
+    for(const v of trails??[]){v.dust.count=28;v.g.visible=false;this.root.add(v.g);}
   }
   draw(shots,tick,offsetX,ground,illuminate=true){
     const active=new Set(shots.filter(s=>!s.dead&&s.owner==='hero'&&s.kind==='sword'));

@@ -77,7 +77,7 @@ export class ImpactBursts {
     this.group.add(mesh);return mesh;
   }
   prepare(warm){
-    for(const [i,geometry] of [...frames,...shieldFrames].entries()){
+    for(const [i,geometry] of [...frames,...shieldFrames,...defeatFrames].entries()){
       const mesh=new T.Mesh(geometry,i%2?hurtMaterial:material);
       if(this.effectLayer!==undefined)mesh.layers.set(this.effectLayer);
       mesh.frustumCulled=false;warm.add(mesh);

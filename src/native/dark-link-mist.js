@@ -61,8 +61,11 @@ export class DarkLinkMist {
   warm(){
     const backCount=this.back.count,frontCount=this.front.count;
     const bs=this.back.scale.clone(),fs=this.front.scale.clone();
-    this.back.count=Math.max(1,backCount);this.front.count=Math.max(1,frontCount);
-    this.back.scale.setScalar(0);this.front.scale.setScalar(0);
+    this.back.count=0;this.front.count=0;
+    this.mark(this.back,0,0,0,.02,.02,0,.05,0);
+    this.mark(this.front,0,0,0,.02,.02,0,.05,0);
+    this.back.instanceMatrix.needsUpdate=this.front.instanceMatrix.needsUpdate=true;
+    this.back.geometry.attributes.wisp.needsUpdate=this.front.geometry.attributes.wisp.needsUpdate=true;
     return ()=>{
       this.back.count=backCount;this.front.count=frontCount;
       this.back.scale.copy(bs);this.front.scale.copy(fs);

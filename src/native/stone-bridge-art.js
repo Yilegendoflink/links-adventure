@@ -63,8 +63,14 @@ export class FallingStoneBridge {
     if(!this.stones)this.prepare();
     const visible=this.root.visible,sc=this.stones.count,pc=this.sparks.count;
     const scale=this.root.scale.clone();
-    this.root.visible=true;this.root.scale.setScalar(0);
-    this.stones.count=Math.max(1,sc);this.sparks.count=Math.max(1,pc);
+    this.root.visible=true;this.root.scale.setScalar(.02);
+    this.stones.count=0;this.sparks.count=0;
+    this.mark(this.stones,0,0,0,1,1,0,stoneTints[0]);
+    this.mark(this.sparks,0,0,0,1,1,0,lavaTints[0]);
+    for(const mesh of [this.stones,this.sparks]){
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    }
     return ()=>{
       this.stones.count=sc;this.sparks.count=pc;
       this.root.scale.copy(scale);this.root.visible=visible;
