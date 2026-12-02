@@ -23,7 +23,9 @@ export function createGamepadPoller({ onPress, onRelease, onScrollAdvance, onLev
       if (btn(0)) next.add('a');
       if (btn(1) || btn(2)) next.add('b');
       if (btn(9)) next.add('start');
-      if (btn(8) || btn(4) || btn(5)) next.add('select');
+      if (btn(8)) next.add('select');
+      if (btn(4)) next.add('prevSpell');
+      if (btn(5)) next.add('nextSpell');
     }
   }
 

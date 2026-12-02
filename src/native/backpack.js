@@ -51,15 +51,52 @@ function gearIcon(lib,key){
   return crop;
 }
 
-export function updateSpellHud(node,p){
+export function learnedSpells(p){
+  return p?SPELLS.filter(id=>Boolean(p.spells?.[id])):[];
+}
+export function cycleSpell(p,delta){
+  const list=learnedSpells(p);
+  if(list.length<2)return null;
+  const current=list.indexOf(p.selectedSpell);
+  const next=list[(current<0?0:current+delta+list.length)%list.length];
+  p.selectedSpell=next;
+  return next;
+}
+export function updateSpellHud(node,p,onCycle){
   node.hidden=!p;if(!p)return;
-  const id=SPELLS.includes(p.selectedSpell)&&p.spells[p.selectedSpell]?p.selectedSpell:'';
-  if(node.dataset.spell===id)return;
-  node.dataset.spell=id;
-  const ring=element('span','spell-socket');
+  const list=learnedSpells(p);
+  const id=list.includes(p.selectedSpell)?p.selectedSpell:(list[0]||'');
+  const idx=list.indexOf(id);
+  const hasCarousel=list.length>=2;
+  const prevId=hasCarousel?list[(idx-1+list.length)%list.length]:'';
+  const nextId=hasCarousel?list[(idx+1)%list.length]:'';
+  const cost=id?spellCost(p,id):0;
+  const affordable=id?p.mp>=cost:false;
+  const sig=[id,prevId,nextId,cost,affordable].join('|');
+  if(node.dataset.spell===sig)return;
+  node.dataset.spell=sig;
+  node.classList.toggle('has-carousel',hasCarousel);
+  const carousel=element('div','spell-carousel');
+  if(hasCarousel){
+    const prevBtn=button('spell-preview prev','',()=>onCycle?.(-1));
+    prevBtn.setAttribute('aria-label','切换到上一个魔法：'+descriptions[prevId][0]);
+    prevBtn.title=descriptions[prevId][0]+' (Q)';
+    prevBtn.append(spellIcon(prevId),element('kbd','spell-hint','Q'));
+    carousel.append(prevBtn);
+  }
+  const ring=element('span','spell-socket'+(id&&!affordable?' low-mp':''));
   if(id)ring.append(spellIcon(id));
-  node.replaceChildren(ring,element('strong','spell-caption',id?descriptions[id][0]:'未装备'));
-  node.setAttribute('aria-label','当前魔法 · '+(id?descriptions[id][0]:'未装备'));
+  carousel.append(ring);
+  if(hasCarousel){
+    const nextBtn=button('spell-preview next','',()=>onCycle?.(1));
+    nextBtn.setAttribute('aria-label','切换到下一个魔法：'+descriptions[nextId][0]);
+    nextBtn.title=descriptions[nextId][0]+' (E)';
+    nextBtn.append(spellIcon(nextId),element('kbd','spell-hint','E'));
+    carousel.append(nextBtn);
+  }
+  const captionText=id?descriptions[id][0]+(Number.isFinite(cost)?' · '+cost:''):'未装备';
+  node.replaceChildren(carousel,element('strong','spell-caption'+(id&&!affordable?' low-mp':''),captionText));
+  node.setAttribute('aria-label','当前魔法 · '+(id?descriptions[id][0]+'，消耗 '+cost+' 魔力':'未装备'));
 }
 
 export function openBackpack(box,p,lib,{close,changed,cast}){
