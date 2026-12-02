@@ -5,6 +5,7 @@ import { createTravel, readLocations, returnToMap, stepWorld, terrainAt, isPalac
 import { keyDisplay, palaceKeyCount, takeItem } from '../src/native/progression.js';
 import { Adventure } from '../src/native/adventure.js';
 import {doorLockPose,doorOpeningTicks,doorProgress} from '../src/native/door-opening.js';
+import { normalizeRoom } from '../public/game-art/tiled.js';
 
 const width=32;
 const room={group:'cave',slot:0,width,height:13,widthPx:width*16,heightPx:208,
@@ -270,5 +271,90 @@ assert.equal(houseInput(264)?.target,2);
   assert.ok(opacity()<opacityAtOpening,'The fade continues after movement resumes');
   assert.equal(doorLockPose(doorProgress({tick:door.openedAt+30},door)).opacity,0);
   assert.equal(doorLockPose(doorProgress(ps,{dead:true})).opacity,0,'Previously opened doors have no fallen lock');
+}
+
+// PRG7 B7_E19E -> B7_C6EF -> B0_8FB7 -> B7_CF4C: Palace drop pits route via exits[page],
+// preserve horizontal column on arrival, spawn airborne at y=32, and keep ROM elevator detection exact.
+{
+  const catalog=JSON.parse(fs.readFileSync(new URL('../public/game-art/catalog.json',import.meta.url)));
+  const loadRoom=(style,slot)=>normalizeRoom(JSON.parse(fs.readFileSync(new URL('../public'+catalog.rooms[style][slot],import.meta.url))));
+  const fallThrough=(room,entry,x,fairy=false)=>{
+    const profile=createProfile('QA');
+    const side=createSide(room,{...entry,x},profile);
+    side.entryLock=0;
+    if(fairy)side.effects.fairy=true;
+    Object.assign(side.hero,{x,y:room.heightPx+25,vx:0,vy:1,grounded:false});
+    return {side,events:stepSide(side,room,profile,{})};
+  };
+
+  // 1. Great Palace boss-route drop pits: S45 -> S48 -> S49 -> S52 -> S53 (Thunderbird) -> S54 (Dark Link).
+  const gp45=loadRoom('palace-7',45), gp48=loadRoom('palace-7',48);
+  const gp49=loadRoom('palace-7',49), gp52=loadRoom('palace-7',52);
+  const gp53=loadRoom('palace-7',53), gp54=loadRoom('palace-7',54);
+  for(const x of [584,600]){
+    const {side,events}=fallThrough(gp45,{group:'great-palace',slot:45,palaceId:7},x);
+    assert.equal(side.dead,false,`Great Palace S45 pit at x=${x} does not kill Link`);
+    assert.deepEqual(events.find(e=>e.type==='exit'),{type:'exit',direction:'down',target:48,page:2,x});
+  }
+  const land48=createSide(gp48,{group:'great-palace',slot:48,palaceId:7,page:2,fromAbove:true,x:584},createProfile('QA'));
+  assert.deepEqual([land48.hero.x,land48.hero.y,land48.hero.grounded],[584,32,false],
+    'Landing in Great Palace S48 preserves column x=584 and starts airborne at y=32');
+  assert.equal(gp48.exits[3]>>>2,49,'S48 right exit leads to S49');
+
+  const drop49=fallThrough(gp49,{group:'great-palace',slot:49,palaceId:7},616);
+  assert.equal(drop49.side.dead,false,'Great Palace S49 pit at x=616 does not kill Link');
+  assert.deepEqual(drop49.events.find(e=>e.type==='exit'),{type:'exit',direction:'down',target:52,page:2,x:616});
+  const land52=createSide(gp52,{group:'great-palace',slot:52,palaceId:7,page:2,fromAbove:true,x:616},createProfile('QA'));
+  assert.deepEqual([land52.hero.x,land52.hero.y,land52.hero.grounded],[616,32,false],
+    'Landing in Great Palace S52 preserves column x=616 and starts airborne at y=32');
+  assert.equal(gp52.exits[3]>>>2,53,'S52 right exit leads to S53');
+  assert.equal(gp53.exits[3]>>>2,54,'S53 right exit leads to S54');
+  assert.ok(gp53.actors.some(a=>a.id===34),'S53 holds Thunderbird');
+  assert.ok(gp54.actors.some(a=>a.id===35),'S54 holds Dark Link');
+
+  // 2. All other page-2 and page-1 palace drop pits.
+  const gp11=loadRoom('palace-7',11), gp41=loadRoom('palace-7',41);
+  assert.deepEqual(fallThrough(gp11,{group:'great-palace',slot:11,palaceId:7},616).events.find(e=>e.type==='exit'),
+    {type:'exit',direction:'down',target:36,page:2,x:616});
+  assert.deepEqual(fallThrough(gp41,{group:'great-palace',slot:41,palaceId:7},616).events.find(e=>e.type==='exit'),
+    {type:'exit',direction:'down',target:45,page:2,x:616});
+  const land45=createSide(gp45,{group:'great-palace',slot:45,palaceId:7,page:2,fromAbove:true,x:616},createProfile('QA'));
+  assert.deepEqual([land45.hero.x,land45.hero.y,land45.hero.grounded],[616,32,false],
+    'Landing in Great Palace S45 from S41 spawns cleanly in the upper shaft');
+
+  const p6_43=loadRoom('palace-6',43), p6_40=loadRoom('palace-6',40);
+  assert.deepEqual(fallThrough(p6_43,{group:'palaces-3-4-6',slot:43,palaceId:6},664).events.find(e=>e.type==='exit'),
+    {type:'exit',direction:'down',target:47,page:2,x:664});
+  const p6_40Side=createSide(p6_40,{group:'palaces-3-4-6',slot:40,palaceId:6},createProfile('QA'));
+  assert.equal(p6_40Side.actors.filter(a=>a.kind==='elevator').length,0,'Palace 6 S40 drop pit does not spawn a fake elevator');
+  assert.deepEqual(fallThrough(p6_40,{group:'palaces-3-4-6',slot:40,palaceId:6},328).events.find(e=>e.type==='exit'),
+    {type:'exit',direction:'down',target:45,page:1,x:328});
+
+  // 3. No fake lava-pit elevators in Great Palace S42.
+  const gp42=loadRoom('palace-7',42);
+  const gp42Lifts=createSide(gp42,{group:'great-palace',slot:42,palaceId:7},createProfile('QA')).actors.filter(a=>a.kind==='elevator');
+  assert.equal(gp42Lifts.length,1,'Great Palace S42 spawns only the real shaft elevator');
+  assert.equal(gp42Lifts[0].x,640);
+
+  // 4. Pit death rules preserved for non-palace rooms, outer pages, and lava columns.
+  const nonPalace=fallThrough(room,{group:'cave',palaceId:0},384);
+  assert.equal(nonPalace.side.dead,true,'Non-palace pit fall kills Link even when exits[1] is set');
+  assert.ok(nonPalace.events.some(e=>e.type==='death'));
+
+  const outerPage=fallThrough(gp45,{group:'great-palace',slot:45,palaceId:7},16);
+  assert.equal(outerPage.side.dead,true,'Outer page 0 pit fall kills Link instead of taking exits[0]');
+  assert.ok(outerPage.events.some(e=>e.type==='death'));
+
+  const outerPageRight=fallThrough(gp45,{group:'great-palace',slot:45,palaceId:7},776);
+  assert.equal(outerPageRight.side.dead,true,'Outer page 3 pit fall kills Link instead of taking exits[3]');
+  assert.ok(outerPageRight.events.some(e=>e.type==='death'));
+
+  const lavaColS49=fallThrough(gp49,{group:'great-palace',slot:49,palaceId:7},168,true);
+  assert.equal(lavaColS49.side.dead,true,'Lava column fall in S49 kills Link');
+  assert.ok(lavaColS49.events.some(e=>e.type==='death'));
+
+  const lavaColS42=fallThrough(gp42,{group:'great-palace',slot:42,palaceId:7},520,true);
+  assert.equal(lavaColS42.side.dead,true,'Lava column fall on interior page 2 of S42 kills Link instead of taking exits[2]');
+  assert.ok(lavaColS42.events.some(e=>e.type==='death'));
 }
 console.log('Side exit pages, elevator direction, paired exits and invalid destinations passed.');

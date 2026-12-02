@@ -23,18 +23,78 @@ const material=new T.ShaderMaterial({
     uniform int mode;
     uniform float time,power,direction;
     uniform vec3 ink;
+    vec4 sawEval(vec2 q,float dir,float t){
+      float rr=length(q);
+      if(rr>=1.)return vec4(0.,0.,rr,0.);
+      float aa=atan(q.y,q.x);
+      float spinA=aa*dir-t*26.;
+      const float TAU=6.2831853;
+      float bend=max(0.,rr-.54)*1.48;
+      float toothPh=fract((spinA-bend)*(8./TAU));
+      float tooth=pow(clamp(toothPh/.88,0.,1.),1.6)*(1.-smoothstep(.88,.98,toothPh));
+      float sawR=.60+.39*tooth;
+      float blade=1.-smoothstep(sawR-.036,sawR+.018,rr);
+      float hubCut=smoothstep(.23,.33,rr);
+      float spokePh=fract((spinA+rr*1.55)*(4./TAU));
+      float slotBand=smoothstep(.36,.42,rr)*(1.-smoothstep(.54,.60,rr));
+      float slotCut=smoothstep(.20,.30,spokePh)*(1.-smoothstep(.64,.74,spokePh));
+      float gearBody=blade*hubCut*(1.-.85*slotBand*slotCut);
+      return vec4(gearBody,toothPh,rr,blade);
+    }
     void main(){
       vec2 p=point;
       float r=length(p),a=atan(p.y,p.x),light=0.,alpha=0.;
       vec3 hue=ink;
       if(mode==0){
-        if(r>=1.)discard;
-        float turn=time*20.;
-        float rim=smoothstep(.84,.96,r)*(1.-smoothstep(.98,1.,r));
-        float wake=pow(.5+.5*cos(2.*a-turn),3.);
-        float inner=(1.-smoothstep(.02,.07,abs(r-.62)))*pow(.5+.5*cos(2.*a-turn+.9),4.);
-        alpha=.10*(1.-r*r)+rim*(.38+.71*wake)+inner*.65;
-        light=(rim*wake+inner*.5)*.87;
+        float dir=direction<0.?-1.:1.;
+        vec2 qTop=vec2(p.x,(p.y-.09)/.90);
+        vec4 top=sawEval(qTop,dir,time);
+        float wallHit=0.,wallDepth=0.,wallPh=0.,wallR=0.;
+        for(int k=1;k<=24;k++){
+          float fk=float(k)/24.;
+          vec2 qS=vec2(p.x,(p.y+fk*.18-.09)/.90);
+          vec4 s=sawEval(qS,dir,time);
+          if(s.x>.42&&wallHit<.5){
+            wallHit=s.x;wallDepth=fk;wallPh=s.y;wallR=s.z;
+          }
+        }
+        float frontDepth=mix(.56,1.12,smoothstep(.85,-.65,p.y));
+        float bevelCollar=(1.-smoothstep(.018,.072,abs(top.z-.60)))*top.w;
+        float hubBevel=(1.-smoothstep(.018,.062,abs(top.z-.33)))*top.w;
+        float toothZone=smoothstep(.56,.74,top.z)*top.w;
+        float cutEdge=smoothstep(.62,.88,top.y)*(1.-smoothstep(.89,.99,top.y))*smoothstep(.56,.86,top.z)*top.w;
+        float slopeShine=(.45+.55*clamp(dot(normalize(qTop+vec2(.001)),normalize(vec2(-.45,-.88))),0.,1.))*top.x;
+        float topMetal=mix(.22,.68,slopeShine)*(1.-.35*smoothstep(.35,.58,top.z)*(1.-smoothstep(.55,.62,top.z)));
+        vec3 steelDark=vec3(.11,.015,.06);
+        vec3 topHue=mix(steelDark,ink,clamp(toothZone*.72+bevelCollar*.82+hubBevel*.65+topMetal*.42,0.,1.));
+        float topLight=clamp(cutEdge*.92+bevelCollar*.42+hubBevel*.26+slopeShine*.16,0.,1.)*frontDepth;
+        float topAlpha=clamp(top.x*.92+cutEdge*.28+hubBevel*.24,0.,1.)*frontDepth;
+
+        float innerDark=wallR<.58?.52:1.;
+        float wallSpec=pow(max(0.,1.-abs(p.x+.15)*1.25),2.6)*smoothstep(.2,-.5,p.y);
+        float wallRim=smoothstep(.78,1.,wallDepth)*(1.-smoothstep(.94,1.,wallDepth));
+        float wallTooth=smoothstep(.72,.94,wallPh)*smoothstep(.60,.92,wallR);
+        float wallShade=mix(1.,.55,wallDepth);
+        vec3 wallHue=mix(vec3(.05,.006,.03),vec3(.42,.04,.12),clamp((.28+wallSpec*.55+wallTooth*.45)*wallShade*innerDark,0.,1.));
+        float wallLight=clamp((wallSpec*.36+wallRim*.35+wallTooth*.22)*innerDark,0.,1.)*frontDepth;
+        float wallAlpha=wallHit*.96*mix(.72,1.,innerDark)*frontDepth;
+
+        float topCov=clamp(top.x,0.,1.);
+        vec3 baseHue=mix(wallHue,topHue,topCov);
+        float baseLight=mix(wallLight,topLight,topCov);
+        float baseAlpha=max(topAlpha,wallAlpha);
+
+        const float TAU=6.2831853;
+        float rr=length(qTop),aa=atan(qTop.y,qTop.x);
+        float smearPh=fract((aa*dir-time*26.-max(0.,rr-.54)*1.48)*(8./TAU));
+        float smear=smoothstep(.64,.95,rr)*(1.-smoothstep(.96,1.,rr))*pow(clamp(smearPh/.88,0.,1.),2.6)*(1.-smoothstep(.88,.97,smearPh));
+        float arcPh=fract((aa*dir-time*34.)*(2./TAU));
+        float slashArc=(1.-smoothstep(.018,.08,abs(rr-.92)))*pow(arcPh,3.4)*(1.-smoothstep(.88,.99,arcPh))*(1.-smoothstep(.98,1.02,rr));
+
+        float fxEnergy=clamp(smear*.55+slashArc*.9,0.,1.);
+        hue=mix(baseHue,ink,fxEnergy);
+        light=clamp(baseLight+(slashArc*.72+smear*.22)*frontDepth,0.,1.);
+        alpha=baseAlpha+(smear*.24+slashArc*.58)*frontDepth;
       }else if(mode==1){
         float flare=(1.-smoothstep(.04,.22,abs(p.y)))*(1.-smoothstep(.1,.94,abs(p.x)));
         float column=(1.-smoothstep(.035,.15,abs(p.x)))*(1.-smoothstep(.1,.78,abs(p.y)));
@@ -101,8 +161,9 @@ export class DarkLinkEffects {
       if(spin){
         this.spin.position.set(spin.x,-spin.y,6.4);
         this.spin.scale.set(spin.radiusX*2,spin.radiusY*2,1);
+        this.spin.material.uniforms.direction.value=actor.specialAttack?.facing??actor.facing??1;
         this.spin.material.uniforms.time.value=(actor.age-actor.specialAttack.startAge)/60;
-        this.spin.material.uniforms.power.value=1.35;
+        this.spin.material.uniforms.power.value=1.25;
       }
       if(this.eye.visible){
         const [dx,dy]=darkLinkEyeOffset(actor.frame);

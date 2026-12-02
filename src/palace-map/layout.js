@@ -5,11 +5,38 @@ const firstPalacePositions = {
   11: [4, 1960, 512], 12: [5, 1960, 512], 13: [6, 1960, 512],
 };
 
+function hasDryPitOnPage(room, page) {
+  const start = page * 16, end = Math.min(room.width, start + 16);
+  const water = room.hazards?.water;
+  for (let col = start; col < end; col++) {
+    if (room.solid[(room.height - 1) * room.width + col]) continue;
+    let wet = false;
+    if (water > 1) {
+      for (let row = 0; row < room.height; row++) {
+        if (room.data[row * room.width + col] === water) { wet = true; break; }
+      }
+    }
+    if (!wet) return true;
+  }
+  return false;
+}
+
+function hasUpShaft(room) {
+  for (let col = 1; col < room.width - 1; col++) {
+    if (room.solid[col]) continue;
+    const start = col;
+    while (col < room.width && !room.solid[col]) col++;
+    if (col - start === 2 && (start & 15) === 7 && col < room.width && room.solid[start - 1]) return true;
+  }
+  return false;
+}
+
 export function mapExits(room, {castle = false} = {}) {
   const pages = Math.ceil(room.widthPx / 256);
   return [room.exits[0], room.exits[1], room.exits[2], room.exits[pages - 1]].flatMap((raw, direction) => {
     if (!raw || castle && (direction === 1 || direction === 2)) return [];
-    return [{direction, page: raw & 3, target: raw < 252 ? raw >>> 2 : null}];
+    const mapped = direction === 2 && !hasUpShaft(room) && hasDryPitOnPage(room, 2) ? 1 : direction;
+    return [{direction: mapped, page: raw & 3, target: raw < 252 ? raw >>> 2 : null}];
   });
 }
 

@@ -16,8 +16,17 @@ export { createProfile,SPELLS,spellCost,castSpell,levelChoices,applyLevel } from
 const sound=(events,name)=>events.push({type:'sound',name});
 const objectKey=(side,i)=>side.key+':item:'+i;
 const isTown=side=>family(side.group)==='town';
+const isPalace=side=>side.palaceId>0||['palaceA','palaceB','great'].includes(family(side.group));
 const isSharedHouse=side=>isTown(side)&&(side.slot===26||(side.slot>=28&&side.slot<=35));
 export const hasIndoorStair=(side,room)=>isTown(side)&&side.slot>=28&&!isSharedHouse(side)&&Boolean(room.exits?.[1]);
+function hasWaterInColumn(room,col){
+  const water=room.hazards?.water;
+  if(!(water>1))return false;
+  const data=room.data??room.layers?.[0]?.data;
+  if(!data)return false;
+  for(let row=0;row<room.height;row++)if(data[row*room.width+col]===water)return true;
+  return false;
+}
 
 function exitCode(side,room,direction) {
   // Vertical shafts use the two middle entries. Side exits use the page
@@ -60,7 +69,8 @@ export function addShaftPlatforms(side,room,profile,visuals) {
       if(room.solid[row*room.width+col])continue;
       const start=col;
       while(col<room.width && !room.solid[row*room.width+col])col++;
-      if(col-start>3 || col===room.width || !room.solid[row*room.width+start-1])continue;
+      if(col-start!==2 || (start&15)!==7 || col===room.width || !room.solid[row*room.width+start-1])continue;
+      if(hasWaterInColumn(room,start) || hasWaterInColumn(room,start+1))continue;
       const x=8*(start+col);
       let actor=side.actors.find(a=>a.kind==='elevator'&&Math.abs(a.x-x)<24);
       if(!actor){
@@ -94,7 +104,7 @@ export function createSide(room,entry,profile) {
   side.hero={x,y:spawnFeet(room,side,x,room.heightPx-25),vx:0,vy:0,facing:fromRight?-1:1,
     halfWidth:6,height:27,grounded:true,crouch:false,attack:0,strike:'forward',swing:0,
     poseVersion:2,invincible:0,recoil:0,frame:linkPose.idle,walkCycle:0,jumpHeld:false};
-  if(entry.fromAbove)side.hero.y=32;
+  if(entry.fromAbove){side.hero.y=32;side.hero.grounded=false;}
   side.cameraX=clamp(side.hero.x-128,0,Math.max(0,room.widthPx-256));
   const rawActors=(entry.strong && room.strongActors?.length ? room.strongActors : room.actors??[]);
   if(isTown(side)){
@@ -150,6 +160,24 @@ function useExit(side,room,events,direction,extra) {
   leave(side,events,direction,raw>=252?null:raw>>>2,raw&3,extra);
   return true;
 }
+function usePitExit(side,room,events){
+  if(side.encounter || !isPalace(side))return false;
+  const h=side.hero;
+  const widthInPages=Math.ceil(room.widthPx/256);
+  const page=clamp(Math.floor(h.x/256),0,widthInPages-1);
+  // NES B7_CF4C reads exits[slot*4 + $3B] for pit falls; valid palace drop pits
+  // live on interior pages (1 or 2), outside elevator shafts and lava columns.
+  if(page<=0 || page>=widthInPages-1)return false;
+  const col=clamp(Math.floor(h.x/16),0,room.width-1);
+  if(hasWaterInColumn(room,col))return false;
+  if(side.actors.some(a=>a.kind==='elevator'&&!a.dead&&Math.abs(a.x-h.x)<20))return false;
+  const raw=room.exits?.[page]??0;
+  if(raw===0 || raw>=252)return false;
+  const targetPage=raw&3;
+  const x=targetPage*256+((col&15)*16+8);
+  leave(side,events,'down',raw>>>2,targetPage,{x});
+  return true;
+}
 function changeRoom(side,room,input,events) {
   const h=side.hero;
   if(side.entryLock>0){side.entryLock--;return;}
@@ -190,7 +218,7 @@ function changeRoom(side,room,input,events) {
     if((stair===77 || stair===78) && useExit(side,room,events,'down'))return;
   }
   if(h.y>room.heightPx+22){
-    if(!useExit(side,room,events,'down'))killHero(side,events);
+    if(!usePitExit(side,room,events))killHero(side,events);
   }
 }
 function killHero(side,events){
