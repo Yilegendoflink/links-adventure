@@ -57,3 +57,43 @@
 }
 .paper-ending-page.interlude-print[data-scene="gameover"]::before{transform:rotate(180deg);filter:saturate(.55)}
 .paper-ending-page[hidden]{display:none}
+#hud .vital.hp.low-hp meter{animation:hp-pulse 1s ease-in-out infinite}
+@keyframes hp-pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45) drop-shadow(0 0 4px #ff5c5c)}}
+.stage-curtain{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at center,#1d2d2a88,#0e1715f2);
+  border-inline:3px solid #d4b06a00;transition:opacity .12s ease}
+.stage-curtain.active{animation:curtain-fold .26s ease-out forwards}
+@keyframes curtain-fold{0%{opacity:0}25%{opacity:.82}100%{opacity:0}}
+.location-banner{position:absolute;z-index:4;left:50%;top:clamp(54px,11%,84px);transform:translateX(-50%);
+  display:grid;justify-items:center;gap:2px;padding:7px 22px 8px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#192b28eb 14%,#192b28eb 86%,transparent);
+  border-top:1px solid #d9b67299;border-bottom:1px solid #d9b67299;
+  color:#fff2cf;text-shadow:0 1px 3px #0d1614;opacity:0}
+.location-banner[hidden]{display:none}
+.location-banner strong{font:700 clamp(14px,2.2vw,19px)/1.2 "STZhongsong",SimSun,serif;letter-spacing:.16em}
+.location-banner small{font:500 11px/1.1 "Microsoft YaHei",sans-serif;color:#d6caa9;letter-spacing:.1em}
+.location-banner.show{animation:banner-slide 2.4s ease forwards}
+@keyframes banner-slide{0%{opacity:0;transform:translate(-50%,-8px)}12%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
+.boss-hp-bar{position:absolute;z-index:3;left:50%;bottom:clamp(10px,2.4%,22px);transform:translateX(-50%);
+  width:min(360px,calc(100% - 28px));padding:6px 12px 8px;pointer-events:none;
+  background:linear-gradient(180deg,#1d2d2be8,#121c1af0);
+  border:1px solid #c9a35f;border-radius:4px;box-shadow:0 4px 16px #09100e99,inset 0 0 0 1px #f0d79c33;
+  color:#fff2cf;transition:opacity .35s ease}
+.boss-hp-bar[hidden]{display:none}
+.boss-hp-bar.defeated{opacity:.45}
+.boss-hp-bar.hit{animation:boss-shake .2s ease}
+@keyframes boss-shake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 4px))}75%{transform:translateX(calc(-50% + 4px))}}
+.boss-hp-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+.boss-hp-head strong{font:700 13px/1.2 "STZhongsong",SimSun,serif;letter-spacing:.08em}
+.boss-hp-head small{font-size:10px;color:#d4c7a5}
+.boss-hp-track{height:8px;border-radius:2px;background:#2f2523;border:1px solid #8a6d48;overflow:hidden}
+.boss-hp-fill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#b93b34,#e47254 75%,#ffba82);transition:width .14s ease-out}
+.floating-popups{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.xp-popup{position:absolute;left:50%;top:36%;font:700 13px/1 Georgia,"Microsoft YaHei",sans-serif;
+  color:#ffe999;text-shadow:0 1px 2px #101814,0 0 6px #3a2b10;letter-spacing:.04em;
+  animation:xp-float .86s ease-out forwards}
+@keyframes xp-float{0%{opacity:0;transform:translate(calc(-50% + var(--xp-x,0px)),8px) scale(.85)}18%{opacity:1;transform:translate(calc(-50% + var(--xp-x,0px)),0) scale(1.06)}100%{opacity:0;transform:translate(calc(-50% + var(--xp-x,0px)),-32px) scale(.96)}}
+@media(prefers-reduced-motion:reduce){
+  #hud .vital.hp.low-hp meter,.stage-curtain.active,.location-banner.show,.boss-hp-bar.hit,.xp-popup{animation:none}
+  .location-banner.show{opacity:1}
+}

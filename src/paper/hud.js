@@ -40,6 +40,8 @@ export function campaignHud(node,s,lib){
   level.append(label('small','攻击等级'),label('b',p.attackLevel+'级'));
   const keys=label('div','','hud-keys');
   keys.append(label('small','钥匙'),label('b',keyText));
-  node.replaceChildren(level,gauge('生命',p.hp,p.maxHp,'hp',p.lifeLevel),
+  const hpGauge=gauge('生命',p.hp,p.maxHp,'hp',p.lifeLevel);
+  hpGauge.classList.toggle('low-hp',p.hp>0&&p.hp<=p.maxHp*.25);
+  node.replaceChildren(level,hpGauge,
     gauge('魔力',p.mp,p.maxMp,'mp',p.magicLevel),gauge('经验',p.xp,threshold,'xp'),keys);
 }

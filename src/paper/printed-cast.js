@@ -142,6 +142,7 @@ export class PrintedCast{
     this.group=new T.Group();parent.add(this.group);this.imageFor=imageFor;
     this.effectLayer=effectLayer;this.hasEffects=false;
     this.images=new WeakMap();this.frames=new Map();this.meshes=new Map();this.tints=new Map();
+    this.turns=new Map();this.motionTick=0;this.motionReduced=true;
     // Ink, liners and flutes have distinct depths. A slope-scaled offset
     // pulls nearly edge-on core facets through the front liner.
     const options={vertexColors:true,side:T.DoubleSide,shadowSide:T.BackSide};
@@ -157,9 +158,14 @@ export class PrintedCast{
     };
     this.material=inkMaterial(false);this.whiteInk=inkMaterial(true);
   }
-  begin(){
+  begin(tick=0,reduced=true){
     this.hasEffects=false;
+    this.motionTick=tick;
+    this.motionReduced=reduced;
     for(const mesh of this.meshes.values())mesh.visible=false;
+  }
+  resetTurns(){
+    this.turns.clear();
   }
   geometry(sheet,id){
     const r=typeof id==='object'?id:sheet.frames?.[id]?.width?sheet.frames[id]:{
@@ -208,5 +214,12 @@ export class PrintedCast{
     this.hasEffects||=sharp;
     m.visible=true;m.geometry=g;m.material=this.surface(tint,white);
     m.position.set(x,y,z);m.scale.set(flip?-scale:scale,scale,scale);m.renderOrder=z;
+    if(!this.motionReduced&&/^(link$|actor|shadow-link)/.test(key)){
+      let turn=this.turns.get(key);
+      if(!turn){turn={flip,startTick:-99};this.turns.set(key,turn);}
+      else if(turn.flip!==flip){turn.flip=flip;turn.startTick=this.motionTick;}
+      const age=this.motionTick-turn.startTick;
+      m.rotation.y=age>=0&&age<5?(1-age/5)*Math.PI:0;
+    }else m.rotation.y=0;
   }
 }

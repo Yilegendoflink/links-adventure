@@ -71,6 +71,7 @@ export function applyLevel(p, stat) {
 export function gainXP(p,value,events) {
   if (!value) return;
   p.xp=Math.min(9999,p.xp+value);
+  events?.push({type:'xp',value});
   const choices=levelChoices(p);
   const next=choices.filter(o=>o.available && o.cost>p.levelOfferXP);
   if (next.length) {

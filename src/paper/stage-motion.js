@@ -87,15 +87,22 @@ export class StageMotion{
     if(!side||!enabled||!mesh?.visible||this.motionQuery.matches){this.previous=null;return;}
     const h=side.hero,t=side.tick;
     if(this.previous!==side){
-      this.previous=side;this.lastGround=h.grounded;this.lastTick=t;this.ripples.length=0;
+      this.previous=side;this.lastGround=h.grounded;this.lastTick=t;this.ripples.length=0;this.landTick=-99;
     }
     if(this.lastTick!==t){
       const running=h.grounded&&Math.abs(h.vx)>.6;
+      if(h.grounded&&!this.lastGround)this.landTick=t;
       if(h.grounded&&!this.lastGround||running&&Math.floor(t/12)!==Math.floor(this.lastTick/12)){
         this.ripples.push({t,x:h.x,y:-h.y,landing:!this.lastGround,dir:h.facing});
       }
       this.ripples=this.ripples.filter(p=>t>=p.t&&t-p.t<19).slice(-2);
       this.lastGround=h.grounded;this.lastTick=t;
+    }
+    const landAge=t-(this.landTick??-99);
+    if(landAge>=0&&landAge<6){
+      const squash=Math.sin((landAge+1)/6*Math.PI)*.14;
+      mesh.scale.y*=1-squash;
+      mesh.scale.x*=1+squash*.65;
     }
     const thrust=h.strike==='forward'&&(h.attackLow?h.attack>6&&h.attack<=12:h.attack>38&&h.attack<=44);
     if(thrust&&!side.dead){
